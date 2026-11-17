@@ -195,6 +195,11 @@ func (l *Library) loadTypeOrder(ctx app.Context) {
 		l.typeOrder = draglist.Order{IDs: order.WidgetTypeIDs, Version: order.Version}
 		ctx.Update()
 	}, func(ctx app.Context, err error) {
+		// The failure of the library left is not this one's: its 404 would take
+		// the handles of the list shown away (task 73).
+		if seq != l.typeOrderSeq || libraryID != l.libraryID {
+			return
+		}
 		if errors.Is(err, apiclient.ErrNotFound) {
 			l.typeOrderUnavailable = true
 			ctx.Update()
@@ -233,6 +238,11 @@ func (l *Library) moveType(ctx app.Context, from, to int) {
 		saved, err := l.client.SetWidgetTypeOrder(c, libraryID, previous.Version, moved)
 		return saved.Version, err
 	}, func(ctx app.Context, version int, err error) {
+		if libraryID != l.libraryID {
+			// The answer of the library left is not this one's: the switch reset
+			// the order it would state the Version of (task 73).
+			return
+		}
 		l.savingTypeOrder = false
 		if err != nil {
 			l.typeOrder = previous
