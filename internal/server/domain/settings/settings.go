@@ -35,9 +35,10 @@ var singleUser = id.NewID(id.IDWithUUID[User](uuid.MustParse("f0000000-0000-4000
 func SingleUser() id.ID[User] { return singleUser }
 
 // Settings are the settings of one person in one Organization. They hold the
-// order of the libraries or of the projects, one key each (task 81, task 83);
-// a new setting is a new key with its own type and test, extending this
-// aggregate — no migration and no column (ADR 0024).
+// order of the libraries, of the projects and of one library's WidgetTypes,
+// one key each (task 81, task 83, task 99); a new setting is a new key with
+// its own type and test, extending this aggregate — no migration and no
+// column (ADR 0024).
 //
 // Settings are immutable: a change returns a new Settings. They record no
 // event and carry the Version the store gives them, stated by every write of

@@ -8,12 +8,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// Order is the order one person sees the Organization's libraries or its
-// projects in: the ones they placed, first to last. It names only what they
-// moved: an entity it does not name follows them, by name, and an ID it names
-// that no live entity has anymore is ignored — the order is a view of the
-// content, never an invariant about it, so a library or a project deleted
-// elsewhere never makes the order unwritable (task 81, task 83, ADR 0024).
+// Order is the order the person sees the Organization's libraries, its
+// projects or one library's WidgetTypes in: the ones they placed, first to
+// last. It names only what they moved: an entity it does not name follows
+// them, by name, and an ID it names that no live entity has anymore is
+// ignored — the order is a view of the content, never an invariant about it,
+// so an entity deleted elsewhere never makes the order unwritable (task 81,
+// task 83, task 99, ADR 0024).
 //
 // Value Object.
 type Order struct {

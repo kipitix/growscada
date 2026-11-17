@@ -1,0 +1,38 @@
+info:
+  name: get widget type order
+  type: http
+  seq: 24
+
+http:
+  method: GET
+  url: http://{{API_SERVER}}/api/v0/settings/libraries/{{LIBRARY_ID}}/widget-type-order
+  auth: inherit
+
+docs: |
+  The order of one library's WidgetTypes as the person the server acts for
+  arranged it (task 99; ADR 0024). It is a per-user setting whose key names
+  the library, so every library has its own order and its own version: an
+  empty list at version 0 is a person who never arranged this library, never
+  a 404. The library is named by the path; the person never is.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '200'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.body.widget_type_ids'
+      operator: isArray
+    - expression: 'res.body.widget_type_ids.length'
+      operator: eq
+      value: '0'
+    - expression: 'res.body.version'
+      operator: eq
+      value: '0'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

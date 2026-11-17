@@ -256,6 +256,34 @@ func (c *Client) SetProjectOrder(ctx context.Context, version int, projectIDs []
 	return resp, err
 }
 
+// WidgetTypeOrder returns the order of the WidgetTypes of one library the
+// person the server acts for stated (task 99): the IDs they placed, first to
+// last, and the Version their next write states. A person who never arranged
+// this library is Version 0 and no ID.
+func (c *Client) WidgetTypeOrder(ctx context.Context, libraryID uuid.UUID) (apiv0.WidgetTypeOrderResponse, error) {
+	var resp apiv0.WidgetTypeOrderResponse
+	err := c.do(ctx, http.MethodGet, apiv0.WidgetTypeOrderPath(libraryID.String()), nil, http.StatusOK, &resp)
+	return resp, err
+}
+
+// SetWidgetTypeOrder stores the whole order of one library's WidgetTypes,
+// stating the Version it was read at (0 when there was none), and returns the
+// Version stored (task 99). A stale Version is ErrConflict: the newer order is
+// never overwritten silently.
+func (c *Client) SetWidgetTypeOrder(ctx context.Context, libraryID uuid.UUID, version int, widgetTypeIDs []uuid.UUID) (apiv0.WidgetTypeOrderResponse, error) {
+	// The request states widget_type_ids as an array: a nil slice would
+	// marshal to null, which the schema forbids and the server refuses.
+	if widgetTypeIDs == nil {
+		widgetTypeIDs = []uuid.UUID{}
+	}
+	var resp apiv0.WidgetTypeOrderResponse
+	err := c.do(ctx, http.MethodPut, apiv0.WidgetTypeOrderPath(libraryID.String()), apiv0.SetWidgetTypeOrderRequest{
+		Version:       version,
+		WidgetTypeIDs: widgetTypeIDs,
+	}, http.StatusOK, &resp)
+	return resp, err
+}
+
 // ── Libraries ────────────────────────────────────────────────────────────────
 
 // ListLibraries returns every live library of the server, in creation order.

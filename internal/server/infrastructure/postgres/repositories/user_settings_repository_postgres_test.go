@@ -347,3 +347,91 @@ func TestUserSettings_ProjectOrderIsItsOwnRow(t *testing.T) {
 		t.Errorf("the stale write changed the project order: %v", got)
 	}
 }
+
+// TestUserSettings_WidgetTypeOrderIsPerLibrary: the order of one library's
+// WidgetTypes is a setting of its own — the key names the library, so two
+// libraries keep separate rows, payloads and Versions, and neither the
+// library order nor the other library's order moves (task 99, ADR 0024).
+func TestUserSettings_WidgetTypeOrderIsPerLibrary(t *testing.T) {
+	cleanUserSettings(t)
+	repo := repositories.NewUserSettingsRepositoryPostgres(testDB)
+	ctx := context.Background()
+	own, org := settings.SingleUser(), soleOrganization(t)
+
+	firstLibraryID := uuid.MustParse("d0000000-0000-4000-8000-000000000001")
+	secondLibraryID := uuid.MustParse("d0000000-0000-4000-8000-000000000002")
+	firstType := uuid.MustParse("a1b2c3d4-0001-4000-8000-000000000001")
+	secondType := uuid.MustParse("a1b2c3d4-0002-4000-8000-000000000002")
+	thirdType := uuid.MustParse("a1b2c3d4-0005-4000-8000-000000000003")
+
+	if _, ok, err := repo.FindWidgetTypeOrder(ctx, own, org, firstLibraryID); err != nil || ok {
+		t.Fatalf("Find of an order nobody wrote: %t, %v", ok, err)
+	}
+
+	saved, err := repo.SaveWidgetTypeOrder(ctx,
+		settings.Empty(own, org).WithOrder(settings.NewOrder([]uuid.UUID{thirdType, firstType})), firstLibraryID)
+	if err != nil {
+		t.Fatalf("Save the first library's order: %v", err)
+	}
+	if saved.Version().Number() != 1 {
+		t.Errorf("the first write stored version %d, want 1", saved.Version().Number())
+	}
+
+	// The second library has no order yet: the key, not the payload, keeps
+	// the two apart.
+	if _, ok, err := repo.FindWidgetTypeOrder(ctx, own, org, secondLibraryID); err != nil || ok {
+		t.Fatalf("the second library found an order: %t, %v", ok, err)
+	}
+	if _, err := repo.SaveWidgetTypeOrder(ctx,
+		settings.Empty(own, org).WithOrder(settings.NewOrder([]uuid.UUID{secondType})), secondLibraryID); err != nil {
+		t.Fatalf("Save the second library's order: %v", err)
+	}
+
+	first, ok, err := repo.FindWidgetTypeOrder(ctx, own, org, firstLibraryID)
+	if err != nil || !ok {
+		t.Fatalf("Find the first library's order: %t, %v", ok, err)
+	}
+	if got := first.Order().IDs(); len(got) != 2 || got[0] != thirdType || got[1] != firstType {
+		t.Errorf("the first library's order: %v", got)
+	}
+	second, ok, err := repo.FindWidgetTypeOrder(ctx, own, org, secondLibraryID)
+	if err != nil || !ok {
+		t.Fatalf("Find the second library's order: %t, %v", ok, err)
+	}
+	if got := second.Order().IDs(); len(got) != 1 || got[0] != secondType {
+		t.Errorf("the second library's order: %v", got)
+	}
+	if second.Version().Number() != 1 {
+		t.Errorf("the second library's order is at version %d, want 1", second.Version().Number())
+	}
+	// Neither the library order nor the project order is a row of this kind.
+	if _, ok, err := repo.FindLibraryOrder(ctx, own, org); err != nil || ok {
+		t.Errorf("a WidgetType order became the library order: %t, %v", ok, err)
+	}
+
+	updated, err := repo.SaveWidgetTypeOrder(ctx,
+		first.WithOrder(settings.NewOrder([]uuid.UUID{firstType})), firstLibraryID)
+	if err != nil {
+		t.Fatalf("Save the first library's order again: %v", err)
+	}
+	if updated.Version().Number() != 2 {
+		t.Errorf("the second write stored version %d, want 2", updated.Version().Number())
+	}
+	// A write at the Version it was read at is refused once another landed,
+	// and the other library's row is untouched.
+	if _, err := repo.SaveWidgetTypeOrder(ctx,
+		first.WithOrder(settings.NewOrder([]uuid.UUID{thirdType})), firstLibraryID); !errors.Is(err, settings.ErrSettingsConflict) {
+		t.Errorf("a stale WidgetType order write: %v, want ErrSettingsConflict", err)
+	}
+	if again, ok, err := repo.FindWidgetTypeOrder(ctx, own, org, firstLibraryID); err != nil || !ok {
+		t.Fatalf("Find after the stale write: %t, %v", ok, err)
+	} else if got := again.Order().IDs(); len(got) != 1 || got[0] != firstType {
+		t.Errorf("the stale write changed the order: %v", got)
+	}
+	if other, ok, err := repo.FindWidgetTypeOrder(ctx, own, org, secondLibraryID); err != nil || !ok {
+		t.Fatalf("Find the second library's order after the writes: %t, %v", ok, err)
+	} else if other.Version().Number() != 1 || len(other.Order().IDs()) != 1 || other.Order().IDs()[0] != secondType {
+		t.Errorf("the first library's writes changed the second library's order: %v at %s",
+			other.Order().IDs(), other.Version())
+	}
+}

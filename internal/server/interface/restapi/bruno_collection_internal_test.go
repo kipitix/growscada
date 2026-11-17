@@ -26,6 +26,7 @@ var requestBodies = map[string]any{
 	"POST " + apiv0.PathPrefix + "/libraries":                                                                            apiv0.CreateLibraryRequest{},
 	"PUT " + apiv0.PathPrefix + apiv0.LibraryOrderPath:                                                                   apiv0.SetLibraryOrderRequest{},
 	"PUT " + apiv0.PathPrefix + apiv0.ProjectOrderPath:                                                                   apiv0.SetProjectOrderRequest{},
+	"PUT " + apiv0.PathPrefix + apiv0.WidgetTypeOrderPath(libraryResource.wildcard()):                                    apiv0.SetWidgetTypeOrderRequest{},
 	"POST " + apiv0.PathPrefix + apiv0.LabelPath:                                                                         apiv0.CreateLabelRequest{},
 	"PATCH " + apiv0.PathPrefix + apiv0.LabelPath + "/" + labelResource.wildcard():                                       apiv0.UpdateLabelRequest{},
 	"PUT " + libraryPrefix:                                                                                               apiv0.UpdateLibraryRequest{},

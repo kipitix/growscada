@@ -58,3 +58,29 @@ func decodeProjectOrder(payload []byte) (settings.Order, error) {
 	}
 	return settings.NewOrder(stored.ProjectIDs), nil
 }
+
+// widgetTypeOrderPayload is the stored shape of the widget_type_order setting
+// of one library (task 99): a document of its own, so each key keeps its own
+// field name.
+type widgetTypeOrderPayload struct {
+	WidgetTypeIDs []uuid.UUID `json:"widget_type_ids"`
+}
+
+// encodeWidgetTypeOrder encodes the order as the row's payload.
+func encodeWidgetTypeOrder(order settings.Order) ([]byte, error) {
+	payload, err := json.Marshal(widgetTypeOrderPayload{WidgetTypeIDs: order.IDs()})
+	if err != nil {
+		return nil, fmt.Errorf("cannot encode widget type order: %w", err)
+	}
+	return payload, nil
+}
+
+// decodeWidgetTypeOrder decodes the order of a row's payload. Duplicates and
+// the zero ID are normalized away, as a client's request is.
+func decodeWidgetTypeOrder(payload []byte) (settings.Order, error) {
+	var stored widgetTypeOrderPayload
+	if err := json.Unmarshal(payload, &stored); err != nil {
+		return settings.Order{}, fmt.Errorf("cannot decode widget type order: %w", err)
+	}
+	return settings.NewOrder(stored.WidgetTypeIDs), nil
+}

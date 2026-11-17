@@ -21,6 +21,7 @@ func TestSchemaIsCommitted(t *testing.T) {
 			LibraryResponse{}, GetLibrariesResponse{}, CreateLibraryRequest{}, CreateLibraryResponse{}, UpdateLibraryRequest{}, UpdateLibraryResponse{},
 			DraftStateResponse{}, DiscardLibraryResponse{}, LoadSavedStateResponse{},
 			LibraryOrderResponse{}, SetLibraryOrderRequest{}, ProjectOrderResponse{}, SetProjectOrderRequest{},
+			WidgetTypeOrderResponse{}, SetWidgetTypeOrderRequest{},
 			LabelResponse{}, GetLabelsResponse{}, CreateLabelRequest{}, UpdateLabelRequest{},
 			LibraryImportResponse{}, GetLibraryImportsResponse{}, PutLibraryImportRequest{}, ImportImpactResponse{},
 			AffectedWidgetResponse{}, BrokenBindingResponse{},

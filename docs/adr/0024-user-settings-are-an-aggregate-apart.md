@@ -47,3 +47,12 @@ The Projects' selection page arranges its rows as the Libraries' page does, and 
 - **Its own routes.** `GET`/`PUT /api/v0/settings/project-order`, with `project_ids` required as `library_ids` is; `api/v0` MINOR 0.34 → 0.35.
 - **Both pages merge on the client.** The Projects page puts the stored IDs first, then the rest by name, and sends the whole merged order on a drop; `GET /projects` keeps the order it had, so `growctl` is unaffected.
 - A project deleted in another tab leaves its ID in the order until the next write, as a library does: the order is a view, and a stale entry costs nothing.
+
+## Amendment 2026-11-17: a key may name an entity (task 99)
+
+The editor of a Library lists its WidgetTypes, and the Engineer arranges them as the Libraries and the Projects are arranged. That order is a view of one Library's list, so it is a setting of the person like the others, and everything above holds unchanged.
+
+- **A key that names the entity.** The setting's key is `widget_type_order:<library_id>`: the library whose types it orders is part of the key, so every library keeps its own row, its own payload `{"widget_type_ids": [...]}`, its own codec and its own Version, and arranging one library never touches another. The aggregate and the `Order` value object stay shared — which key the settings hold is the row's, and the row names the library, not the payload.
+- **No invariant, and no cleanup.** The row carries no foreign key to the library: deleting a library leaves a harmless row, as deleting a library leaves its ID in the library order. A WidgetType created or deleted elsewhere needs no write either — an unnamed type follows the named ones, and a named one that is gone is ignored until the next write normalizes it away.
+- **Its own routes.** `GET`/`PUT /api/v0/settings/libraries/{library_id}/widget-type-order`, with `widget_type_ids` required as `library_ids` is and a stale Version a 409 as everywhere. The path names the library, never the person. `api/v0` MINOR 0.44 → 0.45.
+- **The client merges.** The list page puts the stored IDs first, then the types the order does not name, by name; a drop sends the whole merged order, so the server still never reads the Draft whose types it orders.

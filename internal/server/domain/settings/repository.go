@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
+
 	"github.com/kipitix/growscada/internal/server/domain/id"
 	"github.com/kipitix/growscada/internal/server/domain/organization"
 )
@@ -17,10 +19,10 @@ var ErrSettingsConflict = errors.New("user settings were changed concurrently")
 // by their owner and Organization, apart from the aggregates they name; a
 // write of them is one transaction over one row.
 //
-// The methods name the setting they keep — the library order or the project
-// order — rather than hiding a key behind Find and Save: a second setting is a
-// second pair of methods with its own row, never a key the caller has to know
-// (ADR 0024).
+// The methods name the setting they keep — the library order, the project
+// order, the order of one library's WidgetTypes — rather than hiding a key
+// behind Find and Save: a second setting is a second pair of methods with its
+// own row, never a key the caller has to know (ADR 0024).
 type Repository interface {
 	// FindLibraryOrder returns the library order of owner in org. ok is false
 	// when the person never wrote one: the caller then works on Empty.
@@ -39,4 +41,16 @@ type Repository interface {
 	// SaveProjectOrder writes the project order, with the guarantees of
 	// SaveLibraryOrder.
 	SaveProjectOrder(ctx context.Context, s Settings) (Settings, error)
+
+	// FindWidgetTypeOrder returns the order of the WidgetTypes of the library
+	// libraryID that owner sees in org (task 99). ok is false when the person
+	// never arranged that library: the key names the library, so every
+	// library has its own row and its own Version.
+	FindWidgetTypeOrder(ctx context.Context, owner id.ID[User], org id.ID[organization.Organization], libraryID uuid.UUID) (Settings, bool, error)
+
+	// SaveWidgetTypeOrder writes the order of the WidgetTypes of the library
+	// libraryID, with the guarantees of SaveLibraryOrder. A library deleted
+	// elsewhere leaves its row behind, and that is harmless: the order is a
+	// view, never an invariant (ADR 0024).
+	SaveWidgetTypeOrder(ctx context.Context, s Settings, libraryID uuid.UUID) (Settings, error)
 }

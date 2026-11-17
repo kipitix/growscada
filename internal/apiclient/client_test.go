@@ -489,3 +489,59 @@ func TestDraftChanges_RoundTrip(t *testing.T) {
 		t.Errorf("the client sent %+v, want %+v", seen, want)
 	}
 }
+
+// TestWidgetTypeOrder_RoundTrip: the order of one library's WidgetTypes is
+// read and written under the path that names the library, and an empty order
+// is sent as [] rather than null, which the schema forbids (task 99).
+func TestWidgetTypeOrder_RoundTrip(t *testing.T) {
+	library := uuid.MustParse("d0000000-0000-4000-8000-000000000001")
+	typeID := uuid.MustParse("a1b2c3d4-0001-4000-8000-000000000001")
+	path := "/api/v0/settings/libraries/" + library.String() + "/widget-type-order"
+
+	type request struct {
+		method string
+		path   string
+		body   string
+	}
+	var seen []request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read the body: %v", err)
+		}
+		seen = append(seen, request{r.Method, r.URL.Path, string(raw)})
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet {
+			w.Write([]byte(`{"version":0,"widget_type_ids":[]}`))
+			return
+		}
+		w.Write([]byte(`{"version":1,"widget_type_ids":["` + typeID.String() + `"]}`))
+	}))
+	defer srv.Close()
+	client := apiclient.New(srv.URL, srv.Client())
+	ctx := context.Background()
+
+	found, err := client.WidgetTypeOrder(ctx, library)
+	if err != nil {
+		t.Fatalf("WidgetTypeOrder: %v", err)
+	}
+	if found.Version != 0 || found.WidgetTypeIDs == nil || len(found.WidgetTypeIDs) != 0 {
+		t.Errorf("the order read: version %d, ids %v; want 0 and []", found.Version, found.WidgetTypeIDs)
+	}
+
+	saved, err := client.SetWidgetTypeOrder(ctx, library, 0, nil)
+	if err != nil {
+		t.Fatalf("SetWidgetTypeOrder: %v", err)
+	}
+	if saved.Version != 1 || len(saved.WidgetTypeIDs) != 1 || saved.WidgetTypeIDs[0] != typeID {
+		t.Errorf("the order stored: version %d, ids %v", saved.Version, saved.WidgetTypeIDs)
+	}
+
+	want := []request{
+		{http.MethodGet, path, ""},
+		{http.MethodPut, path, `{"version":0,"widget_type_ids":[]}`},
+	}
+	if !reflect.DeepEqual(seen, want) {
+		t.Errorf("the client sent %+v, want %+v", seen, want)
+	}
+}

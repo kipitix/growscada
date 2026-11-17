@@ -17,6 +17,10 @@ variables:
     value: d0000000-0000-4000-8000-000000000002
   - name: WIDGET_TYPE_ID
     value: a1b2c3d4-0001-4000-8000-000000000001
+  # The second WidgetType of the seeded library: the two rows the order of a
+  # library's types (task 99) places.
+  - name: OTHER_WIDGET_TYPE_ID
+    value: a1b2c3d4-0002-4000-8000-000000000002
   - name: SCENE_ID
     value: c1d2e3f4-0001-4000-8000-000000000001
   - name: WIDGET_ID

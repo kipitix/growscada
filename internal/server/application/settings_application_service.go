@@ -13,9 +13,10 @@ import (
 )
 
 // SettingsService serves the per-user settings of the server: the order of the
-// libraries and the order of the projects (task 81, task 83, ADR 0024). A
-// setting is a person's view of the content, so it is stored apart from the
-// aggregates it names and no change of it publishes an event (ADR 0008).
+// libraries, of the projects and of one library's WidgetTypes (task 81, task
+// 83, task 99, ADR 0024). A setting is a person's view of the content, so it
+// is stored apart from the aggregates it names and no change of it publishes
+// an event (ADR 0008).
 //
 // The owner is the person the server acts for: settings.SingleUser until
 // authentication exists (task 50), then the principal of the request. Nothing
@@ -40,6 +41,18 @@ type SettingsService interface {
 	// SetProjectOrder stores the whole project order, with the guarantees of
 	// SetLibraryOrder.
 	SetProjectOrder(ctx context.Context, version int, projectIDs []uuid.UUID) (appdto.Order, error)
+
+	// WidgetTypeOrder is the order of the WidgetTypes of one library the
+	// person stated, empty at Version 0 when they never arranged it (task 99).
+	// The key names the library, so every library has its own order and its
+	// own Version; another library's order is neither read nor written.
+	WidgetTypeOrder(ctx context.Context, libraryID uuid.UUID) (appdto.Order, error)
+
+	// SetWidgetTypeOrder stores the whole order of one library's WidgetTypes,
+	// with the guarantees of SetLibraryOrder. An ID of a WidgetType the
+	// library no longer has is tolerated: the order is a view of the list,
+	// never an invariant about it (ADR 0024).
+	SetWidgetTypeOrder(ctx context.Context, libraryID uuid.UUID, version int, widgetTypeIDs []uuid.UUID) (appdto.Order, error)
 }
 
 // orderReader reads the settings of one person for one key; orderWriter writes
@@ -81,6 +94,29 @@ func (s settingsServiceImpl) ProjectOrder(ctx context.Context) (appdto.Order, er
 
 func (s settingsServiceImpl) SetProjectOrder(ctx context.Context, version int, projectIDs []uuid.UUID) (appdto.Order, error) {
 	return s.setOrder(ctx, version, projectIDs, s.repository.FindProjectOrder, s.repository.SaveProjectOrder)
+}
+
+func (s settingsServiceImpl) WidgetTypeOrder(ctx context.Context, libraryID uuid.UUID) (appdto.Order, error) {
+	read, _ := s.widgetTypeOrder(libraryID)
+	return s.order(ctx, read)
+}
+
+func (s settingsServiceImpl) SetWidgetTypeOrder(ctx context.Context, libraryID uuid.UUID, version int, widgetTypeIDs []uuid.UUID) (appdto.Order, error) {
+	read, write := s.widgetTypeOrder(libraryID)
+	return s.setOrder(ctx, version, widgetTypeIDs, read, write)
+}
+
+// widgetTypeOrder binds the repository's methods of one library's order to the
+// key of that library: the setting is stored under a key that names the
+// library, and the service keeps no state of its own (task 99, ADR 0024).
+func (s settingsServiceImpl) widgetTypeOrder(libraryID uuid.UUID) (orderReader, orderWriter) {
+	read := func(ctx context.Context, owner id.ID[settings.User], org id.ID[organization.Organization]) (settings.Settings, bool, error) {
+		return s.repository.FindWidgetTypeOrder(ctx, owner, org, libraryID)
+	}
+	write := func(ctx context.Context, st settings.Settings) (settings.Settings, error) {
+		return s.repository.SaveWidgetTypeOrder(ctx, st, libraryID)
+	}
+	return read, write
 }
 
 // order reads one setting of the person, empty when they never wrote it.

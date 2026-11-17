@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
+
 	"github.com/kipitix/growscada/internal/server/domain/id"
 	"github.com/kipitix/growscada/internal/server/domain/organization"
 	"github.com/kipitix/growscada/internal/server/domain/settings"
@@ -29,6 +31,19 @@ var (
 	// (task 83).
 	projectOrderKey = settingsKey{"project_order", encodeProjectOrder, decodeProjectOrder}
 )
+
+// widgetTypeOrderKey names the order of the WidgetTypes of one library
+// (task 99). Its name carries the library's ID, so every library keeps its
+// own row, its own payload and its own Version; a library deleted elsewhere
+// leaves a harmless row behind, because the order is a view of the content,
+// never an invariant about it (ADR 0024).
+func widgetTypeOrderKey(libraryID uuid.UUID) settingsKey {
+	return settingsKey{
+		name:   "widget_type_order:" + libraryID.String(),
+		encode: encodeWidgetTypeOrder,
+		decode: decodeWidgetTypeOrder,
+	}
+}
 
 // userSettingsRepositoryPostgres keeps public.user_settings: one row per
 // person, Organization and key. It writes no outbox row: a setting records no
@@ -74,6 +89,27 @@ func (r userSettingsRepositoryPostgres) FindProjectOrder(
 // SaveProjectOrder writes the project order (see settings.Repository).
 func (r userSettingsRepositoryPostgres) SaveProjectOrder(ctx context.Context, s settings.Settings) (settings.Settings, error) {
 	return r.save(ctx, s, projectOrderKey)
+}
+
+// FindWidgetTypeOrder returns the order of the WidgetTypes of one library of
+// owner in org (see settings.Repository, task 99).
+func (r userSettingsRepositoryPostgres) FindWidgetTypeOrder(
+	ctx context.Context,
+	owner id.ID[settings.User],
+	org id.ID[organization.Organization],
+	libraryID uuid.UUID,
+) (settings.Settings, bool, error) {
+	return r.find(ctx, owner, org, widgetTypeOrderKey(libraryID))
+}
+
+// SaveWidgetTypeOrder writes the order of the WidgetTypes of one library (see
+// settings.Repository).
+func (r userSettingsRepositoryPostgres) SaveWidgetTypeOrder(
+	ctx context.Context,
+	s settings.Settings,
+	libraryID uuid.UUID,
+) (settings.Settings, error) {
+	return r.save(ctx, s, widgetTypeOrderKey(libraryID))
 }
 
 // find reads the row of one setting of owner in org.

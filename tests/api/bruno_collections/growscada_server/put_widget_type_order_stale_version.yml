@@ -1,0 +1,42 @@
+info:
+  name: put widget type order stale version
+  type: http
+  seq: 171
+
+http:
+  method: PUT
+  url: http://{{API_SERVER}}/api/v0/settings/libraries/{{LIBRARY_ID}}/widget-type-order
+  body:
+    type: json
+    data: |-
+      {
+        "version": 0,
+        "widget_type_ids": ["{{WIDGET_TYPE_ID}}"]
+      }
+  auth: inherit
+
+docs: |
+  `put widget type order` stored the order at version 1, so a write that still
+  states version 0 is stale and refused with `409 Conflict` (task 99;
+  ADR 0024): a newer arrangement from another tab is never overwritten
+  silently. The client rereads the order and retries.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '409'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.headers["content-type"]'
+      operator: eq
+      value: '"application/problem+json"'
+    - expression: 'res.body.title'
+      operator: eq
+      value: '"Conflict: UserSettings"'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

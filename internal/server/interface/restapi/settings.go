@@ -90,3 +90,49 @@ func (h SettingsHandlers) PutProjectOrder(w http.ResponseWriter, r *http.Request
 	}
 	sendJSONResponse(w, http.StatusOK, newProjectOrderResponse(order))
 }
+
+// GetWidgetTypeOrder handles
+// GET /settings/libraries/{library_id}/widget-type-order: the order of one
+// library's WidgetTypes the person stated, and the Version their next write
+// states (task 99). A person who never arranged this library is 200 with
+// Version 0 and no type, never a 404.
+func (h SettingsHandlers) GetWidgetTypeOrder(w http.ResponseWriter, r *http.Request) {
+	libraryID, ok := pathUUID(w, r, libraryResource)
+	if !ok {
+		return
+	}
+	order, err := h.service.WidgetTypeOrder(r.Context(), libraryID)
+	if err != nil {
+		sendError(w, r, err)
+		return
+	}
+	sendJSONResponse(w, http.StatusOK, newWidgetTypeOrderResponse(order))
+}
+
+// PutWidgetTypeOrder handles
+// PUT /settings/libraries/{library_id}/widget-type-order: the whole order of
+// that library's WidgetTypes the client shows, stored at the Version the
+// request states (task 99). A stale Version is 409; repetitions are dropped
+// and the IDs of types the library no longer has are tolerated (ADR 0024).
+func (h SettingsHandlers) PutWidgetTypeOrder(w http.ResponseWriter, r *http.Request) {
+	libraryID, ok := pathUUID(w, r, libraryResource)
+	if !ok {
+		return
+	}
+	var request apiv0.SetWidgetTypeOrderRequest
+	if !decodeRequest(w, r, &request) {
+		return
+	}
+	// widget_type_ids is required, as library_ids is: a client that forgets
+	// the field must not wipe the order. [] is a person who placed no type.
+	if request.WidgetTypeIDs == nil {
+		sendProblem(w, NewBadRequest("widget_type_ids is required: send the whole order, [] for none", r.URL.Path))
+		return
+	}
+	order, err := h.service.SetWidgetTypeOrder(r.Context(), libraryID, request.Version, request.WidgetTypeIDs)
+	if err != nil {
+		sendError(w, r, err)
+		return
+	}
+	sendJSONResponse(w, http.StatusOK, newWidgetTypeOrderResponse(order))
+}
