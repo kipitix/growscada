@@ -196,6 +196,51 @@ func TestScreens_PortsConflictKeepsTheTypedName(t *testing.T) {
 	}
 }
 
+// TestScreens_UndoStopsTheWholeFieldAndKeepsTheScreen: a field's write is one
+// DraftChange, so Undo takes the field back whole — not the characters typed —
+// and leaves the type and the screen where they are; Redo brings it back
+// (task 97, ADR 0017).
+func TestScreens_UndoStopsTheWholeFieldAndKeepsTheScreen(t *testing.T) {
+	f, id := selected(t)
+	openDetails(t, f, id)
+	f.l.enterScreen(f.l.compoCtx, screenHTML)
+
+	f.l.edit.html = "<p>Once</p>"
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
+	f.run()
+	f.noToasts()
+
+	f.l.undoDraftChange(f.l.compoCtx)
+	f.run()
+	f.noToasts()
+	f.event(apiv0.Event{Type: apiv0.EventWidgetTypeUpdated, ID: id.String(), LibraryID: f.l.libraryID.String()})
+	f.run()
+
+	if got := f.widgetType(id).HtmlTemplate; got != "<div></div>" {
+		t.Errorf("the server's template after the undo: %q", got)
+	}
+	if got := f.l.edit.html; got != "<div></div>" {
+		t.Errorf("the editor after the undo holds %q, want the server's template", got)
+	}
+	if f.l.screen != screenHTML || f.l.selectedID != id || !f.l.detailsScreen {
+		t.Errorf("the undo left screen %q of type %v (open: %v), want the same screen",
+			f.l.screen, f.l.selectedID, f.l.detailsScreen)
+	}
+
+	f.l.redoDraftChange(f.l.compoCtx)
+	f.run()
+	f.noToasts()
+	f.event(apiv0.Event{Type: apiv0.EventWidgetTypeUpdated, ID: id.String(), LibraryID: f.l.libraryID.String()})
+	f.run()
+
+	if got := f.widgetType(id).HtmlTemplate; got != "<p>Once</p>" {
+		t.Errorf("the server's template after the redo: %q", got)
+	}
+	if got := f.l.edit.html; got != "<p>Once</p>" {
+		t.Errorf("the editor after the redo holds %q", got)
+	}
+}
+
 // TestScreens_AWriteOfTheTypeLeft_LeavesTheTypeShownAlone: the way back stays
 // open during a write, so the answer of one type's ports may come after another
 // type is opened. The refusal and the restored list belong to the type left, and
