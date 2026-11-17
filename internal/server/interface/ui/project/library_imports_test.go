@@ -336,6 +336,8 @@ func TestImportWindow_AnotherClientsImportRereadsThePanel(t *testing.T) {
 	// The event of the Draft's write in the other tab.
 	f.event(apiv0.Event{Type: apiv0.EventLibraryImportCreated, ID: libraryID.String()})
 	f.noToasts()
+	f.p.showScreen(f.p.compoCtx, screenImports)
+	f.run()
 	html := app.HTMLString(f.p.Render())
 	if !strings.Contains(html, `data-import-row="`+libraryID.String()+`"`) ||
 		!strings.Contains(html, `data-import-provenance="1"`) {

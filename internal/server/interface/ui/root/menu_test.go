@@ -686,7 +686,7 @@ func TestNavigation_EveryStepGoesOneLevelUp(t *testing.T) {
 	r.currentMode = ModeLibrary
 	r.entityName[ModeLibrary] = "Extras"
 
-	steps := r.navigationSteps(true)
+	steps := r.navigationSteps("Saved states")
 	if len(steps) != 3 {
 		t.Fatalf("the chain with the saved states open: %+v", steps)
 	}
@@ -711,9 +711,40 @@ func TestNavigation_EveryStepGoesOneLevelUp(t *testing.T) {
 
 	// The mode step shows the selection page, which leaves the mode alone.
 	r.showListPage(ModeLibrary)
-	if steps := r.navigationSteps(false); len(steps) != 1 || steps[0].text != "Library" ||
+	if steps := r.navigationSteps(""); len(steps) != 1 || steps[0].text != "Library" ||
 		steps[0].onClick != nil {
 		t.Errorf("the selection page: %+v", steps)
+	}
+}
+
+// TestNavigation_NamesTheProjectPages: the Imports and Tags pages of the
+// Project mode are steps of the chain as the saved states are, and the name of
+// the project returns from them to the scenes (task 98).
+func TestNavigation_NamesTheProjectPages(t *testing.T) {
+	r := NewRoot("http://127.0.0.1:0")
+	r.currentMode = ModeProject
+	r.entityName[ModeProject] = "Main"
+
+	for _, page := range []string{"Imports", "Tags", "Saved states"} {
+		steps := r.navigationSteps(page)
+		if len(steps) != 3 {
+			t.Fatalf("the chain with %s open: %+v", page, steps)
+		}
+		for i, want := range []string{"Project", "Main", page} {
+			if steps[i].text != want {
+				t.Errorf("step %d of %s is %q, want %q", i, page, steps[i].text, want)
+			}
+		}
+		if steps[1].onClick == nil || steps[1].title == "" {
+			t.Errorf("the name step does not close %s: %+v", page, steps[1])
+		}
+		if steps[2].onClick != nil || steps[2].title != "" {
+			t.Errorf("the %s step goes somewhere or promises to: %+v", page, steps[2])
+		}
+	}
+
+	if got := r.navigationText(); got != "Project \u00b7 Main" {
+		t.Errorf("the chain of the content: %q", got)
 	}
 }
 

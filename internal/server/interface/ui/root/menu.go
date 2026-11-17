@@ -414,15 +414,21 @@ type navStep struct {
 	onClick func(ctx app.Context, e app.Event)
 }
 
-// historyHost is the mode shown while it has a saved-states screen, nil for a
-// mode without one: both commands over that screen read the same mode (task 91).
-type historyHost interface {
-	HistoryShown() bool
-	CloseHistory()
+// screenHost is the mode shown while it draws a screen of its own in place of
+// its content — the saved states, the Imports or the Tags of a Project —, nil
+// for a mode without one: both commands over that screen read the same mode
+// (task 91, task 98).
+type screenHost interface {
+	// ScreenShown names the screen drawn above the content, "" while the
+	// content itself is shown.
+	ScreenShown() string
+	// CloseScreen returns from that screen to the content.
+	CloseScreen()
 }
 
-// historyHostOf is the mode shown, or nil when it has no saved-states screen.
-func (r *Root) historyHostOf() historyHost {
+// screenHostOf is the mode shown, or nil when it has no screen above its
+// content.
+func (r *Root) screenHostOf() screenHost {
 	switch r.currentMode {
 	case ModeLibrary:
 		if r.library != nil {
@@ -436,17 +442,21 @@ func (r *Root) historyHostOf() historyHost {
 	return nil
 }
 
-// historyShown reports whether the mode shown is on its saved states screen.
-func (r *Root) historyShown() bool {
-	host := r.historyHostOf()
-	return host != nil && host.HistoryShown()
+// screenShown names the screen the mode shown draws above its content, "" while
+// the content itself is shown.
+func (r *Root) screenShown() string {
+	host := r.screenHostOf()
+	if host == nil {
+		return ""
+	}
+	return host.ScreenShown()
 }
 
-// closeHistory returns the mode shown from its saved states to the editor, as
-// the navigation step above them does (task 91).
-func (r *Root) closeHistory() {
-	if host := r.historyHostOf(); host != nil {
-		host.CloseHistory()
+// closeScreen returns the mode shown from its screen to the content, as the
+// navigation step above it does (task 91, task 98).
+func (r *Root) closeScreen() {
+	if host := r.screenHostOf(); host != nil {
+		host.CloseScreen()
 	}
 	if r.mounted {
 		r.compoCtx.Update()
@@ -454,11 +464,11 @@ func (r *Root) closeHistory() {
 }
 
 // navigationSteps is the chain the line beside the burger draws: the mode, the
-// entity it shows and the saved states when they are open (task 91). Every
-// step above the last goes one level up: the entity closes the saved states,
-// the mode shows the selection page. historyShown says whether the mode shown
-// is on its saved states screen, which only that mode knows.
-func (r *Root) navigationSteps(historyShown bool) []navStep {
+// entity it shows and the screen above the content while one is open (task 91,
+// task 98). Every step above the last goes one level up: the entity closes the
+// screen, the mode shows the selection page. screen is the name of the screen
+// shown, "" while the content itself is shown; only the mode knows it.
+func (r *Root) navigationSteps(screen string) []navStep {
 	label := modeLabel(r.currentMode)
 	if label == "" {
 		return nil
@@ -495,23 +505,33 @@ func (r *Root) navigationSteps(historyShown bool) []navStep {
 	steps := []navStep{modeStep}
 	name := r.entityName[r.currentMode]
 	switch {
-	case historyShown:
+	case screen != "":
 		if name != "" {
-			steps = append(steps, navStep{text: name, title: "Back to the Draft", onClick: func(ctx app.Context, e app.Event) {
-				r.closeHistory()
+			steps = append(steps, navStep{text: name, title: screenReturnTitle(screen), onClick: func(ctx app.Context, e app.Event) {
+				r.closeScreen()
 			}})
 		}
-		steps = append(steps, navStep{text: "Saved states"})
+		steps = append(steps, navStep{text: screen})
 	case name != "":
 		steps = append(steps, navStep{text: name})
 	}
 	return steps
 }
 
+// screenReturnTitle is the hover text of the entity's step while a screen is
+// open: the saved states are where Save fixes the Draft, the other screens are
+// the scenes with an editor of their own (task 98).
+func screenReturnTitle(screen string) string {
+	if screen == "Saved states" {
+		return "Back to the Draft"
+	}
+	return "Back to the scenes"
+}
+
 // navigationText is what the line beside the burger says: the steps of the
 // chain, separated by the middle dot (task 89, task 91).
 func (r *Root) navigationText() string {
-	steps := r.navigationSteps(r.historyShown())
+	steps := r.navigationSteps(r.screenShown())
 	parts := make([]string, len(steps))
 	for i, step := range steps {
 		parts[i] = step.text
@@ -522,7 +542,7 @@ func (r *Root) navigationText() string {
 // renderNavigation is the line beside the burger: one button per step of the
 // chain, each going one level up (task 91).
 func (r *Root) renderNavigation() app.UI {
-	steps := r.navigationSteps(r.historyShown())
+	steps := r.navigationSteps(r.screenShown())
 	text := r.navigationText()
 	body := make([]app.UI, 0, len(steps)*2)
 	for i, step := range steps {

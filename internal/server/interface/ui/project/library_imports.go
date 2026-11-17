@@ -70,11 +70,13 @@ type importListKey struct {
 }
 
 // openImportDialog shows the window with every Library of the server, and the
-// labels its filter offers.
+// labels its filter offers. The window belongs to the Imports page, so the mode
+// shows that page while it is open (task 98).
 func (p *Project) openImportDialog(ctx app.Context) {
 	p.importDialog = true
 	p.importLibraryID = uuid.Nil
 	p.importSavedStates, p.importSavedStatesLoaded = nil, false
+	p.enterScreen(screenImports)
 	p.loadImports(ctx)
 	p.loadLibraries(ctx)
 	p.loadHistoryLabels(ctx)
@@ -237,13 +239,14 @@ func (p *Project) showOrphaned(ctx app.Context, what string, widgets []apiv0.Aff
 	}})
 }
 
-// ── The panel ───────────────────────────────────────────────────────────────
+// ── The page (task 98) ──────────────────────────────────────────────────────
 
-// renderImportsPanel renders the Imported libraries panel: each imported
-// library with the saved state it names, a removal, and the way into the
-// Import libraries window. The widget types of a library are chosen there, not
-// here (task 85_6).
-func (p *Project) renderImportsPanel() app.UI {
+// renderImportsPage renders the Imports page: each imported library with the
+// saved state it names, a removal, and the way into the Import libraries
+// window. The page took the place of the panel the palette carried (task 98),
+// so the palette is widget types alone. The widget types of a library are
+// chosen in the window, not here (task 85_6).
+func (p *Project) renderImportsPage() app.UI {
 	rows := make([]app.UI, 0, len(p.imports))
 	for _, imported := range p.imports {
 		libraryID, number := imported.LibraryID, strconv.Itoa(imported.SavedStateNumber)
@@ -314,22 +317,26 @@ func (p *Project) renderImportsPanel() app.UI {
 		OnClick(func(ctx app.Context, e app.Event) { p.openImportDialog(ctx) }))
 
 	return app.Div().
-		Attr("data-imports-panel", "true").
+		Attr("data-imports-page", "true").
 		Style("position", "relative").
-		Style("margin-bottom", "10px").
-		Style("padding-bottom", "8px").
-		Style("border-bottom", "1px solid var(--border)").
+		Style("flex", "1").
+		Style("min-height", "0").
+		Style("overflow-y", "auto").
+		Style("padding", "12px 16px").
+		Style("box-sizing", "border-box").
 		Body(
-			app.H3().
-				Style("margin", "0 0 6px 0").
-				Style("font-size", "13px").
-				Style("font-weight", "600").
-				Style("color", "var(--text)").
-				Style("text-transform", "uppercase").
-				Style("letter-spacing", "0.5px").
-				Text("Imported libraries"),
-			app.Div().Body(rows...),
-			app.If(p.importDialog, p.renderImportDialog),
+			app.Div().
+				Style("max-width", "560px").
+				Body(
+					app.H3().
+						Style("margin", "0 0 8px 0").
+						Style("font-size", "16px").
+						Style("font-weight", "600").
+						Style("color", "var(--text)").
+						Text("Imported libraries"),
+					app.Div().Body(rows...),
+					app.If(p.importDialog, p.renderImportDialog),
+				),
 		)
 }
 

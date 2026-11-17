@@ -17,11 +17,18 @@ import (
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-type projectSubTab string
+// projectScreen is the screen the Project mode shows (task 98): the scenes and
+// their editor, or one of the pages above them — the saved states, the imports
+// and the tags. One screen at a time: the panel's buttons toggle them, and an
+// open saved states screen is left for the page a button opens. A screen is
+// not remembered: a reload and a change of the project return to the scenes.
+type projectScreen string
 
 const (
-	subTabScenes projectSubTab = "scenes"
-	subTabTags   projectSubTab = "tags"
+	screenScenes      projectScreen = "scenes"
+	screenSavedStates projectScreen = "saved-states"
+	screenImports     projectScreen = "imports"
+	screenTags        projectScreen = "tags"
 )
 
 type Project struct {
@@ -42,7 +49,11 @@ type Project struct {
 	projectID uuid.UUID
 	content   *apiclient.ProjectClient
 
-	activeSubTab projectSubTab
+	// screen is what the mode shows in place of the scenes (task 98);
+	// historyReturnsTo is the screen an opened saved states screen returns to
+	// when it closes — the scenes, or the page Save was pressed on.
+	screen           projectScreen
+	historyReturnsTo projectScreen
 
 	widgetTypes []apiv0.WidgetTypeCopyResponse
 	libraries   []apiv0.LibraryResponse
@@ -121,11 +132,9 @@ type Project struct {
 	// ordinary one again and is judged by its Version (task 72_6).
 	contentReplacements uint64
 	appliedReplacements uint64
-	// historyScreen is true while the saved states are shown in place of the
-	// content (task 84): History opens them and the way back closes them, and
-	// history is the screen that draws them, shared with the Library mode.
-	historyScreen bool
-	history       *savedstates.Screen
+	// history is the screen that draws the saved states, shared with the
+	// Library mode; the screen field says whether they are shown (task 98).
+	history *savedstates.Screen
 	// historyLabels are the labels of the Organization, the menu of every
 	// saved state of the history and the filter of the Deploy window;
 	// historyLabelsReloader loads them when History or the Deploy window opens
@@ -139,10 +148,10 @@ type Project struct {
 	// OnBack is the panel's way back to the selection page (task 84, task 91).
 	// Root owns the page and sets it when it builds the mode; a mode nothing
 	// wired shows no way back. The project's name is not in the panel: the
-	// navigation line above carries it. OnHistory tells Root the saved states
-	// opened or closed, so its navigation line draws the step (task 91).
-	OnBack    func()
-	OnHistory func()
+	// navigation line above carries it. OnScreen tells Root a screen opened or
+	// closed, so its navigation line draws the step (task 91, task 98).
+	OnBack   func()
+	OnScreen func()
 
 	// ── Import libraries (task 85_6) ───────────────────────────────────────
 	// importDialog is true while the window is shown; importLibraryID is the
@@ -207,8 +216,13 @@ type Project struct {
 	// runs once the drag ends so the canvas does not jump under the cursor.
 	widgetsReloadDeferred bool
 
-	// ── Tags sub-tab state ──────────────────────────────────────────────────
+	// ── Tags page state (task 98) ───────────────────────────────────────────
+	// selectedTagID and creatingTag live while the editor does: leaving the
+	// Tags page for the scenes keeps them. tagsScreen is the pane a phone shows
+	// — the list, or the properties of the tag chosen —, as the picker's page
+	// has it.
 	selectedTagID uuid.UUID
+	tagsScreen    string
 	// tagVersions marks the Tags known to exist, so a Tag list requested
 	// before a creation does not drop the new Tag's selection.
 	tagVersions uiutil.Versions
@@ -335,10 +349,11 @@ const (
 
 func NewProject(client *apiclient.Client) *Project {
 	return &Project{
-		client:       client,
-		activeSubTab: subTabScenes,
-		simInputs:    make(map[uuid.UUID]map[string]string),
-		history:      savedstates.New(),
+		client:     client,
+		screen:     screenScenes,
+		tagsScreen: tagsList,
+		simInputs:  make(map[uuid.UUID]map[string]string),
+		history:    savedstates.New(),
 	}
 }
 
@@ -354,11 +369,6 @@ func (p *Project) OnMount(ctx app.Context) {
 	// The User name page writes another name: the next Save signs with it
 	// (task 90).
 	username.Watch(ctx, &p.saveAuthor)
-	var savedTab string
-	ctx.LocalStorage().Get("project:subTab", &savedTab)
-	if savedTab != "" {
-		p.activeSubTab = projectSubTab(savedTab)
-	}
 	p.restoreSelection(ctx)
 	p.loadLibraries(ctx)
 	p.loadImports(ctx)
@@ -396,10 +406,10 @@ func (p *Project) OnDismount() {
 func (p *Project) SetProject(id uuid.UUID) {
 	if id == p.projectID {
 		// The editor of the project shown is asked for again — the selection
-		// page's Open after the way back —, so the history screen closes: it is
-		// not the content the page opens (task 84).
-		if p.historyScreen {
-			p.closeHistory()
+		// page's Open after the way back —, so a screen above the scenes closes:
+		// it is not the content the page opens (task 84, task 98).
+		if p.screen != screenScenes {
+			p.closeScreen()
 		}
 		return
 	}
@@ -421,7 +431,8 @@ func (p *Project) SetProject(id uuid.UUID) {
 	p.widgetTypes, p.imports = nil, nil
 	p.deployment, p.deployed, p.deploymentLoaded, p.deploymentFailed = apiv0.DeploymentResponse{}, false, false, false
 	p.deploying, p.loadingSavedState = false, 0
-	p.historyScreen = false
+	p.screen, p.historyReturnsTo = screenScenes, screenScenes
+	p.tagsScreen = tagsList
 	p.deployments, p.deploymentsLoaded = nil, false
 	p.deploymentsDialog, p.selectedDeployment = false, 0
 	p.deploymentDetail, p.deploymentDetailLoaded = apiv0.DeploymentResponse{}, false
@@ -522,65 +533,108 @@ func (p *Project) Render() app.UI {
 	if p.content == nil {
 		return uiutil.NoProject()
 	}
-	body := app.UI(app.Div().
-		Style("display", "flex").
-		Style("flex-direction", "column").
-		Style("flex", "1").
-		Style("min-height", "0").
-		Body(
-			p.renderSubTabs(),
-			app.If(p.activeSubTab == subTabScenes, func() app.UI {
-				return p.renderScenesContent()
-			}).Else(func() app.UI {
-				return p.renderTagsPanel()
-			}),
-		))
-	if p.historyScreen {
-		body = p.renderHistoryScreen()
-	}
 	return app.Div().
 		Style("display", "flex").
 		Style("flex-direction", "column").
 		Style("flex", "1").
 		Style("min-height", "0").
 		Style("overflow", "hidden").
-		Body(p.renderDeployBar(), body)
+		Body(p.renderDeployBar(), p.renderScreen())
 }
 
-func (p *Project) renderSubTabs() app.UI {
-	return app.Div().
-		Style("display", "flex").
-		Style("flex-direction", "row").
-		Style("border-bottom", "1px solid var(--border)").
-		Style("background", "var(--bg-elevated)").
-		Style("padding", "0 4px").
-		Body(
-			p.subTab("Scenes", subTabScenes),
-			p.subTab("Tags", subTabTags),
-		)
-}
-
-func (p *Project) subTab(label string, tab projectSubTab) app.UI {
-	active := p.activeSubTab == tab
-	el := app.Div().
-		Style("padding", "6px 16px").
-		Style("cursor", "pointer").
-		Style("font-size", "13px").
-		Style("user-select", "none").
-		Style("border-bottom", "2px solid transparent").
-		Style("margin-bottom", "-1px").
-		Text(label).
-		OnClick(func(ctx app.Context, e app.Event) {
-			p.activeSubTab = tab
-			ctx.LocalStorage().Set("project:subTab", string(tab))
-		})
-	if active {
-		return el.
-			Style("border-bottom-color", "var(--accent)").
-			Style("color", "var(--accent)").
-			Style("font-weight", "600")
+// renderScreen draws what the mode shows below the panel: the scenes and their
+// editor, or one of the pages above them (task 98). The panel stays the same on
+// every screen — Save, Undo/Redo and the right actions work on the one Draft.
+func (p *Project) renderScreen() app.UI {
+	switch p.screen {
+	case screenSavedStates:
+		return p.renderHistoryScreen()
+	case screenImports:
+		return p.renderImportsPage()
+	case screenTags:
+		return p.renderTagsPage()
 	}
-	return el.Style("color", "var(--text-2)")
+	return p.renderScenesContent()
+}
+
+// ── Screens above the scenes (task 98) ──────────────────────────────────────
+
+// toggleImports opens the Imports page, or returns to the scenes when it is
+// the screen shown: the panel's button is both ways.
+func (p *Project) toggleImports(ctx app.Context) {
+	p.showScreen(ctx, screenImports)
+}
+
+// toggleTags opens the Tags page, or returns to the scenes when it is the
+// screen shown.
+func (p *Project) toggleTags(ctx app.Context) {
+	p.showScreen(ctx, screenTags)
+}
+
+// showScreen switches the mode to one of its screens: pressing the button of
+// the screen shown returns to the scenes, and one screen at a time is shown —
+// an open saved states screen closes with its own way back (task 98).
+func (p *Project) showScreen(ctx app.Context, screen projectScreen) {
+	if p.screen == screen {
+		screen = screenScenes
+	}
+	p.enterScreen(screen)
+	ctx.Update()
+}
+
+// enterScreen switches to screen without the toggle of showScreen: the Import
+// libraries window opens on the page it belongs to, whatever was shown, and one
+// screen at a time stays open (task 98).
+func (p *Project) enterScreen(screen projectScreen) {
+	if p.screen == screenSavedStates {
+		p.history.Reset()
+	}
+	if p.screen == screenImports && screen != screenImports {
+		// The window would otherwise wait behind another page and open with it
+		// again (task 98).
+		p.closeImportDialog()
+	}
+	p.screen = screen
+	if screen != screenSavedStates {
+		p.historyReturnsTo = screenScenes
+	}
+	p.onScreen()
+}
+
+// closeScreen returns from the screen above the scenes to the scenes, as the
+// panel's arrow and the name step of the navigation line do; the saved states
+// return to the screen they were opened from (task 98).
+func (p *Project) closeScreen() {
+	if p.screen == screenSavedStates {
+		p.closeHistory()
+		return
+	}
+	if p.screen == screenScenes {
+		return
+	}
+	if p.screen == screenImports {
+		p.closeImportDialog()
+	}
+	p.screen = screenScenes
+	p.onScreen()
+	if p.mounted {
+		p.compoCtx.Update()
+	}
+}
+
+// ScreenShown names the screen the mode shows above the scenes, "" while the
+// scenes themselves are shown: Root draws it as the last step of the
+// navigation line (task 91, task 98).
+func (p *Project) ScreenShown() string {
+	switch p.screen {
+	case screenSavedStates:
+		return "Saved states"
+	case screenImports:
+		return "Imports"
+	case screenTags:
+		return "Tags"
+	}
+	return ""
 }
 
 func (p *Project) renderPanelDivider(side string) app.UI {

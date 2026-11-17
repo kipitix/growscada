@@ -19,7 +19,7 @@ func TestSavedStatesButton_TogglesTheContent(t *testing.T) {
 	f.run()
 	f.p.toggleHistory(f.p.compoCtx)
 	f.run()
-	if !f.p.historyScreen {
+	if f.p.screen != screenSavedStates {
 		t.Fatal("the saved-states button did not open the history")
 	}
 	html := app.HTMLString(f.p.Render())
@@ -31,7 +31,7 @@ func TestSavedStatesButton_TogglesTheContent(t *testing.T) {
 	}
 	f.p.toggleHistory(f.p.compoCtx)
 	f.run()
-	if f.p.historyScreen {
+	if f.p.screen == screenSavedStates {
 		t.Error("the saved-states button did not return to the content")
 	}
 }
@@ -63,7 +63,7 @@ func TestSaveSavedState_HistoryRowAndIndicator(t *testing.T) {
 	f.p.saveAuthor = "Ada"
 	f.run()
 	html := app.HTMLString(f.p.Render())
-	if !f.p.historyScreen || !strings.Contains(html, `data-save-title`) {
+	if f.p.screen != screenSavedStates || !strings.Contains(html, `data-save-title`) {
 		t.Errorf("the Save button did not land on the history form: %s", html)
 	}
 	if strings.Contains(html, `data-save-dialog`) {
@@ -123,7 +123,7 @@ func TestSaveSavedState_SuccessAndNothingToSave(t *testing.T) {
 	f.p.closeHistory()
 	f.p.saveFromShortcut(f.p.compoCtx)
 	f.run()
-	if f.p.historyScreen {
+	if f.p.screen == screenSavedStates {
 		t.Errorf("Ctrl+S opened the history screen with nothing to save")
 	}
 	f.p.openHistory(f.p.compoCtx)
@@ -157,7 +157,7 @@ func TestSaveShortcut_WithChangesOpensTheHistory(t *testing.T) {
 	f.noToasts()
 	f.p.saveFromShortcut(f.p.compoCtx)
 	f.run()
-	if !f.p.historyScreen {
+	if f.p.screen != screenSavedStates {
 		t.Errorf("Ctrl+S did not open the history screen with unsaved changes")
 	}
 	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, `data-save-title`) {
@@ -205,11 +205,11 @@ func TestSaveSavedState_ShortcutsWaitForTheDialogs(t *testing.T) {
 	if !f.p.keyActionAllowed() {
 		t.Fatal("a shortcut is refused without a dialog")
 	}
-	f.p.historyScreen = true
+	f.p.screen = screenSavedStates
 	if f.p.keyActionAllowed() {
 		t.Errorf("a shortcut acts behind the History screen")
 	}
-	f.p.historyScreen, f.p.deployDialog = false, true
+	f.p.screen, f.p.deployDialog = screenScenes, true
 	if f.p.keyActionAllowed() {
 		t.Errorf("a shortcut acts behind the Deploy window")
 	}

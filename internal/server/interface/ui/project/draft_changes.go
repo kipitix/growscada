@@ -335,7 +335,7 @@ func (p *Project) applyKeyAction(ctx app.Context, action uiutil.KeyAction) {
 // the Save form is about to fix as a saved state.
 func (p *Project) keyActionAllowed() bool {
 	return !p.deploymentsDialog && !p.projectFileDialog &&
-		!p.historyScreen && !p.deployDialog
+		p.screen != screenSavedStates && !p.deployDialog
 }
 
 // shown reports whether the Project mode is the one displayed. Root keeps every

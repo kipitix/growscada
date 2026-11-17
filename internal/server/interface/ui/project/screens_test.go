@@ -1,0 +1,281 @@
+package project
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/maxence-charriere/go-app/v11/pkg/app"
+
+	apiv0 "github.com/kipitix/growscada/contract/api/v0"
+)
+
+// TestScreens_ImportsAndTagsToggleTheScenes: the panel's Imports and Tags
+// buttons open the pages above the scenes and, pressed again, return to them;
+// the active page is marked and the palette is widget types alone (task 98).
+func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
+	f := startProject(t)
+	f.run()
+
+	html := app.HTMLString(f.p.Render())
+	if !strings.Contains(html, "Widget Types") {
+		t.Fatalf("the scenes show no palette: %s", html)
+	}
+	for _, unwanted := range []string{`data-imports-page`, `data-tags-page`, `data-imports-panel`} {
+		if strings.Contains(html, unwanted) {
+			t.Errorf("the scenes show %q: %s", unwanted, html)
+		}
+	}
+
+	f.p.toggleImports(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenImports || f.p.ScreenShown() != "Imports" {
+		t.Fatalf("the Imports button: screen %q, shown %q", f.p.screen, f.p.ScreenShown())
+	}
+	html = app.HTMLString(f.p.Render())
+	for _, want := range []string{
+		`data-imports-page`,
+		"Imported libraries",
+		"Import libraries…",
+		`aria-current="page"`,
+		`aria-label="Close the Imports page"`,
+		`aria-label="Back to the scenes"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the Imports page does not show %q: %s", want, html)
+		}
+	}
+	if strings.Contains(html, "Widget Types") {
+		t.Errorf("the palette is drawn under the Imports page: %s", html)
+	}
+
+	f.p.toggleImports(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenScenes || f.p.ScreenShown() != "" {
+		t.Errorf("the second press returned to %q", f.p.screen)
+	}
+	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, "Widget Types") {
+		t.Errorf("the scenes did not come back: %s", html)
+	}
+
+	f.p.toggleTags(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenTags || f.p.ScreenShown() != "Tags" {
+		t.Fatalf("the Tags button: screen %q, shown %q", f.p.screen, f.p.ScreenShown())
+	}
+	html = app.HTMLString(f.p.Render())
+	for _, want := range []string{
+		`data-tags-page`, `data-tags-list`, `data-tags-details`,
+		"Tags", "Select a tag or create a new one.",
+		`aria-label="Close the Tags page"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the Tags page does not show %q: %s", want, html)
+		}
+	}
+	if strings.Contains(html, "Widget Types") {
+		t.Errorf("the palette is drawn under the Tags page: %s", html)
+	}
+
+	f.p.toggleTags(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenScenes {
+		t.Errorf("the second press returned to %q", f.p.screen)
+	}
+}
+
+// TestScreens_OnePageAtATime: a page's button closes the saved states and the
+// saved states close onto the page they were opened from, so one screen is
+// shown at a time (task 98).
+func TestScreens_OnePageAtATime(t *testing.T) {
+	f := startProject(t)
+	f.run()
+
+	f.p.toggleImports(f.p.compoCtx)
+	f.run()
+	f.p.toggleTags(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenTags {
+		t.Fatalf("the Tags button did not replace the Imports page: %q", f.p.screen)
+	}
+
+	// Save from the Tags page: the saved states return to it, not to the
+	// scenes.
+	f.p.toggleHistory(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenSavedStates {
+		t.Fatalf("the Save button did not open the saved states: %q", f.p.screen)
+	}
+	html := app.HTMLString(f.p.Render())
+	if !strings.Contains(html, `aria-label="Back to Tags"`) {
+		t.Errorf("the saved states do not say where they return: %s", html)
+	}
+	if strings.Contains(html, `data-tags-page`) {
+		t.Errorf("the saved states are drawn under the Tags page: %s", html)
+	}
+	f.p.closeScreen()
+	f.run()
+	if f.p.screen != screenTags {
+		t.Errorf("the saved states closed onto %q, want the Tags page", f.p.screen)
+	}
+
+	// The Tags button leaves the saved states for the Tags page.
+	f.p.toggleHistory(f.p.compoCtx)
+	f.run()
+	f.p.toggleTags(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenTags {
+		t.Errorf("the Tags button did not close the saved states: %q", f.p.screen)
+	}
+
+	// The Imports button leaves an open saved states screen for its page.
+	f.p.toggleHistory(f.p.compoCtx)
+	f.run()
+	f.p.toggleImports(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenImports || f.p.ScreenShown() != "Imports" {
+		t.Errorf("the Imports button left screen %q", f.p.screen)
+	}
+
+	// The saved states opened from the Imports page return there.
+	f.p.toggleHistory(f.p.compoCtx)
+	f.run()
+	f.p.closeHistory()
+	f.run()
+	if f.p.screen != screenImports {
+		t.Errorf("the saved states closed onto %q, want the Imports page", f.p.screen)
+	}
+}
+
+// TestScreens_PaletteHasNoImportsPanel: the palette is the widget types alone
+// and the imports live on their page, even when the project imports libraries
+// (task 98).
+func TestScreens_PaletteHasNoImportsPanel(t *testing.T) {
+	f := startProject(t)
+	f.run()
+	libraryID, typeID := libraryWithState(t, f.api)
+	if _, err := f.api.ImportLibrary(context.Background(), libraryID,
+		apiv0.PutLibraryImportRequest{SavedState: 1}); err != nil {
+		t.Fatalf("import: %v", err)
+	}
+	f.event(apiv0.Event{Type: apiv0.EventLibraryImportCreated, ID: libraryID.String()})
+	f.run()
+	f.noToasts()
+
+	html := app.HTMLString(f.p.Render())
+	for _, unwanted := range []string{`data-imports-page`, `data-import-row`, `data-import-provenance`, "Imported libraries"} {
+		if strings.Contains(html, unwanted) {
+			t.Errorf("the palette still carries the imports (%q): %s", unwanted, html)
+		}
+	}
+	if !strings.Contains(html, "Widget Types") || !hasWidgetType(f.p.widgetTypes, typeID) {
+		t.Errorf("the palette lost its widget types: %s", html)
+	}
+
+	f.p.toggleImports(f.p.compoCtx)
+	f.run()
+	html = app.HTMLString(f.p.Render())
+	if !strings.Contains(html, `data-import-row="`+libraryID.String()+`"`) ||
+		!strings.Contains(html, `data-import-provenance="1"`) {
+		t.Errorf("the Imports page does not list the import: %s", html)
+	}
+}
+
+// TestScreens_TagsPhoneShowsTheListThenTheDetails: the Tags page is one pane at
+// a time on a phone — the list, then the properties of the tag chosen or the
+// form of a new one —, and the way back returns to the list (task 98).
+func TestScreens_TagsPhoneShowsTheListThenTheDetails(t *testing.T) {
+	f := startProject(t)
+	f.run()
+	tagID := createTag(t, f.api, "speed", "integer")
+	f.p.loadTags(f.p.compoCtx)
+	f.run()
+
+	f.p.toggleTags(f.p.compoCtx)
+	f.run()
+	html := app.HTMLString(f.p.Render())
+	if !strings.Contains(html, `data-screen="list"`) {
+		t.Errorf("the Tags page opens on %q, want the list", screenOf(html))
+	}
+	if !strings.Contains(html, `data-tag-row="`+tagID.String()+`"`) {
+		t.Errorf("the list does not show the tag: %s", html)
+	}
+	if !strings.Contains(html, `aria-label="Back to the tags"`) {
+		t.Errorf("the properties pane has no way back to the list: %s", html)
+	}
+
+	f.p.selectTag(f.p.compoCtx, tagID)
+	f.run()
+	html = app.HTMLString(f.p.Render())
+	if !strings.Contains(html, `data-screen="details"`) {
+		t.Errorf("choosing a tag leaves the phone on %q, want its properties", screenOf(html))
+	}
+	for _, want := range []string{"Tag Properties", "speed", "integer"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the properties do not show %q: %s", want, html)
+		}
+	}
+
+	f.p.backToTagList()
+	f.run()
+	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, `data-screen="list"`) {
+		t.Errorf("the way back left the phone on %q", screenOf(html))
+	}
+
+	f.p.startTagCreation(f.p.compoCtx)
+	f.run()
+	html = app.HTMLString(f.p.Render())
+	if !strings.Contains(html, `data-screen="details"`) || !strings.Contains(html, "New Tag") {
+		t.Errorf("Create does not open the form on the phone: %s", html)
+	}
+	f.p.cancelTagCreation()
+	f.run()
+	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, `data-screen="list"`) {
+		t.Errorf("Cancel left the phone on %q", screenOf(html))
+	}
+}
+
+// TestScreens_TheSelectionOutlivesThePage: the tag chosen and the form of a new
+// one live while the editor does, so leaving the page for the scenes and
+// returning shows them again (task 98).
+func TestScreens_TheSelectionOutlivesThePage(t *testing.T) {
+	f := startProject(t)
+	f.run()
+	tagID := createTag(t, f.api, "speed", "integer")
+	f.p.loadTags(f.p.compoCtx)
+	f.run()
+
+	f.p.toggleTags(f.p.compoCtx)
+	f.p.selectTag(f.p.compoCtx, tagID)
+	f.run()
+	f.p.toggleTags(f.p.compoCtx) // the scenes
+	f.run()
+	f.p.toggleTags(f.p.compoCtx) // and back
+	f.run()
+	if f.p.selectedTagID != tagID || f.p.tagsScreen != tagsDetails {
+		t.Errorf("selected %v on pane %q, want %v on %q", f.p.selectedTagID, f.p.tagsScreen, tagID, tagsDetails)
+	}
+
+	// A change of the project returns to the scenes: the page is not
+	// remembered, the way the saved states' screen is not.
+	f.p.SetProject(uuid.Nil)
+	if f.p.screen != screenScenes || f.p.tagsScreen != tagsList {
+		t.Errorf("the project changed into screen %q, pane %q", f.p.screen, f.p.tagsScreen)
+	}
+}
+
+// screenOf is the data-screen attribute the Tags page states, for the failure
+// messages of the phone's panes.
+func screenOf(html string) string {
+	const marker = `data-screen="`
+	i := strings.Index(html, marker)
+	if i < 0 {
+		return "no data-screen"
+	}
+	rest := html[i+len(marker):]
+	if j := strings.Index(rest, `"`); j >= 0 {
+		return rest[:j]
+	}
+	return rest
+}

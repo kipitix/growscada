@@ -11,6 +11,9 @@ import (
 )
 
 // ── Left panel: Widget Types ───────────────────────────────────────────────────
+//
+// The palette is the widget types alone (task 98): the imports moved to their
+// own page of the mode, so the column takes the whole height.
 
 func (p *Project) renderWidgetTypePanel() app.UI {
 	bg := uiutil.IframeBgColor()
@@ -129,7 +132,7 @@ func (p *Project) renderWidgetTypePanel() app.UI {
 		listBody = app.Div().
 			Style("font-size", "13px").
 			Style("color", "var(--text-muted)").
-			Text("No widget types: import a saved state of a library in the panel above.")
+			Text("No widget types: import a saved state of a library on the Imports page.")
 	} else {
 		listBody = app.Div().Body(items...)
 	}
@@ -142,7 +145,6 @@ func (p *Project) renderWidgetTypePanel() app.UI {
 		Style("min-height", "0").
 		Style("padding", "12px 8px").
 		Body(
-			p.renderImportsPanel(),
 			app.H3().
 				Style("margin", "0 0 10px 0").
 				Style("font-size", "13px").

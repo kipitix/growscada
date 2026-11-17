@@ -586,12 +586,15 @@ func (p *Project) renderDeployUnknown() app.UI {
 }
 
 // renderDeployBar is the project's panel: the way back, the floppy that opens
-// the saved states, Undo and Redo with the unsaved-changes mark after them, and
-// the Deploy, Deployments and project file actions (task 91).
+// the saved states, Undo and Redo with the unsaved-changes mark after them, the
+// Imports and Tags pages and the Deploy, Deployments and project file actions
+// (task 91, task 98). On a phone the panel wraps onto two rows, as the
+// Library's header does — the right actions last —, so every icon stays
+// reachable.
 func (p *Project) renderDeployBar() app.UI {
 	busy := p.deploying || p.loadingSavedState != 0
 
-	body := []app.UI{
+	left := []app.UI{
 		p.renderBackButton(),
 		uiutil.BarDivider(),
 		p.renderSaveButton(),
@@ -599,7 +602,13 @@ func (p *Project) renderDeployBar() app.UI {
 		p.renderDraftChangesBar(),
 		p.renderUnsavedIndicator(),
 		p.renderDeployUnknown(),
-		app.Div().Style("flex", "1"),
+		uiutil.BarDivider(),
+		p.pageButton("imports", uiutil.IconImport(), p.importsButtonTitle(),
+			p.screen == screenImports, !busy, func(ctx app.Context) { p.toggleImports(ctx) }),
+		p.pageButton("tags", uiutil.IconTags(), p.tagsButtonTitle(),
+			p.screen == screenTags, !busy, func(ctx app.Context) { p.toggleTags(ctx) }),
+	}
+	right := []app.UI{
 		p.panelButton("project-file", uiutil.IconFile(), "Download the Draft, open a file, or deploy one",
 			!busy && !p.projectFileBusy, func(ctx app.Context) {
 				p.openProjectFileDialog(ctx)
@@ -612,6 +621,22 @@ func (p *Project) renderDeployBar() app.UI {
 			!busy, func(ctx app.Context) {
 				p.openDeployDialog(ctx)
 			}),
+	}
+
+	body := []app.UI{
+		app.Div().
+			Style("display", "flex").
+			Style("align-items", "center").
+			Style("gap", "10px").
+			Style("flex-wrap", "wrap").
+			Style("min-width", "0").
+			Body(left...),
+		app.Div().
+			Style("display", "flex").
+			Style("align-items", "center").
+			Style("gap", "10px").
+			Style("margin-left", "auto").
+			Body(right...),
 	}
 
 	if p.deploymentsDialog {
@@ -629,6 +654,7 @@ func (p *Project) renderDeployBar() app.UI {
 		Style("display", "flex").
 		Style("position", "relative").
 		Style("align-items", "center").
+		Style("flex-wrap", "wrap").
 		Style("gap", "10px").
 		Style("padding", "6px 10px").
 		Style("border-bottom", "1px solid var(--border)").
@@ -637,13 +663,19 @@ func (p *Project) renderDeployBar() app.UI {
 }
 
 // renderBackButton is the panel's single way back (task 84, task 91): from the
-// saved states to the content, from the content to the selection page. Root
-// owns the page; a mode nothing wired shows no arrow. The project's name is not
-// repeated beside it.
+// saved states to the screen they were opened from, from the Imports and Tags
+// pages to the scenes, from the scenes to the selection page. Root owns the
+// page; a mode nothing wired shows no arrow. The project's name is not repeated
+// beside it (task 98).
 func (p *Project) renderBackButton() app.UI {
-	if p.historyScreen {
-		return uiutil.PanelBackArrow("Back to the Draft", func(ctx app.Context, e app.Event) {
+	switch p.screen {
+	case screenSavedStates:
+		return uiutil.PanelBackArrow("Back to "+p.historyReturnName(), func(ctx app.Context, e app.Event) {
 			p.closeHistory()
+		})
+	case screenImports, screenTags:
+		return uiutil.PanelBackArrow("Back to the scenes", func(ctx app.Context, e app.Event) {
+			p.closeScreen()
 		})
 	}
 	var back func(ctx app.Context, e app.Event)
@@ -651,6 +683,35 @@ func (p *Project) renderBackButton() app.UI {
 		back = func(ctx app.Context, e app.Event) { p.OnBack() }
 	}
 	return uiutil.PanelBackArrow("Back to the projects", back)
+}
+
+// historyReturnName is where the saved states return to when they close: the
+// scenes, or the page Save was pressed on (task 98).
+func (p *Project) historyReturnName() string {
+	switch p.historyReturnsTo {
+	case screenImports:
+		return "Imports"
+	case screenTags:
+		return "Tags"
+	}
+	return "the Draft"
+}
+
+// importsButtonTitle is the Imports button's hover text: the page it opens, or
+// the way back to the scenes while it is shown (task 98).
+func (p *Project) importsButtonTitle() string {
+	if p.screen == screenImports {
+		return "Close the Imports page"
+	}
+	return "The libraries the project imports"
+}
+
+// tagsButtonTitle is the Tags button's hover text (task 98).
+func (p *Project) tagsButtonTitle() string {
+	if p.screen == screenTags {
+		return "Close the Tags page"
+	}
+	return "The Tags of the project"
 }
 
 // deployButtonTitle is the Deploy button's hover text: a Draft with nothing
@@ -668,6 +729,23 @@ func (p *Project) deployButtonTitle() string {
 func (p *Project) panelButton(scope string, icon app.UI, title string, enabled bool, onClick func(app.Context)) app.UI {
 	return uiutil.PanelButton(icon, enabled, title,
 		func(ctx app.Context, e app.Event) { onClick(ctx) }, app.EventScope(scope))
+}
+
+// pageButton is one of the panel's page toggles — the Imports and the Tags of
+// the project (task 98): a panel button marked while its page is shown, so the
+// page the mode is on reads at a glance. Its press closes the page it opened;
+// aria-current names the page the mode is on, as the navigation line does.
+func (p *Project) pageButton(scope string, icon app.UI, title string, active, enabled bool, onClick func(app.Context)) app.UI {
+	button := uiutil.PanelButton(icon, enabled, title,
+		func(ctx app.Context, e app.Event) { onClick(ctx) }, app.EventScope(scope))
+	if !active {
+		return button
+	}
+	return button.
+		Attr("aria-current", "page").
+		Style("border-color", "var(--accent-border)").
+		Style("background", "var(--accent-bg)").
+		Style("color", "var(--accent)")
 }
 
 // renderDeploymentsDialog is the list of the project's Deployments with the

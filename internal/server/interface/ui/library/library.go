@@ -116,10 +116,10 @@ type Library struct {
 	// OnBack is the panel's way back to the selection page (task 84, task 91).
 	// Root owns the page and sets it when it builds the mode; a mode nothing
 	// wired shows no way back. The library's name is not in the panel: the
-	// navigation line above carries it. OnHistory tells Root the saved states
-	// opened or closed, so its navigation line draws the step (task 91).
-	OnBack    func()
-	OnHistory func()
+	// navigation line above carries it. OnScreen tells Root a screen opened or
+	// closed, so its navigation line draws the step (task 91, task 98).
+	OnBack   func()
+	OnScreen func()
 }
 
 // selectedIDKey is the LocalStorage key of the selected WidgetType,

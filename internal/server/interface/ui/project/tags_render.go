@@ -9,35 +9,48 @@ import (
 
 var tagTypes = []string{"string", "boolean", "integer"}
 
-func (p *Project) renderTagsPanel() app.UI {
+// The panes of the Tags page: the list of the tags, or the properties of the
+// tag chosen. On a desktop screen both are shown and the pane only says which
+// one a phone would show.
+const (
+	tagsList    = "list"
+	tagsDetails = "details"
+)
+
+// renderTagsPage is the Tags page of the Project mode (task 98): the list of
+// the tags with Create and Delete, and the properties of the selected tag, or
+// the form of a new one. The page took the place of the Scenes/Tags sub-tabs,
+// so the scenes are the screen without one.
+func (p *Project) renderTagsPage() app.UI {
 	return app.Div().
-		Style("display", "flex").
-		Style("flex-direction", "row").
-		Style("flex", "1").
-		Style("min-height", "0").
-		Style("gap", "12px").
+		Attr("data-tags-page", "true").
+		Attr("data-screen", p.tagsScreenName()).
 		Body(
+			app.Style().Text(tagsPageCSS),
 			p.renderTagListColumn(),
-			p.renderTagPropertiesPanel(),
+			p.renderTagDetails(),
 		)
 }
 
-// ── Left column: list ─────────────────────────────────────────────────────────
+// tagsScreenName is the pane a phone shows: the properties whenever there is
+// something to show there (task 98).
+func (p *Project) tagsScreenName() string {
+	if p.tagsScreen == tagsDetails && (p.creatingTag || p.selectedTagID != uuid.Nil) {
+		return tagsDetails
+	}
+	return tagsList
+}
+
+// ── Left pane: list ─────────────────────────────────────────────────────────
 
 func (p *Project) renderTagListColumn() app.UI {
 	return app.Div().
-		Style("display", "flex").
-		Style("flex-direction", "column").
-		Style("width", "200px").
-		Style("flex-shrink", "0").
-		Style("min-height", "0").
+		Attr("data-tags-list", "true").
 		Body(
 			app.H3().Style("margin", "0 0 8px 0").Text("Tags"),
 			p.renderTagListButtons(),
 			app.Div().
-				Style("flex", "1").
-				Style("overflow-y", "auto").
-				Style("margin-top", "4px").
+				Attr("data-tags-rows", "true").
 				Body(p.renderTagList()),
 		)
 }
@@ -55,11 +68,7 @@ func (p *Project) renderTagListButtons() app.UI {
 
 	createBtn := uiutil.Button("Create", "accent", !p.creatingTag, "", uiutil.ButtonSmall,
 		func(ctx app.Context, e app.Event) {
-			p.creatingTag = true
-			p.newTagName = "New Tag"
-			p.newTagType = "string"
-			p.selectedTagID = uuid.Nil
-			uiutil.StoreID(ctx, p.selectionKey(tagIDKey), uuid.Nil)
+			p.startTagCreation(ctx)
 		})
 
 	return app.Div().
@@ -81,6 +90,7 @@ func (p *Project) renderTagList() app.UI {
 		name := t.Name
 		tagType := t.Type
 		var item app.HTMLDiv = app.Div().
+			Attr("data-tag-row", id.String()).
 			Style("padding", "6px 8px").
 			Style("cursor", "pointer").
 			Style("border-radius", "4px").
@@ -90,9 +100,7 @@ func (p *Project) renderTagList() app.UI {
 				app.Div().Style("font-size", "11px").Style("opacity", "0.65").Text(tagType),
 			).
 			OnClick(func(ctx app.Context, e app.Event) {
-				p.selectedTagID = id
-				p.creatingTag = false
-				uiutil.StoreID(ctx, p.selectionKey(tagIDKey), id)
+				p.selectTag(ctx, id)
 			}, app.EventScope(id.String()))
 		if p.selectedTagID == id {
 			item = item.Style("background", "var(--accent)").Style("color", "var(--accent-text)")
@@ -104,7 +112,23 @@ func (p *Project) renderTagList() app.UI {
 	return app.Div().Body(items...)
 }
 
-// ── Right panel: properties ───────────────────────────────────────────────────
+// ── Right pane: properties ──────────────────────────────────────────────────
+
+// renderTagDetails is the right pane of the page: the way back to the list on a
+// phone, then the properties of the tag chosen or the form of a new one
+// (task 98).
+func (p *Project) renderTagDetails() app.UI {
+	return app.Div().
+		Attr("data-tags-details", "true").
+		Body(
+			app.Div().
+				Attr("data-tags-back", "true").
+				Body(uiutil.PanelBackArrow("Back to the tags", func(ctx app.Context, e app.Event) {
+					p.backToTagList()
+				})),
+			p.renderTagPropertiesPanel(),
+		)
+}
 
 func (p *Project) renderTagPropertiesPanel() app.UI {
 	if p.creatingTag {
@@ -242,9 +266,7 @@ func (p *Project) renderTagCreateForm() app.UI {
 						Style("background", "var(--bg)").
 						Text("Cancel").
 						OnClick(func(ctx app.Context, e app.Event) {
-							p.creatingTag = false
-							p.newTagName = ""
-							p.newTagType = ""
+							p.cancelTagCreation()
 						}),
 				),
 		)

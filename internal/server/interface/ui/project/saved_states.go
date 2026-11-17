@@ -104,52 +104,58 @@ func (p *Project) saveSavedState(ctx app.Context, title string) {
 // and their labels alone, and the form at the top starts on a fresh name, so
 // the Save button and Ctrl+S land ready to fix a new one (task 85_5, task 85_7,
 // task 91). The screen owns that name: the mode keeps none, so a name typed for
-// one project never reaches another (task 91).
+// one project never reaches another (task 91). The screen remembers where it
+// was opened from — the scenes, or the page Save was pressed on — and closing
+// it returns there (task 98).
 func (p *Project) openHistory(ctx app.Context) {
-	p.historyScreen = true
+	if p.screen != screenSavedStates {
+		p.historyReturnsTo = p.screen
+	}
+	p.screen = screenSavedStates
 	p.history.StartNew("Save " + uiutil.FormatTime(time.Now()))
 	p.loadSavedStates(ctx)
 	p.loadHistoryLabels(ctx)
-	p.onHistory()
+	p.onScreen()
 	ctx.Update()
 }
 
 // toggleHistory opens the saved states or, when they are shown, closes them and
-// returns to the content: the panel's one button is both ways (task 91).
+// returns to the screen they were opened from: the panel's one button is both
+// ways (task 91, task 98).
 func (p *Project) toggleHistory(ctx app.Context) {
-	if p.historyScreen {
+	if p.screen == screenSavedStates {
 		p.closeHistory()
 		return
 	}
 	p.openHistory(ctx)
 }
 
-// HistoryShown reports whether the saved states screen is shown: Root's
-// navigation line draws the step above it (task 91).
-func (p *Project) HistoryShown() bool { return p.historyScreen }
+// CloseScreen returns from the saved states to the screen they were opened
+// from, as the panel's way back does (task 91, task 98).
+func (p *Project) CloseScreen() { p.closeScreen() }
 
-// CloseHistory returns from the saved states to the content, as the panel's
-// way back does (task 91).
-func (p *Project) CloseHistory() { p.closeHistory() }
-
-// closeHistory returns from the saved states to the content, dropping the name
-// being edited.
+// closeHistory returns from the saved states to the screen they were opened
+// from, dropping the name being edited (task 98).
 func (p *Project) closeHistory() {
-	p.historyScreen = false
+	p.screen = p.historyReturnsTo
+	if p.screen == screenSavedStates {
+		p.screen = screenScenes
+	}
+	p.historyReturnsTo = screenScenes
 	if p.history != nil {
 		p.history.Reset()
 	}
-	p.onHistory()
+	p.onScreen()
 	if p.mounted {
 		p.compoCtx.Update()
 	}
 }
 
-// onHistory tells Root the saved states opened or closed, so the navigation
-// line above adds or drops their step (task 91).
-func (p *Project) onHistory() {
-	if p.OnHistory != nil {
-		p.OnHistory()
+// onScreen tells Root a screen opened or closed, so the navigation line above
+// adds or drops its step (task 91, task 98).
+func (p *Project) onScreen() {
+	if p.OnScreen != nil {
+		p.OnScreen()
 	}
 }
 
@@ -174,7 +180,7 @@ func (p *Project) renameSavedState(ctx app.Context, number int, title string) {
 // to that form's Save.
 func (p *Project) renderSaveButton() app.UI {
 	title := "The saved states of the project"
-	if p.historyScreen {
+	if p.screen == screenSavedStates {
 		title = "Close the saved states"
 	}
 	return p.panelButton("saved-states", uiutil.IconSavedStates(), title,

@@ -122,7 +122,7 @@ func (l *Library) openHistory() {
 	l.history.StartNew("Save " + uiutil.FormatTime(time.Now()))
 	l.loadSavedStates(l.compoCtx)
 	l.loadHistoryLabels(l.compoCtx)
-	l.onHistory()
+	l.onScreen()
 	l.compoCtx.Update()
 }
 
@@ -136,13 +136,18 @@ func (l *Library) toggleHistory() {
 	l.openHistory()
 }
 
-// HistoryShown reports whether the saved states screen is shown: Root's
-// navigation line draws the step above it (task 91).
-func (l *Library) HistoryShown() bool { return l.historyScreen }
+// ScreenShown names the saved states screen while it is shown, "" for the
+// editor: Root's navigation line draws the step above it (task 91, task 98).
+func (l *Library) ScreenShown() string {
+	if l.historyScreen {
+		return "Saved states"
+	}
+	return ""
+}
 
-// CloseHistory returns from the saved states to the editor, as the panel's
-// way back does (task 91).
-func (l *Library) CloseHistory() { l.closeHistory() }
+// CloseScreen returns from the saved states to the editor, as the panel's way
+// back does (task 91, task 98).
+func (l *Library) CloseScreen() { l.closeHistory() }
 
 // closeHistory returns from the saved states to the editor, dropping the name
 // being edited.
@@ -151,17 +156,17 @@ func (l *Library) closeHistory() {
 	if l.history != nil {
 		l.history.Reset()
 	}
-	l.onHistory()
+	l.onScreen()
 	if l.mounted {
 		l.compoCtx.Update()
 	}
 }
 
-// onHistory tells Root the saved states opened or closed, so the navigation
-// line above adds or drops their step (task 91).
-func (l *Library) onHistory() {
-	if l.OnHistory != nil {
-		l.OnHistory()
+// onScreen tells Root the saved states opened or closed, so the navigation
+// line above adds or drops its step (task 91, task 98).
+func (l *Library) onScreen() {
+	if l.OnScreen != nil {
+		l.OnScreen()
 	}
 }
 

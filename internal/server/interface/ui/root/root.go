@@ -128,9 +128,9 @@ func NewRoot(anAPIServerURL string) *Root {
 	// instead of knowing it. The entity's name is in the navigation line, whose
 	// steps follow the saved states opening and closing.
 	r.library.OnBack = func() { r.showListPage(ModeLibrary) }
-	r.library.OnHistory = r.onHistoryChanged
+	r.library.OnScreen = r.onScreenChanged
 	r.project.OnBack = func() { r.showListPage(ModeProject) }
-	r.project.OnHistory = r.onHistoryChanged
+	r.project.OnScreen = r.onScreenChanged
 	r.operation = operation.NewOperation(r.client)
 	r.bar = eventlog.NewBar(anAPIServerURL)
 	r.misc = misc.New(r.client)
@@ -424,9 +424,9 @@ func (r *Root) openEntityAs(mode Mode, id uuid.UUID, name string) {
 	r.openEntity(mode, id)
 }
 
-// onHistoryChanged redraws the navigation line when a mode opens or closes its
-// saved states (task 91).
-func (r *Root) onHistoryChanged() {
+// onScreenChanged redraws the navigation line when a mode opens or closes a
+// screen above its content (task 91, task 98).
+func (r *Root) onScreenChanged() {
 	if r.mounted {
 		r.compoCtx.Update()
 	}
