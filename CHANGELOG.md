@@ -1,5 +1,19 @@
 # growscada [CHANGELOG](https://keepachangelog.com/en/1.1.0/)
 
+## [0.0.113] - 2026-11-17
+
+### Changed
+
+- **Описание WidgetType — часть его определения** (задача 94; API 0.43 → 0.44, ProjectFile 0.4 → 0.5)
+  - `library.WidgetTypeDescription` (рядом с `widget_type_name.go`): текст обрезается по краям, не длиннее 500 символов (как `description.MaxLength`), пустой допустим — «описания нет». `domain/description` не переиспользуется: описание Project/Library — атрибут агрегата и в контент не входит, а описание WidgetType входит
+  - описание идёт как определение, а не в стороне: `CreateWidgetType`/`Update`/`ReconstituteWidgetType`, `WidgetTypeCopy` (`CopyOf`, `SameAs`), `draft.WidgetTypeState` и снапшоты DraftChange, сохранённые состояния, `ProjectFile`, развёрнутая конфигурация и её копия в Player (иначе вид Operation терял поле); записи, сделанные раньше, читаются как пустое описание
+  - `contract/api/v0` MINOR 0.43 → 0.44: `description` (`omitempty`) у `WidgetTypeResponse`, `CreateWidgetTypeRequest`, `WidgetTypeCopyResponse` и у `UpdateWidgetTypeRequest` — там `*string`: отсутствие поля сохраняет текущее описание, пустая строка очищает, поэтому старый шестиколоночный редактор и growctl описание не стирают. `contract/project/v0` MINOR 0.4 → 0.5: `WidgetType.description`. Схемы `schemas/api/0.44.json` и `schemas/project/0.5.json` закоммичены, `frozen.sha256` обоих дополнены
+  - миграция `engineering/20261117000000_widget_type_description`: `description TEXT NOT NULL DEFAULT ''`; `appdto.WidgetType`/`WidgetTypeCopy`, маппинг REST (GET, ответы Delete и копий), проверка длины на входе — 400 `invalid_input` с `detail`, как у Library. Сохранённые состояния и документы Deployment — JSONB контрактов, поэтому поле появляется в них с контрактом
+  - growctl правок не потребовал: `sameDefinition` описание не сравнивает (поле не может дать вечный Update), а обновление его не шлёт и потому не стирает; в манифестах WidgetType его нет
+  - `WidgetType` в `GLOSSARY.md` и строка `library/` в `docs/architecture/domain.md` называют описание частью определения; Bruno: тела `post widget types` и `put widget type by id` несут поле, `delete widget type by id` проверяет его в ответе, тела ProjectFile перешли на `schema_version` 0.5
+  - тесты: домен (обрезка, пустое, 500/501 символ, счёт рун, `FromStorage`), application (создание с описанием и без, отсутствие сохраняет, замена и очистка, 400), REST (чтение после создания и правок, пустое очищает, 400), репозиторий, сохранённое состояние (кодирование и старый документ), Deploy, ProjectFile (Build несёт, Open сравнивает копию), Player
+  - Проверки: `make build`, `make test`, `make bruno_test` (236 + 6 запросов, 955 + 14 проверок); обход PWA — Library: список с созданным через API WidgetType, правка HTML-шаблона в старом редакторе и Apply, описание после сохранения на месте (поле не отправляется и не стирается), удаление возвращает его в ответе; консоль без ошибок приложения (прежние предупреждения go-app)
+
 ## [0.0.112] - 2026-11-17
 
 ### Changed
