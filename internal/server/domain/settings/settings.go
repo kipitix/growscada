@@ -75,8 +75,9 @@ func (s Settings) Owner() id.ID[User] { return s.owner }
 // OrganizationID is the tenant the view belongs to; it never changes.
 func (s Settings) OrganizationID() id.ID[organization.Organization] { return s.org }
 
-// Order is the order the person sees the Organization's libraries or its
-// projects in: which one the settings hold is the key they are stored under.
+// Order is the order the person sees the Organization's libraries, its
+// projects or one library's WidgetTypes in: which one the settings hold is the
+// key they are stored under.
 func (s Settings) Order() Order { return s.order }
 
 // Version is the Version the store holds the settings at; the zero Version
