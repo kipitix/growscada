@@ -140,15 +140,15 @@ func TestCreateItem_SelectsTheNewWidgetType(t *testing.T) {
 	}
 }
 
-func TestApplyChanges_RightAfterCreate_SavesTheEdit(t *testing.T) {
+func TestFields_RightAfterCreate_SaveTheEdit(t *testing.T) {
 	url, api := newServer(t)
 	f := mount(t, url, api)
 	f.l.reloader.Start() // a list read in flight, which never lists the new type
 
 	f.l.createItem(f.l.compoCtx)
 	f.run()
-	f.l.edit.name = "Mine"
-	f.l.applyChanges(f.l.compoCtx)
+	f.l.edit.html = "<p>Mine</p>"
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
 	f.run()
 
 	f.noToasts()
@@ -156,30 +156,31 @@ func TestApplyChanges_RightAfterCreate_SavesTheEdit(t *testing.T) {
 	if err != nil || len(list) != 1 {
 		t.Fatalf("server widget types: %+v, %v", list, err)
 	}
-	if wt := list[0]; wt.Name != "Mine" || wt.DefaultWidth != 120 || wt.DefaultHeight != 60 {
+	if wt := list[0]; wt.HtmlTemplate != "<p>Mine</p>" || wt.DefaultWidth != 120 || wt.DefaultHeight != 60 {
 		t.Errorf("server widget type: %+v, want the edit with the default size kept", wt)
 	}
 }
 
-func TestApplyChanges_ListReadBeforeAConflict_DoesNotRestoreTheOldVersion(t *testing.T) {
+func TestFields_ListReadBeforeAConflict_DoesNotRestoreTheOldVersion(t *testing.T) {
 	f, id := selected(t)
 	inFlight, mark := f.l.widgetTypes, f.l.markDraft() // read before the conflict
 	f.l.observeDraftVersion(mark, 15)                  // the server's database was recreated since
 
-	f.l.edit.name = "Mine"
-	f.l.applyChanges(f.l.compoCtx)
+	f.l.edit.html = "<p>Mine</p>"
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
 	f.run()
 	f.oneToast() // the conflict
 	stale := slices.Clone(inFlight)
 	stale[0].Version = 15
 	f.l.setWidgetTypes(f.l.compoCtx, mark, 0, stale) // its old answer arrives after the reread
 
-	f.l.applyChanges(f.l.compoCtx)
+	f.l.edit.html = "<p>Mine</p>"
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
 	f.run()
 
 	f.noToasts()
-	if name := f.widgetType(id).Name; name != "Mine" {
-		t.Errorf("repeated edit: server name %q", name)
+	if html := f.widgetType(id).HtmlTemplate; html != "<p>Mine</p>" {
+		t.Errorf("repeated write: server html %q", html)
 	}
 }
 
@@ -354,14 +355,24 @@ func TestLibraryGone_ACommandKeepsItsOwnError(t *testing.T) {
 	}
 }
 
-func TestApplyChanges_SavesTheEditor(t *testing.T) {
+func TestScreens_EachFieldIsOneWrite(t *testing.T) {
 	f, id := selected(t)
 
-	f.l.edit.name = "Big gauge"
+	f.l.startEditing(id, "Gauge")
+	f.l.editingName = "Big gauge"
+	f.l.commitEdit(f.l.compoCtx)
+	f.run()
+
 	f.l.edit.html = "<span></span>"
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
+	f.run()
+
 	f.l.edit.script = "function render(inputs) { return 1 }"
-	f.l.edit.ports = append(f.l.edit.ports, apiv0.InputPort{Name: "on", TypeHint: "boolean"})
-	f.l.applyChanges(f.l.compoCtx)
+	f.l.commitCodeField(f.l.compoCtx, screenScript)
+	f.run()
+
+	f.l.newPortName, f.l.newPortType = "on", "boolean"
+	f.l.addPort(f.l.compoCtx)
 	f.run()
 
 	f.noToasts()
@@ -374,17 +385,18 @@ func TestApplyChanges_SavesTheEditor(t *testing.T) {
 		t.Errorf("known version %d, server's %d", got, wt.Version)
 	}
 
-	// The next save starts from the version just written.
-	f.l.edit.name = "Bigger gauge"
-	f.l.applyChanges(f.l.compoCtx)
+	// The next write starts from the Version the one before it left.
+	f.l.startEditing(id, "Big gauge")
+	f.l.editingName = "Bigger gauge"
+	f.l.commitEdit(f.l.compoCtx)
 	f.run()
 	f.noToasts()
 	if name := f.widgetType(id).Name; name != "Bigger gauge" {
-		t.Errorf("second save: server name %q", name)
+		t.Errorf("second write: server name %q", name)
 	}
 }
 
-func TestApplyChanges_ChangedMeanwhile_ShowsTheServersConflict(t *testing.T) {
+func TestFields_ChangedMeanwhile_KeepsTheTextAndRereads(t *testing.T) {
 	f, id := selected(t)
 	wt := f.widgetType(id)
 	if _, err := f.api.UpdateWidgetType(context.Background(), id, apiv0.UpdateWidgetTypeRequest{
@@ -393,45 +405,59 @@ func TestApplyChanges_ChangedMeanwhile_ShowsTheServersConflict(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	theirs := f.widgetType(id)
 
-	f.l.edit.name = "Mine"
-	f.l.applyChanges(f.l.compoCtx)
+	f.l.edit.html = "<p>Mine</p>"
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
 	f.run()
 
 	got := f.oneToast()
-	if got.Status != http.StatusConflict || got.Method != http.MethodPut || !strings.Contains(got.Detail, "changed concurrently") {
-		t.Errorf("toast %+v: want the server's 409", got)
+	if got.Status != http.StatusConflict || !strings.Contains(got.Title, "out of date") {
+		t.Errorf("toast %+v: want the out-of-date conflict", got)
 	}
-	if name := f.widgetType(id).Name; name != "Theirs" {
-		t.Errorf("server name %q: the refused write changed it", name)
+	if html := f.widgetType(id).HtmlTemplate; html != theirs.HtmlTemplate {
+		t.Errorf("the refused write changed the server: html %q", html)
+	}
+	if f.l.edit.html != "<p>Mine</p>" {
+		t.Errorf("the typed html left the field: %q", f.l.edit.html)
+	}
+	if got, want := f.l.draftVersion(), theirs.Version; got != want {
+		t.Errorf("known version %d, server's %d", got, want)
+	}
+
+	f.l.commitCodeField(f.l.compoCtx, screenHTML) // the next blur sends it again
+	f.run()
+	f.noToasts()
+	if html := f.widgetType(id).HtmlTemplate; html != "<p>Mine</p>" {
+		t.Errorf("the second write left the html %q", html)
 	}
 }
 
-func TestApplyChanges_StaleListAfterTheSave_KeepsTheSavedVersion(t *testing.T) {
+func TestFields_StaleListAfterTheWrite_KeepsTheWrittenVersion(t *testing.T) {
 	f, id := selected(t)
-	stale, mark := f.l.widgetTypes, f.l.markDraft() // a list read before the save, answered after it
+	stale, mark := f.l.widgetTypes, f.l.markDraft() // a list read before the write, answered after it
 
-	f.l.edit.name = "Mine"
-	f.l.applyChanges(f.l.compoCtx)
+	f.l.edit.html = "<p>Mine</p>"
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
 	f.run()
 	f.l.setWidgetTypes(f.l.compoCtx, mark, 0, stale)
 
-	f.l.edit.name = "Mine again"
-	f.l.applyChanges(f.l.compoCtx)
+	f.l.edit.html = "<p>Mine again</p>"
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
 	f.run()
 
 	f.noToasts()
-	if name := f.widgetType(id).Name; name != "Mine again" {
-		t.Errorf("second save: server name %q", name)
+	if html := f.widgetType(id).HtmlTemplate; html != "<p>Mine again</p>" {
+		t.Errorf("second write: server html %q", html)
 	}
 }
 
-func TestApplyChanges_ServerVersionWentBack_RecoversAfterTheConflict(t *testing.T) {
+func TestFields_ServerVersionWentBack_RecoversAfterTheConflict(t *testing.T) {
 	f, id := selected(t)
 	f.l.observeDraftVersion(f.l.markDraft(), 15) // the server's database was recreated since
 
-	f.l.edit.name = "Mine"
-	f.l.applyChanges(f.l.compoCtx)
+	f.l.edit.html = "<p>Mine</p>"
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
 	f.run()
 
 	if got := f.oneToast(); got.Status != http.StatusConflict {
@@ -441,26 +467,34 @@ func TestApplyChanges_ServerVersionWentBack_RecoversAfterTheConflict(t *testing.
 		t.Errorf("known version %d, server's %d", got, want)
 	}
 
-	f.l.edit.name = "Mine"
-	f.l.applyChanges(f.l.compoCtx)
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
 	f.run()
 
 	f.noToasts()
-	if name := f.widgetType(id).Name; name != "Mine" {
-		t.Errorf("repeated edit: server name %q", name)
+	if html := f.widgetType(id).HtmlTemplate; html != "<p>Mine</p>" {
+		t.Errorf("repeated write: server html %q", html)
 	}
 }
 
-func TestApplyChanges_Refused_ShowsTheServersDetail(t *testing.T) {
-	f, _ := selected(t)
+// TestFields_Refused_ShowsTheServersDetailUnderThePorts: a port the domain
+// refuses is a 400 under the ports screen, never a toast, and the list typed
+// stays with it (task 96, task 97).
+func TestFields_Refused_ShowsTheServersDetailUnderThePorts(t *testing.T) {
+	f, id := selected(t)
 
-	f.l.edit.ports = append(f.l.edit.ports, apiv0.InputPort{Name: "value", TypeHint: "integer"})
-	f.l.applyChanges(f.l.compoCtx)
+	f.l.edit.ports = append(f.l.edit.ports, apiv0.InputPort{Name: "not a name", TypeHint: "integer"})
+	f.l.commitPorts(f.l.compoCtx)
 	f.run()
 
-	got := f.oneToast()
-	if got.Status != http.StatusBadRequest || got.Title != "Bad Request" || got.Detail == "" {
-		t.Errorf("toast %+v: want the server's 400 with its detail", got)
+	f.noToasts()
+	if f.l.portsError == "" {
+		t.Error("the refused ports show no message under the field")
+	}
+	if got := len(f.widgetType(id).InputPorts); got != 1 {
+		t.Errorf("the server took the refused port: %d ports", got)
+	}
+	if got := len(f.l.edit.ports); got != 2 {
+		t.Errorf("the refused port left the list: %d ports", got)
 	}
 }
 

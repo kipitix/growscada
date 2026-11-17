@@ -134,6 +134,11 @@ type Library struct {
 	sizeWidth   string
 	sizeHeight  string
 	sizeError   string
+	// htmlError, scriptError and portsError are the refusals of the screens'
+	// fields, shown under the field with the typed text kept (task 97).
+	htmlError   string
+	scriptError string
+	portsError  string
 	// savingField marks a write of a details field in flight: the fields wait
 	// for it, so a blur never states a Version the write about to land makes
 	// stale.
@@ -147,9 +152,11 @@ type Library struct {
 	// whether a phone shows the strip collapsed and the drag of its border
 	// (task 95, task 96).
 	preview previewState
-	// inputValues[widgetTypeID][portName] = Input Data value of the preview.
-	// Not persisted: a reload starts empty.
-	inputValues map[uuid.UUID]map[string]string
+	// inputValues[portName] is the Input Data value of the open type's preview.
+	// The values live in LocalStorage under inputDataKey and never reach the
+	// server: they are the person's own test data, in no Draft, saved state,
+	// ProjectFile or Deployment (task 96, task 97).
+	inputValues map[string]string
 	editingID   uuid.UUID
 	editingName string
 	// add-port form state
@@ -190,7 +197,6 @@ const defaultPreviewWidth = 320
 func NewLibrary(client *apiclient.Client) *Library {
 	return &Library{
 		client:       client,
-		inputValues:  make(map[uuid.UUID]map[string]string),
 		history:      savedstates.New(),
 		dragFromType: -1,
 		preview:      previewState{width: defaultPreviewWidth},
@@ -263,24 +269,6 @@ func callDraft[T any](l *Library, call func(context.Context, *apiclient.LibraryC
 	})
 }
 
-// selectedInputValues returns the Input Data values of the selected
-// WidgetType, keyed by port name; nil if none was entered.
-func (l *Library) selectedInputValues() map[string]string {
-	return l.inputValues[l.selectedID]
-}
-
-// setInputValue sets the Input Data value of port for the selected
-// WidgetType.
-func (l *Library) setInputValue(port, value string) {
-	if l.selectedID == uuid.Nil {
-		return
-	}
-	if l.inputValues[l.selectedID] == nil {
-		l.inputValues[l.selectedID] = make(map[string]string)
-	}
-	l.inputValues[l.selectedID][port] = value
-}
-
 // ── Selection helpers ─────────────────────────────────────────────────────────
 
 // clearSelection deselects the widget type and empties its editor.
@@ -289,6 +277,7 @@ func (l *Library) clearSelection() {
 	l.edit = editFields{}
 	l.sizeWidth, l.sizeHeight = "", ""
 	l.screen = screenDetails
+	l.inputValues = nil
 	l.resetTypeEdits()
 	l.clearPortForm()
 }

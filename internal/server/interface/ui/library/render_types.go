@@ -217,6 +217,78 @@ const libraryCSS = `
 [data-type-preview-body][data-collapsed="1"] {
 	display: none;
 }
+/* The workspace of a screen (task 97): the field's name with its tick and
+   cross, the editor under them, and the ports edited one row at a time. */
+[data-type-field-head] {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-bottom: 8px;
+}
+[data-type-field-head] h3 {
+	margin: 0;
+	font-size: 13px;
+}
+[data-type-port-row] {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 0;
+	border-bottom: 1px solid var(--border);
+}
+[data-type-port-row] input[data-type-port-field] {
+	box-sizing: border-box;
+	padding: 3px 6px;
+	font-size: 12px;
+	border: 1px solid var(--border-input);
+	border-radius: 3px;
+	background: var(--input-bg);
+	color: var(--text);
+}
+[data-type-port-row] input[data-type-port-field="name"] {
+	width: 150px;
+	flex-shrink: 0;
+}
+[data-type-port-row] input[data-type-port-field="description"] {
+	flex: 1;
+	min-width: 0;
+}
+[data-type-port-row] select[data-type-port-field="type"] {
+	flex-shrink: 0;
+}
+[data-type-port-add] {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 8px;
+}
+[data-type-port-add] input[data-type-port-new],
+[data-type-port-add] select {
+	box-sizing: border-box;
+	padding: 3px 6px;
+	font-size: 12px;
+	border: 1px solid var(--border-input);
+	border-radius: 3px;
+	background: var(--input-bg);
+	color: var(--text);
+}
+[data-type-port-add] input[data-type-port-new] {
+	flex: 1;
+	min-width: 120px;
+}
+[data-type-port-row] [data-type-port-remove] {
+	width: 28px;
+	height: 28px;
+	flex-shrink: 0;
+	padding: 0;
+	box-sizing: border-box;
+	opacity: 0.55;
+}
+[data-type-port-row] [data-type-port-remove]:hover,
+[data-type-port-row] [data-type-port-remove]:focus-visible {
+	opacity: 1;
+}
 [data-library-type-description-row] {
 	display: flex;
 	flex-direction: column;
@@ -343,6 +415,25 @@ const libraryCSS = `
 	[data-type-preview-toggle] {
 		width: 44px;
 		height: 44px;
+	}
+	[data-type-field-head] [data-type-edit-action] {
+		width: 44px;
+		height: 44px;
+	}
+	[data-type-port-row] {
+		flex-wrap: wrap;
+	}
+	[data-type-port-row] input[data-type-port-field="name"],
+	[data-type-port-row] input[data-type-port-field="description"],
+	[data-type-port-row] select,
+	[data-type-port-add] input[data-type-port-new],
+	[data-type-port-add] select,
+	[data-type-port-add] button,
+	[data-type-port-row] [data-type-port-remove] {
+		min-height: 44px;
+	}
+	[data-type-preview-body] {
+		width: 100%;
 	}
 	[data-type-entries] button {
 		min-height: 44px;

@@ -75,12 +75,14 @@ func (l *Library) closeScreen() {
 }
 
 // resetTypeEdits drops the drafts of the type shown: an open field, its
-// refusal, the delete confirmation. They belong to the screen and the type
-// they were opened on, never to the one shown next (task 82, task 95).
+// refusal, the delete confirmation and the refusals of the screens. They belong
+// to the screen and the type they were opened on, never to the one shown next
+// (task 82, task 95, task 97).
 func (l *Library) resetTypeEdits() {
 	l.editingID, l.editingName, l.nameError = uuid.Nil, "", ""
 	l.descEditing, l.descValue, l.descError = false, "", ""
 	l.sizeError = ""
+	l.htmlError, l.scriptError, l.portsError = "", "", ""
 	l.deleting, l.deleteValue, l.deleteError = false, "", ""
 }
 
@@ -124,7 +126,7 @@ func (l *Library) commitEdit(ctx app.Context) {
 			l.edit.name = name
 		}
 		ctx.Update()
-	}, func(text string) {
+	}, func(ctx app.Context, text string) {
 		l.nameError = text
 		ctx.Update()
 	})
@@ -178,7 +180,7 @@ func (l *Library) commitDescription(ctx app.Context) {
 	l.writeDetail(it.ID, req, func(ctx app.Context) {
 		l.descEditing, l.descValue, l.descError = false, "", ""
 		ctx.Update()
-	}, func(text string) {
+	}, func(ctx app.Context, text string) {
 		l.descError = text
 		ctx.Update()
 	})
@@ -214,7 +216,7 @@ func (l *Library) commitSize(ctx app.Context) {
 	l.writeDetail(it.ID, req, func(ctx app.Context) {
 		l.sizeError = ""
 		ctx.Update()
-	}, func(text string) {
+	}, func(ctx app.Context, text string) {
 		l.sizeError = text
 		ctx.Update()
 	})
@@ -302,7 +304,7 @@ func definitionRequest(it apiv0.WidgetTypeResponse, version int) apiv0.UpdateWid
 // open with its text — a 400 shows the server's message under it and rereads
 // nothing, a 409 rereads the type and the stack and says the data is refreshed,
 // so the next blur sends the text again (task 95).
-func (l *Library) writeDetail(id uuid.UUID, req apiv0.UpdateWidgetTypeRequest, onOK func(app.Context), showError func(string)) {
+func (l *Library) writeDetail(id uuid.UUID, req apiv0.UpdateWidgetTypeRequest, onOK func(app.Context), showError func(app.Context, string)) {
 	if l.savingField || l.draft() == nil {
 		return
 	}
@@ -320,7 +322,7 @@ func (l *Library) writeDetail(id uuid.UUID, req apiv0.UpdateWidgetTypeRequest, o
 			ctx.Update()
 			return
 		}
-		showError(uiutil.ProblemText(err))
+		showError(ctx, uiutil.ProblemText(err))
 	})
 }
 

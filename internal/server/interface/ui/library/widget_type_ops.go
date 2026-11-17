@@ -57,6 +57,7 @@ func (l *Library) createItem(ctx app.Context) {
 		l.selectItem(created.ID)
 		l.loadList(ctx)
 		l.loadDraftState(ctx)
+		l.loadDraftChanges(ctx)
 		// The new type opens at once on its details with its name field in
 		// editing, so the person names it where the type is shown (task 93,
 		// task 95).
@@ -92,29 +93,10 @@ func (l *Library) deleteItem(ctx app.Context) {
 		}
 		l.loadList(ctx)
 		l.loadDraftState(ctx)
+		l.loadDraftChanges(ctx)
 	}, func(ctx app.Context, err error) {
 		l.savingField = false
 		l.rejectedDraftWrite(ctx, err)
-	})
-}
-
-func (l *Library) applyChanges(ctx app.Context) {
-	if l.selectedID == uuid.Nil {
-		return
-	}
-	current, ok := l.findItem(l.selectedID)
-	if !ok {
-		return
-	}
-	l.updateWidgetType(l.selectedID, apiv0.UpdateWidgetTypeRequest{
-		Name:           l.edit.name,
-		HtmlTemplate:   l.edit.html,
-		Script:         l.edit.script,
-		ScriptLanguage: l.edit.scriptLang,
-		DefaultWidth:   current.DefaultWidth,
-		DefaultHeight:  current.DefaultHeight,
-		InputPorts:     portsRequest(l.edit.ports),
-		Version:        l.draftVersion(),
 	})
 }
 
@@ -122,13 +104,6 @@ func (l *Library) applyChanges(ctx app.Context) {
 // on the Async goroutine, while the editor may already change its ports.
 func portsRequest(ports []apiv0.InputPort) []apiv0.InputPort {
 	return append([]apiv0.InputPort{}, ports...)
-}
-
-// updateWidgetType saves the WidgetType, then records its new version and
-// reloads the list. A conflict is the mode's own refusal, reread and shown by
-// rejectedDraftWrite.
-func (l *Library) updateWidgetType(id uuid.UUID, req apiv0.UpdateWidgetTypeRequest) {
-	l.writeType(id, req, nil, nil)
 }
 
 // writeType sends the definition req of the WidgetType id: its answer raises
@@ -147,6 +122,9 @@ func (l *Library) writeType(id uuid.UUID, req apiv0.UpdateWidgetTypeRequest, onO
 		l.observeDraftVersion(mark, updated.Version)
 		l.loadList(ctx)
 		l.loadDraftState(ctx)
+		// The write is one DraftChange, so the Undo/Redo buttons follow it at
+		// once rather than with the event of the stream (task 97; ADR 0017).
+		l.loadDraftChanges(ctx)
 		if onOK != nil {
 			onOK(ctx)
 		}
