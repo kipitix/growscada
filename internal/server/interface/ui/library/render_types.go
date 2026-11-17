@@ -347,6 +347,13 @@ const libraryCSS = `
 	[data-type-entries] button {
 		min-height: 44px;
 	}
+	[data-type-name-input],
+	[data-type-description-input],
+	[data-type-size-row] input,
+	[data-type-danger] button,
+	[data-type-delete-confirm-panel] button {
+		min-height: 44px;
+	}
 	[data-type-delete-confirm-panel] input {
 		min-height: 44px;
 	}
