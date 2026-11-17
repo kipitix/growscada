@@ -221,6 +221,13 @@ func TestNavigation_NamesTheModeAndTheEntity(t *testing.T) {
 		!strings.Contains(html, `aria-current="page"`) {
 		t.Errorf("the step of the list is not the place shown: %s", html)
 	}
+	// Four levels do not fit a phone: the line cuts what it cannot show instead
+	// of painting over the theme toggle, and the place shown gives its text away
+	// first (task 93).
+	if html := app.HTMLString(r.renderNavigation()); !strings.Contains(html, "overflow:hidden") ||
+		!strings.Contains(html, "flex-shrink:4") {
+		t.Errorf("the navigation line does not cut a long chain: %s", html)
+	}
 
 	r.currentMode = ModeOperation
 	r.entityName[ModeOperation] = "Greenhouse"

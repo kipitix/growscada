@@ -593,6 +593,9 @@ func (r *Root) renderNavigation() app.UI {
 		Style("display", "flex").
 		Style("align-items", "center").
 		Style("min-width", "0").
+		// A chain longer than the row — the Library's four levels on a phone —
+		// is cut here, not left to paint over the theme toggle (task 93).
+		Style("overflow", "hidden").
 		Style("padding", "4px 4px").
 		Body(body...)
 }
@@ -609,10 +612,15 @@ func (r *Root) renderNavigationStep(step navStep) app.UI {
 		Style("color", "var(--text)").
 		Style("font-size", "13px").
 		Style("font-weight", "600").
+		// A long chain shrinks instead of overflowing its row; the place shown
+		// gives its text away first, so the levels above keep their names.
+		Style("flex-shrink", "1").
+		Style("min-width", "0").
 		Style("user-select", "none")
 	if step.onClick == nil {
 		b = b.Disabled(true).Attr("aria-current", "page").
-			Style("cursor", "default").Style("opacity", "1")
+			Style("cursor", "default").Style("opacity", "1").
+			Style("flex-shrink", "4")
 	} else {
 		b = b.Style("cursor", "pointer").OnClick(step.onClick)
 	}
