@@ -122,7 +122,8 @@ func TestSavedStateContent_SurvivesTheEncoding(t *testing.T) {
 	script, _ := library.NewScript("function update(){}")
 	portName, _ := library.NewInputPortName("speed")
 	hint, _ := library.NewPortTypeHint("integer")
-	wt, err := library.NewWidgetTypeCopy(typeID, libraryID, name, html, script,
+	description, _ := library.NewWidgetTypeDescription("Line pressure")
+	wt, err := library.NewWidgetTypeCopy(typeID, libraryID, name, description, html, script,
 		library.ScriptLanguageJavaScript, library.DefaultSize(), []library.InputPort{
 			library.NewInputPort(portName, "speed", hint),
 		})
@@ -141,5 +142,29 @@ func TestSavedStateContent_SurvivesTheEncoding(t *testing.T) {
 	types, ok := decoded.WidgetTypes()
 	if !ok || len(types) != 1 || types[0].ID() != typeID || types[0].InputPorts()[0].Name() != portName {
 		t.Errorf("the widget types did not survive the encoding: %+v", types)
+	}
+	if ok && len(types) == 1 && types[0].Description() != description {
+		t.Errorf("the description did not survive the encoding: %q", types[0].Description())
+	}
+}
+
+// TestSavedStateContent_ReadsAnOlderDocumentAsNoDescription checks that a
+// document written before the description reads as the empty one (task 94).
+func TestSavedStateContent_ReadsAnOlderDocumentAsNoDescription(t *testing.T) {
+	document := `{"format":1,"kind":"library","widget_types":[{
+		"id":"11111111-1111-4111-8111-111111111111",
+		"library_id":"22222222-2222-4222-8222-222222222222",
+		"name":"gauge","html_template":"<div></div>","script":"","script_language":"javascript",
+		"default_width":100,"default_height":100,"input_ports":[]}]}`
+	var decoded draft.SavedStateContent
+	if err := json.Unmarshal([]byte(document), &decoded); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	types, ok := decoded.WidgetTypes()
+	if !ok || len(types) != 1 {
+		t.Fatalf("the document did not decode: %+v", types)
+	}
+	if !types[0].Description().IsEmpty() {
+		t.Errorf("a document without a description reads as %q", types[0].Description())
 	}
 }

@@ -13,11 +13,13 @@ type InputPort struct {
 }
 
 // WidgetTypeResponse is the HTTP DTO for representing a widget type of a
-// library's Draft in API responses.
+// library's Draft in API responses. Description is the type's optional
+// description, part of its definition (task 94).
 type WidgetTypeResponse struct {
 	ID             uuid.UUID   `json:"id"`
 	LibraryID      uuid.UUID   `json:"library_id"`
 	Name           string      `json:"name"`
+	Description    string      `json:"description,omitempty"`
 	HtmlTemplate   string      `json:"html_template"`
 	Script         string      `json:"script"`
 	ScriptLanguage string      `json:"script_language"`
@@ -34,9 +36,11 @@ type GetWidgetTypesResponse struct {
 
 // CreateWidgetTypeRequest is the HTTP DTO for creating a widget type.
 // Version must be the Version of the library's Draft the client saw.
+// Description is optional: an empty one is a type that has none.
 type CreateWidgetTypeRequest struct {
 	Version        int         `json:"version"`
 	Name           string      `json:"name"`
+	Description    string      `json:"description,omitempty"`
 	HtmlTemplate   string      `json:"html_template"`
 	Script         string      `json:"script"`
 	ScriptLanguage string      `json:"script_language"`
@@ -53,9 +57,12 @@ type CreateWidgetTypeResponse struct {
 }
 
 // UpdateWidgetTypeRequest is the HTTP DTO for updating a widget type.
-// Version must be the Version of the library's Draft the client saw.
+// Version must be the Version of the library's Draft the client saw. An absent
+// Description keeps the current one, so a client that sends only a name does
+// not erase it; an empty string clears it (task 94).
 type UpdateWidgetTypeRequest struct {
 	Name           string      `json:"name"`
+	Description    *string     `json:"description,omitempty"`
 	HtmlTemplate   string      `json:"html_template"`
 	Script         string      `json:"script"`
 	ScriptLanguage string      `json:"script_language"`
@@ -74,10 +81,13 @@ type UpdateWidgetTypeResponse struct {
 // WidgetTypeCopyResponse is the HTTP DTO of the copy of a WidgetType a saved
 // state or a ProjectFile holds: its definition under the WidgetType's ID, with
 // no version — a saved state never changes. A Widget's type_id names one.
+// Description is the type's optional description, part of the definition
+// (task 94).
 type WidgetTypeCopyResponse struct {
 	ID             uuid.UUID   `json:"id"`
 	LibraryID      uuid.UUID   `json:"library_id"`
 	Name           string      `json:"name"`
+	Description    string      `json:"description,omitempty"`
 	HtmlTemplate   string      `json:"html_template"`
 	Script         string      `json:"script"`
 	ScriptLanguage string      `json:"script_language"`

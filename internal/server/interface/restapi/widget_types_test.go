@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -201,6 +202,92 @@ func TestPostWidgetTypes_Valid_Returns201WithID(t *testing.T) {
 	}
 	if resp.Version < 1 {
 		t.Errorf("version: expected the new version, got %d", resp.Version)
+	}
+}
+
+// TestWidgetTypes_DescriptionTravelsTheAPI checks that a description stated on
+// creation and on an update is read back, and that an update that states none
+// keeps it (task 94).
+func TestWidgetTypes_DescriptionTravelsTheAPI(t *testing.T) {
+	cleanWidgetTypes(t)
+	description := "Shows the line pressure of the pump station"
+	created := createWidgetTypeViaService(t, appdto.WidgetTypeInput{
+		Name:           testWtInput.Name,
+		Description:    &description,
+		HtmlTemplate:   testWtInput.HtmlTemplate,
+		Script:         testWtInput.Script,
+		ScriptLanguage: testWtInput.ScriptLanguage,
+		DefaultWidth:   testWtInput.DefaultWidth,
+		DefaultHeight:  testWtInput.DefaultHeight,
+	})
+	router := newRouterWithWidgetTypes()
+
+	getWidgetType := func(t *testing.T) apiv0.WidgetTypeResponse {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, wtPath+"/"+created.ID.String(), nil)
+		rec := httptest.NewRecorder()
+		router.ServeMux().ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET status: expected 200, got %d\nbody: %s", rec.Code, rec.Body.String())
+		}
+		var resp apiv0.WidgetTypeResponse
+		if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return resp
+	}
+
+	if got := getWidgetType(t).Description; got != description {
+		t.Errorf("description after creation: expected %q, got %q", description, got)
+	}
+
+	// An update that states only the other fields, as the editor sends it,
+	// keeps the description.
+	body, _ := json.Marshal(apiv0.UpdateWidgetTypeRequest{
+		Name:           "renamed-gauge",
+		HtmlTemplate:   testWtInput.HtmlTemplate,
+		Script:         testWtInput.Script,
+		ScriptLanguage: testWtInput.ScriptLanguage,
+		DefaultWidth:   testWtInput.DefaultWidth,
+		DefaultHeight:  testWtInput.DefaultHeight,
+		Version:        created.Version,
+	})
+	req := httptest.NewRequest(http.MethodPut, wtPath+"/"+created.ID.String(), bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeMux().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT status: expected 200, got %d\nbody: %s", rec.Code, rec.Body.String())
+	}
+	var updated apiv0.UpdateWidgetTypeResponse
+	if err := json.NewDecoder(rec.Body).Decode(&updated); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got := getWidgetType(t).Description; got != description {
+		t.Errorf("description after an update without it: expected it kept, got %q", got)
+	}
+
+	// A stated description replaces it; an empty one clears it.
+	replaced := "Line pressure and temperature"
+	body, _ = json.Marshal(apiv0.UpdateWidgetTypeRequest{
+		Name:           "renamed-gauge",
+		Description:    &replaced,
+		HtmlTemplate:   testWtInput.HtmlTemplate,
+		Script:         testWtInput.Script,
+		ScriptLanguage: testWtInput.ScriptLanguage,
+		DefaultWidth:   testWtInput.DefaultWidth,
+		DefaultHeight:  testWtInput.DefaultHeight,
+		Version:        updated.Version,
+	})
+	req = httptest.NewRequest(http.MethodPut, wtPath+"/"+created.ID.String(), bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	router.ServeMux().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT status: expected 200, got %d\nbody: %s", rec.Code, rec.Body.String())
+	}
+	if got := getWidgetType(t).Description; got != replaced {
+		t.Errorf("description after an update with it: expected %q, got %q", replaced, got)
 	}
 }
 
@@ -401,6 +488,9 @@ func TestPostWidgetTypes_InvalidInput_Returns400(t *testing.T) {
 		},
 		"duplicate port name": func(r *apiv0.CreateWidgetTypeRequest) {
 			r.InputPorts = []apiv0.InputPort{{Name: "value", TypeHint: "integer"}, {Name: "value", TypeHint: "string"}}
+		},
+		"description too long": func(r *apiv0.CreateWidgetTypeRequest) {
+			r.Description = strings.Repeat("x", library.MaxWidgetTypeDescriptionLength+1)
 		},
 	}
 	for name, mutate := range cases {

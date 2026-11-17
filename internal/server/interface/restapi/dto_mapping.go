@@ -407,6 +407,7 @@ func newWidgetTypeResponse(wt appdto.WidgetType) apiv0.WidgetTypeResponse {
 		ID:             wt.ID,
 		LibraryID:      wt.LibraryID,
 		Name:           wt.Name,
+		Description:    wt.Description,
 		HtmlTemplate:   wt.HtmlTemplate,
 		Script:         wt.Script,
 		ScriptLanguage: wt.ScriptLanguage,
@@ -434,8 +435,10 @@ func newUpdateWidgetTypeResponse(wt appdto.WidgetType) apiv0.UpdateWidgetTypeRes
 }
 
 func newCreateWidgetTypeInput(r apiv0.CreateWidgetTypeRequest) appdto.WidgetTypeInput {
+	description := r.Description
 	return appdto.WidgetTypeInput{
 		Name:           r.Name,
+		Description:    &description,
 		HtmlTemplate:   r.HtmlTemplate,
 		Script:         r.Script,
 		ScriptLanguage: r.ScriptLanguage,
@@ -448,6 +451,7 @@ func newCreateWidgetTypeInput(r apiv0.CreateWidgetTypeRequest) appdto.WidgetType
 func newUpdateWidgetTypeInput(r apiv0.UpdateWidgetTypeRequest) appdto.WidgetTypeInput {
 	return appdto.WidgetTypeInput{
 		Name:           r.Name,
+		Description:    r.Description,
 		HtmlTemplate:   r.HtmlTemplate,
 		Script:         r.Script,
 		ScriptLanguage: r.ScriptLanguage,
@@ -462,6 +466,7 @@ func newWidgetTypeCopyResponse(wt appdto.WidgetTypeCopy) apiv0.WidgetTypeCopyRes
 		ID:             wt.ID,
 		LibraryID:      wt.LibraryID,
 		Name:           wt.Name,
+		Description:    wt.Description,
 		HtmlTemplate:   wt.HtmlTemplate,
 		Script:         wt.Script,
 		ScriptLanguage: wt.ScriptLanguage,

@@ -12,7 +12,7 @@ import (
 
 // SchemaVersion is the version of the project format this package describes.
 // A function rather than a variable, so no importer can change it.
-func SchemaVersion() contract.SchemaVersion { return contract.SchemaVersion{Major: 0, Minor: 4} }
+func SchemaVersion() contract.SchemaVersion { return contract.SchemaVersion{Major: 0, Minor: 5} }
 
 // Header is the root of every project document: the SchemaVersion the rest
 // of the document follows, and the Project the document configures. A reader
@@ -151,10 +151,14 @@ type PortBinding struct {
 // ports, with no version — a saved state never changes, so a copy of it cannot
 // either. A Widget's TypeID names one. The copy makes a Deployment, and a
 // ProjectFile, independent of the Library.
+//
+// Description is the type's optional description, part of its definition
+// (task 94): a document written before it reads as the empty one.
 type WidgetType struct {
 	ID             uuid.UUID   `json:"id"`
 	LibraryID      uuid.UUID   `json:"library_id"`
 	Name           string      `json:"name"`
+	Description    string      `json:"description,omitempty"`
 	HTMLTemplate   string      `json:"html_template"`
 	Script         string      `json:"script"`
 	ScriptLanguage string      `json:"script_language"`

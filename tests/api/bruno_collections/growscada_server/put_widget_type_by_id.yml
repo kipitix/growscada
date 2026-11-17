@@ -10,6 +10,7 @@ http:
     data: |-
       {
         "name": "pressure gauge updated",
+        "description": "Shows the line pressure and the temperature of the pump station.",
         "html_template": "<div class=\"gauge updated\"><span class=\"value\"></span></div>",
         "script": "function render(inputs) { document.querySelector('.value').textContent = inputs.pressure.value + ' bar'; }",
         "script_language": "javascript",

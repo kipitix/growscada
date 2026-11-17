@@ -639,7 +639,7 @@ func TestDraftPutLibraryPin_SwitchRemovesBrokenBindingsInOneChange(t *testing.T)
 	if err != nil {
 		t.Fatalf("FindByID: %v", err)
 	}
-	narrowed, err := current.Update(current.Name(), current.HtmlTemplate(),
+	narrowed, err := current.Update(current.Name(), current.Description(), current.HtmlTemplate(),
 		current.Script(), current.ScriptLanguage(), current.DefaultSize(), nil)
 	if err != nil {
 		t.Fatalf("Update: %v", err)
@@ -791,7 +791,7 @@ func TestDraftLibrary_ReplaceRestoresTheSavedStateAndClearsTheStack(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		changed, err := wt.Update(named, wt.HtmlTemplate(), wt.Script(), wt.ScriptLanguage(), wt.DefaultSize(), wt.InputPorts())
+		changed, err := wt.Update(named, wt.Description(), wt.HtmlTemplate(), wt.Script(), wt.ScriptLanguage(), wt.DefaultSize(), wt.InputPorts())
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -3,6 +3,7 @@ package application_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -243,6 +244,132 @@ func TestUpdateWidgetType_Valid_FieldsAreUpdated(t *testing.T) {
 	}
 	if found.ScriptLanguage != "python" {
 		t.Errorf("ScriptLanguage: expected 'python', got %q", found.ScriptLanguage)
+	}
+}
+
+// describedWidgetType returns input with the description stated.
+func describedWidgetType(input appdto.WidgetTypeInput, description string) appdto.WidgetTypeInput {
+	input.Description = &description
+	return input
+}
+
+func TestCreateWidgetType_WithDescription_ReadsItBack(t *testing.T) {
+	cleanWidgetTypes(t)
+	svc := newWidgetTypeService()
+	ctx := context.Background()
+
+	created, err := svc.CreateWidgetType(ctx, wtLibrary, libraryDraftVersionOf(t, wtLibrary),
+		describedWidgetType(testCreateWidgetTypeInput, "  Shows the line pressure  "))
+	if err != nil {
+		t.Fatalf("CreateWidgetType: %v", err)
+	}
+	if created.Description != "Shows the line pressure" {
+		t.Errorf("Description: expected the trimmed text, got %q", created.Description)
+	}
+
+	found, err := svc.FindWidgetTypeByID(ctx, wtLibrary, created.ID)
+	if err != nil {
+		t.Fatalf("FindWidgetTypeByID: %v", err)
+	}
+	if found.Description != "Shows the line pressure" {
+		t.Errorf("Description read back: expected it to survive the repository, got %q", found.Description)
+	}
+}
+
+func TestCreateWidgetType_WithoutDescription_StoresTheEmptyOne(t *testing.T) {
+	cleanWidgetTypes(t)
+	svc := newWidgetTypeService()
+
+	created, err := svc.CreateWidgetType(context.Background(), wtLibrary, libraryDraftVersionOf(t, wtLibrary), testCreateWidgetTypeInput)
+	if err != nil {
+		t.Fatalf("CreateWidgetType: %v", err)
+	}
+	if created.Description != "" {
+		t.Errorf("Description: expected the empty one, got %q", created.Description)
+	}
+}
+
+func TestUpdateWidgetType_AbsentDescriptionKeepsIt(t *testing.T) {
+	cleanWidgetTypes(t)
+	svc := newWidgetTypeService()
+	ctx := context.Background()
+
+	created, err := svc.CreateWidgetType(ctx, wtLibrary, libraryDraftVersionOf(t, wtLibrary),
+		describedWidgetType(testCreateWidgetTypeInput, "Line pressure"))
+	if err != nil {
+		t.Fatalf("CreateWidgetType: %v", err)
+	}
+
+	// A client that states only a name, as the editor and growctl do.
+	updated, err := svc.UpdateWidgetType(ctx, wtLibrary, created.ID, created.Version, appdto.WidgetTypeInput{
+		Name:           "renamed-gauge",
+		HtmlTemplate:   testCreateWidgetTypeInput.HtmlTemplate,
+		Script:         testCreateWidgetTypeInput.Script,
+		ScriptLanguage: testCreateWidgetTypeInput.ScriptLanguage,
+		DefaultWidth:   testCreateWidgetTypeInput.DefaultWidth,
+		DefaultHeight:  testCreateWidgetTypeInput.DefaultHeight,
+	})
+	if err != nil {
+		t.Fatalf("UpdateWidgetType: %v", err)
+	}
+	if updated.Description != "Line pressure" {
+		t.Errorf("Description: an absent one keeps the current, got %q", updated.Description)
+	}
+}
+
+func TestUpdateWidgetType_StatedDescriptionReplacesAndClearsIt(t *testing.T) {
+	cleanWidgetTypes(t)
+	svc := newWidgetTypeService()
+	ctx := context.Background()
+
+	created, err := svc.CreateWidgetType(ctx, wtLibrary, libraryDraftVersionOf(t, wtLibrary),
+		describedWidgetType(testCreateWidgetTypeInput, "Line pressure"))
+	if err != nil {
+		t.Fatalf("CreateWidgetType: %v", err)
+	}
+
+	replaced, err := svc.UpdateWidgetType(ctx, wtLibrary, created.ID, created.Version,
+		describedWidgetType(testCreateWidgetTypeInput, "Line pressure and temperature"))
+	if err != nil {
+		t.Fatalf("UpdateWidgetType: %v", err)
+	}
+	if replaced.Description != "Line pressure and temperature" {
+		t.Errorf("Description: expected the stated one, got %q", replaced.Description)
+	}
+
+	cleared, err := svc.UpdateWidgetType(ctx, wtLibrary, created.ID, replaced.Version,
+		describedWidgetType(testCreateWidgetTypeInput, ""))
+	if err != nil {
+		t.Fatalf("UpdateWidgetType: %v", err)
+	}
+	if cleared.Description != "" {
+		t.Errorf("Description: an empty string clears it, got %q", cleared.Description)
+	}
+}
+
+func TestWidgetType_DescriptionTooLong_IsInvalidInput(t *testing.T) {
+	cleanWidgetTypes(t)
+	svc := newWidgetTypeService()
+	ctx := context.Background()
+	tooLong := strings.Repeat("x", library.MaxWidgetTypeDescriptionLength+1)
+
+	_, err := svc.CreateWidgetType(ctx, wtLibrary, libraryDraftVersionOf(t, wtLibrary),
+		describedWidgetType(testCreateWidgetTypeInput, tooLong))
+	if !errors.Is(err, application.ErrInvalidInput) {
+		t.Fatalf("CreateWidgetType: expected ErrInvalidInput, got %v", err)
+	}
+
+	created, err := svc.CreateWidgetType(ctx, wtLibrary, libraryDraftVersionOf(t, wtLibrary), testCreateWidgetTypeInput)
+	if err != nil {
+		t.Fatalf("CreateWidgetType: %v", err)
+	}
+	_, err = svc.UpdateWidgetType(ctx, wtLibrary, created.ID, created.Version,
+		describedWidgetType(testCreateWidgetTypeInput, tooLong))
+	if !errors.Is(err, application.ErrInvalidInput) {
+		t.Fatalf("UpdateWidgetType: expected ErrInvalidInput, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "at most 500 characters") {
+		t.Errorf("the detail must name the limit, got %q", err.Error())
 	}
 }
 

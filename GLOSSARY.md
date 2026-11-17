@@ -57,7 +57,7 @@ _Avoid_: initial value, default value, sample value
 ### Visualization
 
 **WidgetType**:
-A reusable template defining how a widget renders: an HTML template plus a script, a default size, and the InputPorts it exposes. Part of one Library's Draft.
+A reusable template defining how a widget renders: an optional description saying what it is for (shown in a list of types without opening one), an HTML template plus a script, a default size, and the InputPorts it exposes. The description is part of the definition and therefore content of the Draft, unlike a Library's own. Part of one Library's Draft.
 _Avoid_: component, widget definition
 
 **InputPort**:

@@ -50,7 +50,7 @@ func (r *widgetTypeRepositoryPostgresImpl) NextID() id.ID[library.WidgetType] {
 	return id.NewID[library.WidgetType]()
 }
 
-const selectWidgetTypeColumns = `id, library_id, name, html_template, script, script_language, default_width, default_height, input_ports`
+const selectWidgetTypeColumns = `id, library_id, name, description, html_template, script, script_language, default_width, default_height, input_ports`
 
 func (r *widgetTypeRepositoryPostgresImpl) FindByID(ctx context.Context, anID id.ID[library.WidgetType]) (library.WidgetType, error) {
 	row := r.db.QueryRowContext(ctx,
@@ -108,6 +108,7 @@ type rawWidgetTypeRow struct {
 	id             uuid.UUID
 	libraryID      uuid.UUID
 	name           string
+	description    string
 	htmlTemplate   string
 	script         string
 	language       string
@@ -119,7 +120,7 @@ type rawWidgetTypeRow struct {
 func scanWidgetType(scan func(...any) error) (library.WidgetType, error) {
 	var row rawWidgetTypeRow
 	if err := scan(
-		&row.id, &row.libraryID, &row.name, &row.htmlTemplate, &row.script, &row.language,
+		&row.id, &row.libraryID, &row.name, &row.description, &row.htmlTemplate, &row.script, &row.language,
 		&row.defaultWidth, &row.defaultHeight,
 		&row.inputPortsJSON,
 	); err != nil {
@@ -161,7 +162,8 @@ func reconstructWidgetType(row rawWidgetTypeRow) (library.WidgetType, error) {
 		return nil, fmt.Errorf("cannot unmarshal input ports: %w", err)
 	}
 
-	return library.ReconstituteWidgetType(newID, id.NewID(id.IDWithUUID[library.Library](row.libraryID)), newName, newHtml, newScript, newLang, defaultSize, inputPorts)
+	return library.ReconstituteWidgetType(newID, id.NewID(id.IDWithUUID[library.Library](row.libraryID)),
+		newName, library.WidgetTypeDescriptionFromStorage(row.description), newHtml, newScript, newLang, defaultSize, inputPorts)
 }
 
 // inputPortJSON is the on-disk representation of an InputPort.

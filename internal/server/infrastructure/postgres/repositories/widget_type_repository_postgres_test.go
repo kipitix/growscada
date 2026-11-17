@@ -22,7 +22,7 @@ func makeWidgetType(t *testing.T, name string, ports []library.InputPort, repo l
 	html, _ := library.NewHtmlTemplate("<div></div>")
 	script, _ := library.NewScript("function update(){}")
 	size := library.DefaultSize()
-	wt, err := library.ReconstituteWidgetType(newID, repo.libraryID, wtName, html, script, library.ScriptLanguageJavaScript, size, ports)
+	wt, err := library.ReconstituteWidgetType(newID, repo.libraryID, wtName, library.NoWidgetTypeDescription(), html, script, library.ScriptLanguageJavaScript, size, ports)
 	if err != nil {
 		t.Fatalf("ReconstituteWidgetType: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestWidgetType_UpdateInTheDraft_IsReadBack(t *testing.T) {
 	ctx := context.Background()
 	built := mustStoreWidgetType(t, makeWidgetType(t, "gauge", nil, repo), repo)
 	portName, _ := library.NewInputPortName("value")
-	changed, err := built.Update(built.Name(), built.HtmlTemplate(), built.Script(), built.ScriptLanguage(),
+	changed, err := built.Update(built.Name(), built.Description(), built.HtmlTemplate(), built.Script(), built.ScriptLanguage(),
 		built.DefaultSize(), []library.InputPort{library.NewInputPort(portName, "", library.AnyTypeHint())})
 	if err != nil {
 		t.Fatalf("Update: %v", err)

@@ -605,6 +605,7 @@ func (s *Session) UpdateWidgetType(
 	ctx context.Context,
 	typeID id.ID[library.WidgetType],
 	name library.WidgetTypeName,
+	description library.WidgetTypeDescription,
 	html library.HtmlTemplate,
 	script library.Script,
 	language library.ScriptLanguage,
@@ -615,7 +616,7 @@ func (s *Session) UpdateWidgetType(
 	if err != nil {
 		return nil, err
 	}
-	updated, err := found.Update(name, html, script, language, size, ports)
+	updated, err := found.Update(name, description, html, script, language, size, ports)
 	if err != nil {
 		return nil, err
 	}

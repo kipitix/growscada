@@ -12,6 +12,7 @@ http:
       {
         "version": 1,
         "name": "pressure gauge",
+        "description": "Shows the line pressure of the pump station.",
         "html_template": "<div class=\"gauge\"><span class=\"value\"></span></div>",
         "script": "function render(inputs) { document.querySelector('.value').textContent = inputs.pressure.value; }",
         "script_language": "javascript",

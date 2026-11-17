@@ -44,7 +44,7 @@ func saved(t *testing.T, anID id.ID[library.WidgetType], hint string) library.Wi
 		}
 		ports = []library.InputPort{library.NewInputPort(portName(t, "value"), "", h)}
 	}
-	wt, err := library.NewWidgetTypeCopy(anID, testLibrary, name, html, script, library.ScriptLanguageJavaScript, library.DefaultSize(), ports)
+	wt, err := library.NewWidgetTypeCopy(anID, testLibrary, name, library.NoWidgetTypeDescription(), html, script, library.ScriptLanguageJavaScript, library.DefaultSize(), ports)
 	if err != nil {
 		t.Fatal(err)
 	}

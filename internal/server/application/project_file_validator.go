@@ -321,6 +321,9 @@ func validateProjectFileShape(file projectv0.ProjectFile, problems *fileProblems
 		if _, err := library.NewWidgetTypeName(wt.Name); err != nil {
 			problems.add(path+".name", "%s", err)
 		}
+		if _, err := library.NewWidgetTypeDescription(wt.Description); err != nil {
+			problems.add(path+".description", "%s", err)
+		}
 		nameKey := wt.LibraryID.String() + "/" + wt.Name
 		if _, ok := typeNames[nameKey]; ok && wt.Name != "" {
 			problems.add(path+".name", "the name %q appears more than once in library %s", wt.Name, wt.LibraryID)

@@ -24,6 +24,9 @@ runtime:
     - expression: 'res.body.id'
       operator: eq
       value: '"{{WIDGET_TYPE_ID}}"'
+    - expression: 'res.body.description'
+      operator: eq
+      value: '"Shows the line pressure and the temperature of the pump station."'
 
 settings:
   encodeUrl: true

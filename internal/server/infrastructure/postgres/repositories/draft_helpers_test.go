@@ -78,7 +78,7 @@ func mustUpdateLibraryWidgetType(t *testing.T, libraryID id.ID[library.Library],
 	t.Helper()
 	ctx := context.Background()
 	mustUpdateLibrary(t, libraryID, "Update widget type "+wt.Name().String(), func(session *draft.Session) error {
-		updated, err := session.UpdateWidgetType(ctx, wt.ID(), wt.Name(), wt.HtmlTemplate(), wt.Script(),
+		updated, err := session.UpdateWidgetType(ctx, wt.ID(), wt.Name(), wt.Description(), wt.HtmlTemplate(), wt.Script(),
 			wt.ScriptLanguage(), wt.DefaultSize(), wt.InputPorts())
 		if err == nil {
 			wt = updated

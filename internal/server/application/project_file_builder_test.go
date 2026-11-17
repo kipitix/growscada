@@ -94,6 +94,36 @@ func TestBuild_CarriesOnlyTheWidgetTypesItsWidgetsUse(t *testing.T) {
 	}
 }
 
+// TestBuild_CarriesTheDescriptionOfAWidgetType: the copy the ProjectFile holds
+// keeps the description its saved state stored (task 94).
+func TestBuild_CarriesTheDescriptionOfAWidgetType(t *testing.T) {
+	cleanDevices(t)
+	cleanScenes(t)
+	cleanImports(t)
+	ctx := context.Background()
+
+	description := "Shows the line pressure of the pump station"
+	used, _ := importNewWidgetType(t, mainProject, appdto.WidgetTypeInput{Name: "used", Description: &description})
+	scenes := newSceneService()
+	scene := mustCreateScene(t, scenes)
+	input := testCreateWidgetInput
+	input.TypeID = used.ID
+	if _, err := scenes.CreateWidget(ctx, mainProject, scene.ID, scene.Version, input); err != nil {
+		t.Fatalf("CreateWidget: %v", err)
+	}
+
+	file, err := application.NewProjectFileBuilder(contentOver(newScopes())).Build(ctx, mainProject)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if len(file.WidgetTypes) != 1 {
+		t.Fatalf("the widget types of the ProjectFile: %+v, want one", file.WidgetTypes)
+	}
+	if got := file.WidgetTypes[0].Description; got != description {
+		t.Errorf("the description of the copy: %q, want %q", got, description)
+	}
+}
+
 func TestBuild_AWidgetBoundToATagTheDraftLacks_IsAnError(t *testing.T) {
 	cleanDevices(t)
 	cleanScenes(t)

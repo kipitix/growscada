@@ -17,6 +17,7 @@ type WidgetTypeCopy struct {
 	id             id.ID[WidgetType]
 	libraryID      id.ID[Library]
 	name           WidgetTypeName
+	description    WidgetTypeDescription
 	htmlTemplate   HtmlTemplate
 	script         Script
 	scriptLanguage ScriptLanguage
@@ -32,6 +33,7 @@ func NewWidgetTypeCopy(
 	anID id.ID[WidgetType],
 	aLibraryID id.ID[Library],
 	aName WidgetTypeName,
+	aDescription WidgetTypeDescription,
 	anHtmlTemplate HtmlTemplate,
 	aScript Script,
 	aScriptLanguage ScriptLanguage,
@@ -45,6 +47,7 @@ func NewWidgetTypeCopy(
 		id:             anID,
 		libraryID:      aLibraryID,
 		name:           aName,
+		description:    aDescription,
 		htmlTemplate:   anHtmlTemplate,
 		script:         aScript,
 		scriptLanguage: aScriptLanguage,
@@ -59,6 +62,7 @@ func CopyOf(wt WidgetType) WidgetTypeCopy {
 		id:             wt.ID(),
 		libraryID:      wt.LibraryID(),
 		name:           wt.Name(),
+		description:    wt.Description(),
 		htmlTemplate:   wt.HtmlTemplate(),
 		script:         wt.Script(),
 		scriptLanguage: wt.ScriptLanguage(),
@@ -67,13 +71,14 @@ func CopyOf(wt WidgetType) WidgetTypeCopy {
 	}
 }
 
-func (r WidgetTypeCopy) ID() id.ID[WidgetType]          { return r.id }
-func (r WidgetTypeCopy) LibraryID() id.ID[Library]      { return r.libraryID }
-func (r WidgetTypeCopy) Name() WidgetTypeName           { return r.name }
-func (r WidgetTypeCopy) HtmlTemplate() HtmlTemplate     { return r.htmlTemplate }
-func (r WidgetTypeCopy) Script() Script                 { return r.script }
-func (r WidgetTypeCopy) ScriptLanguage() ScriptLanguage { return r.scriptLanguage }
-func (r WidgetTypeCopy) DefaultSize() Size              { return r.defaultSize }
+func (r WidgetTypeCopy) ID() id.ID[WidgetType]              { return r.id }
+func (r WidgetTypeCopy) LibraryID() id.ID[Library]          { return r.libraryID }
+func (r WidgetTypeCopy) Name() WidgetTypeName               { return r.name }
+func (r WidgetTypeCopy) Description() WidgetTypeDescription { return r.description }
+func (r WidgetTypeCopy) HtmlTemplate() HtmlTemplate         { return r.htmlTemplate }
+func (r WidgetTypeCopy) Script() Script                     { return r.script }
+func (r WidgetTypeCopy) ScriptLanguage() ScriptLanguage     { return r.scriptLanguage }
+func (r WidgetTypeCopy) DefaultSize() Size                  { return r.defaultSize }
 
 // InputPorts returns a copy of the type's InputPorts.
 func (r WidgetTypeCopy) InputPorts() []InputPort { return slices.Clone(r.inputPorts) }
@@ -84,6 +89,7 @@ func (r WidgetTypeCopy) SameAs(other WidgetTypeCopy) bool {
 	return r.id == other.id &&
 		r.libraryID == other.libraryID &&
 		r.name == other.name &&
+		r.description == other.description &&
 		r.htmlTemplate == other.htmlTemplate &&
 		r.script == other.script &&
 		r.scriptLanguage == other.scriptLanguage &&

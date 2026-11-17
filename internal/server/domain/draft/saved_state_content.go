@@ -78,6 +78,7 @@ type widgetTypeCopyDocument struct {
 	ID             uuid.UUID           `json:"id"`
 	LibraryID      uuid.UUID           `json:"library_id"`
 	Name           string              `json:"name"`
+	Description    string              `json:"description"`
 	HtmlTemplate   string              `json:"html_template"`
 	Script         string              `json:"script"`
 	ScriptLanguage string              `json:"script_language"`
@@ -116,6 +117,7 @@ func (c SavedStateContent) MarshalJSON() ([]byte, error) {
 				ID:             wt.ID().UUID(),
 				LibraryID:      wt.LibraryID().UUID(),
 				Name:           wt.Name().String(),
+				Description:    wt.Description().String(),
 				HtmlTemplate:   wt.HtmlTemplate().String(),
 				Script:         wt.Script().String(),
 				ScriptLanguage: wt.ScriptLanguage().String(),
@@ -189,7 +191,7 @@ func (c *SavedStateContent) UnmarshalJSON(data []byte) error {
 			copied, err := library.NewWidgetTypeCopy(
 				id.NewID(id.IDWithUUID[library.WidgetType](row.ID)),
 				id.NewID(id.IDWithUUID[library.Library](row.LibraryID)),
-				name, html, script, language, size, ports,
+				name, library.WidgetTypeDescriptionFromStorage(row.Description), html, script, language, size, ports,
 			)
 			if err != nil {
 				return fmt.Errorf("cannot decode saved state content: widget type %s: %w", row.ID, err)

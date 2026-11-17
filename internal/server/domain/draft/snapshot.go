@@ -122,10 +122,13 @@ type EnvironmentDeviceState struct {
 
 func (EnvironmentDeviceState) kind() Kind { return KindEnvironmentDevice }
 
-// WidgetTypeState is a WidgetType's row of a Library's Draft.
+// WidgetTypeState is a WidgetType's row of a Library's Draft. Description is
+// the type's optional description, part of its definition (task 94); a change
+// written before it reads as the empty one.
 type WidgetTypeState struct {
 	LibraryID      uuid.UUID        `json:"library_id"`
 	Name           string           `json:"name"`
+	Description    string           `json:"description"`
 	HtmlTemplate   string           `json:"html_template"`
 	Script         string           `json:"script"`
 	ScriptLanguage string           `json:"script_language"`
@@ -234,6 +237,7 @@ func SnapshotOfWidgetType(wt library.WidgetType) Snapshot {
 	state := WidgetTypeState{
 		LibraryID:      wt.LibraryID().UUID(),
 		Name:           wt.Name().String(),
+		Description:    wt.Description().String(),
 		HtmlTemplate:   wt.HtmlTemplate().String(),
 		Script:         wt.Script().String(),
 		ScriptLanguage: wt.ScriptLanguage().String(),
@@ -344,6 +348,7 @@ func (s Snapshot) WidgetType(libraryID id.ID[library.Library]) (library.WidgetTy
 	if err != nil {
 		return nil, fmt.Errorf("snapshot of widget type %s: %w", s.ID, err)
 	}
+	description := library.WidgetTypeDescriptionFromStorage(state.Description)
 	html, err := library.NewHtmlTemplate(state.HtmlTemplate)
 	if err != nil {
 		return nil, fmt.Errorf("snapshot of widget type %s: %w", s.ID, err)
@@ -373,7 +378,7 @@ func (s Snapshot) WidgetType(libraryID id.ID[library.Library]) (library.WidgetTy
 		ports[i] = library.NewInputPort(portName, p.Description, hint)
 	}
 	return library.ReconstituteWidgetType(id.NewID(id.IDWithUUID[library.WidgetType](s.ID)),
-		libraryID, name, html, script, language, size, ports)
+		libraryID, name, description, html, script, language, size, ports)
 }
 
 // LibraryImport returns the import the snapshot carries, at the Project

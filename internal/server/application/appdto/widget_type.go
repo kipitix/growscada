@@ -18,6 +18,7 @@ type WidgetType struct {
 	ID             uuid.UUID
 	LibraryID      uuid.UUID
 	Name           string
+	Description    string
 	HtmlTemplate   string
 	Script         string
 	ScriptLanguage string
@@ -29,9 +30,11 @@ type WidgetType struct {
 
 // WidgetTypeInput holds the fields of a widget type a client creates or
 // updates. The widget type's ID and the version an update expects are passed
-// separately.
+// separately. A nil Description keeps the type's current one, so an update that
+// states only a name does not erase it; a pointer to an empty string clears it.
 type WidgetTypeInput struct {
 	Name           string
+	Description    *string
 	HtmlTemplate   string
 	Script         string
 	ScriptLanguage string
@@ -47,6 +50,7 @@ func NewWidgetType(wt library.WidgetType, version int) WidgetType {
 		ID:             wt.ID().UUID(),
 		LibraryID:      wt.LibraryID().UUID(),
 		Name:           wt.Name().String(),
+		Description:    wt.Description().String(),
 		HtmlTemplate:   wt.HtmlTemplate().String(),
 		Script:         wt.Script().String(),
 		ScriptLanguage: wt.ScriptLanguage().String(),
@@ -75,6 +79,7 @@ type WidgetTypeCopy struct {
 	ID             uuid.UUID
 	LibraryID      uuid.UUID
 	Name           string
+	Description    string
 	HtmlTemplate   string
 	Script         string
 	ScriptLanguage string
@@ -90,6 +95,7 @@ func NewWidgetTypeCopy(wt library.WidgetTypeCopy) WidgetTypeCopy {
 		ID:             wt.ID().UUID(),
 		LibraryID:      wt.LibraryID().UUID(),
 		Name:           wt.Name().String(),
+		Description:    wt.Description().String(),
 		HtmlTemplate:   wt.HtmlTemplate().String(),
 		Script:         wt.Script().String(),
 		ScriptLanguage: wt.ScriptLanguage().String(),

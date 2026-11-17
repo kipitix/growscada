@@ -93,12 +93,12 @@ func (s widgetTypeServiceImpl) CreateWidgetType(ctx context.Context, rawLibraryI
 	if err != nil {
 		return appdto.WidgetType{}, err
 	}
-	def, err := parseWidgetTypeDefinition(input)
+	def, err := parseWidgetTypeDefinition(input, library.NoWidgetTypeDescription())
 	if err != nil {
 		return appdto.WidgetType{}, fmt.Errorf("cannot create widget type: %w", invalidInput(err))
 	}
 	newID := repo.NextID()
-	newWt, err := library.CreateWidgetType(newID, libraryID, def.name, def.html, def.script, def.lang, def.defaultSize, def.inputPorts)
+	newWt, err := library.CreateWidgetType(newID, libraryID, def.name, def.description, def.html, def.script, def.lang, def.defaultSize, def.inputPorts)
 	if err != nil {
 		return appdto.WidgetType{}, fmt.Errorf("cannot create widget type: %w", invalidInput(err))
 	}
@@ -122,15 +122,17 @@ func (s widgetTypeServiceImpl) UpdateWidgetType(ctx context.Context, rawLibraryI
 	}
 	widgetTypeID := id.NewID(id.IDWithUUID[library.WidgetType](rawID))
 	// A missing widget type is not found whatever the body says; the write
-	// then loads it again in its own transaction.
-	if _, err := repo.FindByID(ctx, widgetTypeID); err != nil {
+	// then loads it again in its own transaction. Its current description is
+	// what a body that states none keeps.
+	found, err := repo.FindByID(ctx, widgetTypeID)
+	if err != nil {
 		return appdto.WidgetType{}, fmt.Errorf("error on find widget type by id in repository: %w", err)
 	}
 	expected, err := draftVersion(rawVersion)
 	if err != nil {
 		return appdto.WidgetType{}, err
 	}
-	def, err := parseWidgetTypeDefinition(input)
+	def, err := parseWidgetTypeDefinition(input, found.Description())
 	if err != nil {
 		return appdto.WidgetType{}, fmt.Errorf("cannot update widget type: %w", invalidInput(err))
 	}
@@ -140,7 +142,7 @@ func (s widgetTypeServiceImpl) UpdateWidgetType(ctx context.Context, rawLibraryI
 		"Update widget type "+def.name.String(),
 		func(session *draft.Session) error {
 			var err error
-			updated, err = session.UpdateWidgetType(ctx, widgetTypeID, def.name, def.html, def.script, def.lang, def.defaultSize, def.inputPorts)
+			updated, err = session.UpdateWidgetType(ctx, widgetTypeID, def.name, def.description, def.html, def.script, def.lang, def.defaultSize, def.inputPorts)
 			return err
 		})
 	if errors.Is(err, library.ErrInvalidWidgetType) {
@@ -157,6 +159,7 @@ func (s widgetTypeServiceImpl) UpdateWidgetType(ctx context.Context, rawLibraryI
 // port names are unique).
 type widgetTypeDefinition struct {
 	name        library.WidgetTypeName
+	description library.WidgetTypeDescription
 	html        library.HtmlTemplate
 	script      library.Script
 	lang        library.ScriptLanguage
@@ -165,12 +168,20 @@ type widgetTypeDefinition struct {
 }
 
 // parseWidgetTypeDefinition parses the client's fields; each error names the
-// field it comes from. The caller marks the error as invalid input.
-func parseWidgetTypeDefinition(input appdto.WidgetTypeInput) (widgetTypeDefinition, error) {
+// field it comes from. A nil Description keeps the current one, so a client
+// that sends only a name does not erase it; a pointer to an empty string clears
+// it. The caller marks the error as invalid input.
+func parseWidgetTypeDefinition(input appdto.WidgetTypeInput, current library.WidgetTypeDescription) (widgetTypeDefinition, error) {
 	var def widgetTypeDefinition
 	var err error
 	if def.name, err = library.NewWidgetTypeName(input.Name); err != nil {
 		return def, fmt.Errorf("name: %w", err)
+	}
+	def.description = current
+	if input.Description != nil {
+		if def.description, err = library.NewWidgetTypeDescription(*input.Description); err != nil {
+			return def, err
+		}
 	}
 	if def.html, err = library.NewHtmlTemplate(input.HtmlTemplate); err != nil {
 		return def, fmt.Errorf("html_template: %w", err)

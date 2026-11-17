@@ -24,6 +24,10 @@ type WidgetType interface {
 	// never changes.
 	LibraryID() id.ID[Library]
 	Name() WidgetTypeName
+	// Description is the type's optional, free-text description; empty when it
+	// has none. It is part of the definition, and therefore content of the
+	// Draft (task 94).
+	Description() WidgetTypeDescription
 	HtmlTemplate() HtmlTemplate
 	Script() Script
 	ScriptLanguage() ScriptLanguage
@@ -38,6 +42,7 @@ type WidgetType interface {
 	// language is the invalid zero value.
 	Update(
 		aName WidgetTypeName,
+		aDescription WidgetTypeDescription,
 		anHtmlTemplate HtmlTemplate,
 		aScript Script,
 		aScriptLanguage ScriptLanguage,
@@ -58,6 +63,7 @@ type widgetTypeImpl struct {
 	id             id.ID[WidgetType]
 	libraryID      id.ID[Library]
 	name           WidgetTypeName
+	description    WidgetTypeDescription
 	htmlTemplate   HtmlTemplate
 	script         Script
 	scriptLanguage ScriptLanguage
@@ -76,13 +82,14 @@ func CreateWidgetType(
 	anID id.ID[WidgetType],
 	aLibraryID id.ID[Library],
 	aName WidgetTypeName,
+	aDescription WidgetTypeDescription,
 	anHtmlTemplate HtmlTemplate,
 	aScript Script,
 	aScriptLanguage ScriptLanguage,
 	aDefaultSize Size,
 	someInputPorts []InputPort,
 ) (WidgetType, error) {
-	wt, err := ReconstituteWidgetType(anID, aLibraryID, aName, anHtmlTemplate, aScript, aScriptLanguage, aDefaultSize, someInputPorts)
+	wt, err := ReconstituteWidgetType(anID, aLibraryID, aName, aDescription, anHtmlTemplate, aScript, aScriptLanguage, aDefaultSize, someInputPorts)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +102,7 @@ func CreateWidgetType(
 // holds, under its ID and in its Library, and records a WidgetTypeCreatedEvent:
 // a Discard bringing back a WidgetType removed from the Draft since the save.
 func RecreateWidgetType(copy WidgetTypeCopy) (WidgetType, error) {
-	return CreateWidgetType(copy.ID(), copy.LibraryID(), copy.Name(), copy.HtmlTemplate(),
+	return CreateWidgetType(copy.ID(), copy.LibraryID(), copy.Name(), copy.Description(), copy.HtmlTemplate(),
 		copy.Script(), copy.ScriptLanguage(), copy.DefaultSize(), copy.InputPorts())
 }
 
@@ -107,6 +114,7 @@ func ReconstituteWidgetType(
 	anID id.ID[WidgetType],
 	aLibraryID id.ID[Library],
 	aName WidgetTypeName,
+	aDescription WidgetTypeDescription,
 	anHtmlTemplate HtmlTemplate,
 	aScript Script,
 	aScriptLanguage ScriptLanguage,
@@ -124,6 +132,7 @@ func ReconstituteWidgetType(
 		id:             anID,
 		libraryID:      aLibraryID,
 		name:           aName,
+		description:    aDescription,
 		htmlTemplate:   anHtmlTemplate,
 		script:         aScript,
 		scriptLanguage: aScriptLanguage,
@@ -149,23 +158,25 @@ func checkDefinition(aScriptLanguage ScriptLanguage, someInputPorts []InputPort)
 	return nil
 }
 
-func (wt widgetTypeImpl) ID() id.ID[WidgetType]          { return wt.id }
-func (wt widgetTypeImpl) LibraryID() id.ID[Library]      { return wt.libraryID }
-func (wt widgetTypeImpl) Name() WidgetTypeName           { return wt.name }
-func (wt widgetTypeImpl) HtmlTemplate() HtmlTemplate     { return wt.htmlTemplate }
-func (wt widgetTypeImpl) Script() Script                 { return wt.script }
-func (wt widgetTypeImpl) ScriptLanguage() ScriptLanguage { return wt.scriptLanguage }
-func (wt widgetTypeImpl) DefaultSize() Size              { return wt.defaultSize }
+func (wt widgetTypeImpl) ID() id.ID[WidgetType]              { return wt.id }
+func (wt widgetTypeImpl) LibraryID() id.ID[Library]          { return wt.libraryID }
+func (wt widgetTypeImpl) Name() WidgetTypeName               { return wt.name }
+func (wt widgetTypeImpl) Description() WidgetTypeDescription { return wt.description }
+func (wt widgetTypeImpl) HtmlTemplate() HtmlTemplate         { return wt.htmlTemplate }
+func (wt widgetTypeImpl) Script() Script                     { return wt.script }
+func (wt widgetTypeImpl) ScriptLanguage() ScriptLanguage     { return wt.scriptLanguage }
+func (wt widgetTypeImpl) DefaultSize() Size                  { return wt.defaultSize }
 
 func (wt *widgetTypeImpl) Update(
 	aName WidgetTypeName,
+	aDescription WidgetTypeDescription,
 	anHtmlTemplate HtmlTemplate,
 	aScript Script,
 	aScriptLanguage ScriptLanguage,
 	aDefaultSize Size,
 	someInputPorts []InputPort,
 ) (WidgetType, error) {
-	updated, err := ReconstituteWidgetType(wt.id, wt.libraryID, aName, anHtmlTemplate, aScript, aScriptLanguage, aDefaultSize, someInputPorts)
+	updated, err := ReconstituteWidgetType(wt.id, wt.libraryID, aName, aDescription, anHtmlTemplate, aScript, aScriptLanguage, aDefaultSize, someInputPorts)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidWidgetType, err)
 	}

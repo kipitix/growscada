@@ -247,15 +247,16 @@ func upsertSnapshot(ctx context.Context, tx *sql.Tx, scope draft.Scope, snapshot
 		}
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO engineering.widget_types
-			    (id, library_id, name, html_template, script, script_language, default_width, default_height, input_ports)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			    (id, library_id, name, description, html_template, script, script_language, default_width, default_height, input_ports)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			 ON CONFLICT (id) DO UPDATE
-			 SET name = EXCLUDED.name, html_template = EXCLUDED.html_template,
+			 SET name = EXCLUDED.name, description = EXCLUDED.description,
+			     html_template = EXCLUDED.html_template,
 			     script = EXCLUDED.script, script_language = EXCLUDED.script_language,
 			     default_width = EXCLUDED.default_width, default_height = EXCLUDED.default_height,
 			     input_ports = EXCLUDED.input_ports
 			 WHERE engineering.widget_types.library_id = EXCLUDED.library_id`,
-			snapshot.ID, scope.LibraryID().UUID(), state.Name, state.HtmlTemplate, state.Script,
+			snapshot.ID, scope.LibraryID().UUID(), state.Name, state.Description, state.HtmlTemplate, state.Script,
 			state.ScriptLanguage, state.DefaultWidth, state.DefaultHeight, portsJSON)
 		if isUniqueViolation(err, constraintWidgetTypesName) {
 			return library.ErrWidgetTypeNameTaken

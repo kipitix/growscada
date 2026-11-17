@@ -132,6 +132,41 @@ func TestDeploySavedState_CreatesADeployment(t *testing.T) {
 	}
 }
 
+// TestDeploySavedState_CarriesTheDescriptionOfAWidgetType: the description is
+// content of the Draft, so the document the Runtime node holds carries it
+// (task 94).
+func TestDeploySavedState_CarriesTheDescriptionOfAWidgetType(t *testing.T) {
+	cleanDevices(t)
+	cleanScenes(t)
+	cleanImports(t)
+	ctx := context.Background()
+
+	description := "Shows the line pressure of the pump station"
+	used, _ := importNewWidgetType(t, mainProject, appdto.WidgetTypeInput{Name: "described", Description: &description})
+	scenes := newSceneService()
+	scene := mustCreateScene(t, scenes)
+	input := testCreateWidgetInput
+	input.TypeID = used.ID
+	if _, err := scenes.CreateWidget(ctx, mainProject, scene.ID, scene.Version, input); err != nil {
+		t.Fatalf("CreateWidget: %v", err)
+	}
+
+	saved := mustSaveState(t, mainProject, "Save with a described type")
+	if _, err := newDeployService().Deploy(ctx, mainProject, saved.Number); err != nil {
+		t.Fatalf("Deploy: %v", err)
+	}
+	current, ok, err := newRuntimeNode().FindCurrentDeployment(ctx, mainProject)
+	if err != nil || !ok {
+		t.Fatalf("FindCurrentDeployment: %+v, %v", current, err)
+	}
+	if len(current.Content.WidgetTypes) != 1 {
+		t.Fatalf("the deployment carries %+v, want the one widget type", current.Content.WidgetTypes)
+	}
+	if got := current.Content.WidgetTypes[0].Description; got != description {
+		t.Errorf("the description of the deployed copy: %q, want %q", got, description)
+	}
+}
+
 func TestDeploySavedState_Repeated_IsRefused(t *testing.T) {
 	cleanDevices(t)
 	cleanScenes(t)

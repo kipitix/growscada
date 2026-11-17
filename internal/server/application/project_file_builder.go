@@ -248,6 +248,7 @@ func newProjectFileWidgetType(wt library.WidgetTypeCopy) projectv0.WidgetType {
 		ID:             wt.ID().UUID(),
 		LibraryID:      wt.LibraryID().UUID(),
 		Name:           wt.Name().String(),
+		Description:    wt.Description().String(),
 		HTMLTemplate:   wt.HtmlTemplate().String(),
 		Script:         wt.Script().String(),
 		ScriptLanguage: wt.ScriptLanguage().String(),

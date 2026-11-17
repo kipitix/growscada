@@ -109,7 +109,8 @@ func TestLoadSavedState_Library(t *testing.T) {
 	lp := p + apiv0.LibraryPath(decodeBody[apiv0.CreateLibraryResponse](t, rec).ID.String())
 
 	rec = serve(router, http.MethodPost, lp+"/widget-types", apiv0.CreateWidgetTypeRequest{
-		Version: 1, Name: "gauge", HtmlTemplate: "<div/>", ScriptLanguage: "javascript", DefaultWidth: 10, DefaultHeight: 10,
+		Version: 1, Name: "gauge", Description: "Line pressure",
+		HtmlTemplate: "<div/>", ScriptLanguage: "javascript", DefaultWidth: 10, DefaultHeight: 10,
 	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST widget-types: %d %s", rec.Code, rec.Body)
@@ -139,6 +140,9 @@ func TestLoadSavedState_Library(t *testing.T) {
 	types := decodeBody[apiv0.GetWidgetTypesResponse](t, serve(router, http.MethodGet, lp+"/widget-types", nil)).WidgetTypes
 	if len(types) != 1 || types[0].Name != "gauge" {
 		t.Errorf("the Draft after the load: %+v", types)
+	}
+	if len(types) == 1 && types[0].Description != "Line pressure" {
+		t.Errorf("the description after the load: %q, want it kept by the saved state", types[0].Description)
 	}
 
 	if rec := serve(router, http.MethodPost, lp+"/saved-states/9/load", nil); rec.Code != http.StatusNotFound {

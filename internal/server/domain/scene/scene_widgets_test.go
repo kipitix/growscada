@@ -37,7 +37,7 @@ func makeWidgetType(t *testing.T, ports ...string) library.WidgetTypeCopy {
 	for i, p := range ports {
 		inputPorts[i] = library.NewInputPort(mustPortName(t, p), "", library.AnyTypeHint())
 	}
-	wt, err := library.NewWidgetTypeCopy(id.NewID[library.WidgetType](), testLibrary, name, html, script,
+	wt, err := library.NewWidgetTypeCopy(id.NewID[library.WidgetType](), testLibrary, name, library.NoWidgetTypeDescription(), html, script,
 		library.ScriptLanguageJavaScript, library.DefaultSize(), inputPorts)
 	if err != nil {
 		t.Fatalf("NewWidgetTypeCopy: %v", err)
@@ -83,7 +83,7 @@ func withValueHint(t *testing.T, wt library.WidgetTypeCopy, hint string) library
 	if err != nil {
 		t.Fatalf("NewPortTypeHint(%q): %v", hint, err)
 	}
-	typed, err := library.NewWidgetTypeCopy(wt.ID(), wt.LibraryID(), wt.Name(), wt.HtmlTemplate(), wt.Script(), wt.ScriptLanguage(),
+	typed, err := library.NewWidgetTypeCopy(wt.ID(), wt.LibraryID(), wt.Name(), wt.Description(), wt.HtmlTemplate(), wt.Script(), wt.ScriptLanguage(),
 		wt.DefaultSize(), []library.InputPort{library.NewInputPort(mustPortName(t, "value"), "", typeHint)})
 	if err != nil {
 		t.Fatalf("NewWidgetTypeCopy: %v", err)
@@ -428,7 +428,7 @@ func TestSceneReconcileWith_NothingUndeclared_ReportsNoChange(t *testing.T) {
 func makeWidgetTypeWithID(t *testing.T, anID id.ID[library.WidgetType], ports ...string) library.WidgetTypeCopy {
 	t.Helper()
 	wt := makeWidgetType(t, ports...)
-	updated, err := library.NewWidgetTypeCopy(anID, wt.LibraryID(), wt.Name(), wt.HtmlTemplate(), wt.Script(), wt.ScriptLanguage(),
+	updated, err := library.NewWidgetTypeCopy(anID, wt.LibraryID(), wt.Name(), wt.Description(), wt.HtmlTemplate(), wt.Script(), wt.ScriptLanguage(),
 		wt.DefaultSize(), wt.InputPorts())
 	if err != nil {
 		t.Fatalf("NewWidgetTypeCopy: %v", err)

@@ -77,7 +77,7 @@ func TestWidgetTypeCopy_SameAs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewHtmlTemplate: %v", err)
 	}
-	changed, err := ReconstituteWidgetType(wt.ID(), wt.LibraryID(), wt.Name(), html, wt.Script(),
+	changed, err := ReconstituteWidgetType(wt.ID(), wt.LibraryID(), wt.Name(), NoWidgetTypeDescription(), html, wt.Script(),
 		wt.ScriptLanguage(), wt.DefaultSize(), wt.InputPorts())
 	if err != nil {
 		t.Fatalf("ReconstituteWidgetType: %v", err)

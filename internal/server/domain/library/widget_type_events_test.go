@@ -13,7 +13,7 @@ func makeCommittedWidgetType(t *testing.T) WidgetType {
 	name, _ := NewWidgetTypeName("gauge")
 	html, _ := NewHtmlTemplate("<div></div>")
 	script, _ := NewScript("")
-	wt, err := ReconstituteWidgetType(id.NewID[WidgetType](), testLibraryID, name, html, script, ScriptLanguageJavaScript, DefaultSize(), nil)
+	wt, err := ReconstituteWidgetType(id.NewID[WidgetType](), testLibraryID, name, NoWidgetTypeDescription(), html, script, ScriptLanguageJavaScript, DefaultSize(), nil)
 	if err != nil {
 		t.Fatalf("ReconstituteWidgetType: %v", err)
 	}
@@ -34,7 +34,7 @@ func TestCreateWidgetType_RecordsCreatedEvent(t *testing.T) {
 	script, _ := NewScript("")
 	anID := id.NewID[WidgetType]()
 
-	wt, err := CreateWidgetType(anID, testLibraryID, name, html, script, ScriptLanguageJavaScript, DefaultSize(), nil)
+	wt, err := CreateWidgetType(anID, testLibraryID, name, NoWidgetTypeDescription(), html, script, ScriptLanguageJavaScript, DefaultSize(), nil)
 	if err != nil {
 		t.Fatalf("CreateWidgetType: %v", err)
 	}
@@ -61,7 +61,7 @@ func TestWidgetType_Update_ChangesDefinitionAndRecordsUpdated(t *testing.T) {
 	script, _ := NewScript("update()")
 	size, _ := NewSize(40, 120)
 
-	updated, err := wt.Update(name, html, script, ScriptLanguagePython, size, nil)
+	updated, err := wt.Update(name, NoWidgetTypeDescription(), html, script, ScriptLanguagePython, size, nil)
 	if err != nil {
 		t.Fatalf("Update: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestWidgetType_Update_DuplicatePortNames_ReturnsInvalidWidgetType(t *testin
 		NewInputPort(portName, "", AnyTypeHint()),
 	}
 
-	_, err := wt.Update(wt.Name(), wt.HtmlTemplate(), wt.Script(), wt.ScriptLanguage(), wt.DefaultSize(), ports)
+	_, err := wt.Update(wt.Name(), wt.Description(), wt.HtmlTemplate(), wt.Script(), wt.ScriptLanguage(), wt.DefaultSize(), ports)
 	if !errors.Is(err, ErrDuplicateInputPortName) || !errors.Is(err, ErrInvalidWidgetType) {
 		t.Errorf("expected ErrInvalidWidgetType and ErrDuplicateInputPortName, got %v", err)
 	}

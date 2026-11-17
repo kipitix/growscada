@@ -281,6 +281,42 @@ func TestValidateProjectFile_RefusesADocumentItsOwnRebuildDiffersFrom(t *testing
 	wantIssue(t, issues, "", "differs from the Draft it would make")
 }
 
+// TestValidateProjectFile_RefusesADescriptionTooLong: a WidgetType's
+// description is limited like a Project's, and a document is checked before its
+// rebuild (task 94).
+func TestValidateProjectFile_RefusesADescriptionTooLong(t *testing.T) {
+	projectID, libraryID := uuid.New(), uuid.New()
+	file, _ := importedFile(t, projectID, libraryID)
+	file.WidgetTypes[0].Description = strings.Repeat("x", library.MaxWidgetTypeDescriptionLength+1)
+	issues := fileIssues(t, validateFile(t, projectID, file))
+	wantIssue(t, issues, "widget_types[0].description", "at most 500 characters")
+}
+
+// TestValidateProjectFile_AWidgetTypeDescriptionIsPartOfTheCopy: an Open
+// compares the copy a document carries with the saved state's, the description
+// included (task 94).
+func TestValidateProjectFile_AWidgetTypeDescriptionIsPartOfTheCopy(t *testing.T) {
+	projectID, libraryID := uuid.New(), uuid.New()
+	file, savedState := importedFile(t, projectID, libraryID)
+	libraryName, err := library.NewLibraryName("lib")
+	if err != nil {
+		t.Fatalf("library name: %v", err)
+	}
+	found := library.ReconstituteLibrary(
+		id.NewID(id.IDWithUUID[library.Library](libraryID)),
+		id.NewID[organization.Organization](),
+		libraryName, description.Description{}, false, version.Initial[library.Library](),
+	)
+	validator := projectFileValidator{
+		libraries: fakeLibraries{found: map[uuid.UUID]library.Library{libraryID: found}},
+		drafts:    fakeSavedStates{found: map[string]draft.SavedState{libraryID.String() + "/1": savedState}},
+	}
+	file.WidgetTypes[0].Description = "Something else"
+	_, err = validator.validate(context.Background(),
+		id.NewID(id.IDWithUUID[project.Project](projectID)), encoded(t, file), true)
+	wantIssue(t, fileIssues(t, err), "widget_types[0]", "differs from the copy the imported saved state of library")
+}
+
 // fakeLibraries serves FindByID from a map; the other methods are not called.
 type fakeLibraries struct {
 	library.LibraryRepository
@@ -330,10 +366,14 @@ func importedFile(t *testing.T, projectID, libraryID uuid.UUID) (projectv0.Proje
 	if err != nil {
 		t.Fatalf("port name: %v", err)
 	}
+	description, err := library.NewWidgetTypeDescription("Line pressure of the pump")
+	if err != nil {
+		t.Fatalf("description: %v", err)
+	}
 	released, err := library.NewWidgetTypeCopy(
 		id.NewID(id.IDWithUUID[library.WidgetType](typeID)),
 		id.NewID(id.IDWithUUID[library.Library](libraryID)),
-		name, html, script, library.ScriptLanguageJavaScript, library.DefaultSize(),
+		name, description, html, script, library.ScriptLanguageJavaScript, library.DefaultSize(),
 		[]library.InputPort{library.NewInputPort(portName, "", library.AnyTypeHint())},
 	)
 	if err != nil {
@@ -358,6 +398,7 @@ func importedFile(t *testing.T, projectID, libraryID uuid.UUID) (projectv0.Proje
 	file.LibraryImports = []projectv0.LibraryImport{{LibraryID: libraryID, SavedState: 1}}
 	file.WidgetTypes = []projectv0.WidgetType{{
 		ID: typeID, LibraryID: libraryID, Name: "gauge", ScriptLanguage: "javascript",
+		Description:  description.String(),
 		DefaultWidth: 100, DefaultHeight: 100,
 		InputPorts: []projectv0.InputPort{{Name: "value"}},
 	}}
