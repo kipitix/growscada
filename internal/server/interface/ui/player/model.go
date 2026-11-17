@@ -323,6 +323,7 @@ func widgetTypeOf(widgetType projectv0.WidgetType) apiv0.WidgetTypeCopyResponse 
 		ID:             widgetType.ID,
 		LibraryID:      widgetType.LibraryID,
 		Name:           widgetType.Name,
+		Description:    widgetType.Description,
 		HtmlTemplate:   widgetType.HTMLTemplate,
 		Script:         widgetType.Script,
 		ScriptLanguage: widgetType.ScriptLanguage,

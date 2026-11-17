@@ -272,6 +272,7 @@ func TestView_MapsProjectFile(t *testing.T) {
 			ID:             typeID,
 			LibraryID:      id("library"),
 			Name:           "Gauge",
+			Description:    "Shows how fast the pump runs",
 			HTMLTemplate:   "<p></p>",
 			Script:         "render()",
 			ScriptLanguage: "javascript",
@@ -316,7 +317,8 @@ func TestView_MapsProjectFile(t *testing.T) {
 	}
 
 	widgetType, ok := view.WidgetTypes[typeID]
-	if !ok || widgetType.Name != "Gauge" || widgetType.HtmlTemplate != "<p></p>" || widgetType.Script != "render()" {
+	if !ok || widgetType.Name != "Gauge" || widgetType.Description != "Shows how fast the pump runs" ||
+		widgetType.HtmlTemplate != "<p></p>" || widgetType.Script != "render()" {
 		t.Errorf("widget type = %+v, %v", widgetType, ok)
 	}
 	if len(widgetType.InputPorts) != 1 || widgetType.InputPorts[0].TypeHint != "integer" {
