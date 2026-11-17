@@ -1,25 +1,24 @@
 //go:build js && wasm
 
-package picker
+package draglist
 
 import "syscall/js"
 
-// installTouchDrag installs the pointer drag of the rows of the picker whose
-// root carries data-picker="rootID" and returns the function that removes it
-// (task 82). A browser's own drag never starts from a touch, and go-app
-// exposes no touch or pointer events, so the gesture is plain JavaScript: it
-// lifts the row whose grip was pressed, marks where a drop would land, scrolls
-// the list near its edges, and calls onDrop(from, to) once, with positions in
-// the list as the page shows it.
-func installTouchDrag(rootID string, onDrop func(from, to int)) func() {
+// installPointer starts the pointer drag of the rows of the list whose root
+// carries data-<prefix>="rootID" and returns the function that removes it
+// (task 82, task 93). The gesture is plain JavaScript: it lifts the row whose
+// handle was pressed, marks where a drop would land, scrolls the list near its
+// edges, and calls onDrop(from, to) once, with positions in the list as the
+// page shows it.
+func installPointer(prefix, rootID string, onDrop func(from, to int)) func() {
 	drop := js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if len(args) >= 2 {
 			onDrop(args[0].Int(), args[1].Int())
 		}
 		return nil
 	})
-	install := js.Global().Get("Function").New("rootID", "onDrop", touchDragJS)
-	release := install.Invoke(rootID, drop)
+	install := js.Global().Get("Function").New("prefix", "rootID", "onDrop", pointerJS)
+	release := install.Invoke(prefix, rootID, drop)
 	return func() {
 		if release.Type() == js.TypeFunction {
 			release.Invoke()
@@ -28,20 +27,20 @@ func installTouchDrag(rootID string, onDrop func(from, to int)) func() {
 	}
 }
 
-// touchDragJS is the page's gesture. It is a function body, not a string of Go
+// pointerJS is the page's gesture. It is a function body, not a string of Go
 // interop calls: the whole gesture — the long-lived listeners, the throttling
 // of the moves, the scrolling — stays in the browser, and only the drop
 // crosses into Go.
-const touchDragJS = `
-var root = document.querySelector('[data-picker="' + rootID + '"]');
+const pointerJS = `
+var root = document.querySelector('[data-' + prefix + '="' + rootID + '"]');
 if (!root) { return function () {}; }
-var rows = root.querySelector('[data-picker-rows]');
+var rows = root.querySelector('[data-' + prefix + '-rows]');
 if (!rows) { return function () {}; }
 
 var from = -1, to = -1, pointerId = null, dragged = null;
 
 function rowEls() {
-	return Array.prototype.slice.call(rows.querySelectorAll('[data-picker-row]'));
+	return Array.prototype.slice.call(rows.querySelectorAll('[data-' + prefix + '-row]'));
 }
 
 function indexAt(y) {
@@ -71,9 +70,9 @@ function onDown(e) {
 	// A gesture that never saw its pointerup (a capture that failed and a
 	// release outside the list) must not swallow every later touch.
 	if (pointerId !== null) { stop(); }
-	var grip = e.target && e.target.closest ? e.target.closest('[data-picker-grip]') : null;
+	var grip = e.target && e.target.closest ? e.target.closest('[data-' + prefix + '-grip]') : null;
 	if (!grip) { return; }
-	var row = grip.closest('[data-picker-row]');
+	var row = grip.closest('[data-' + prefix + '-row]');
 	if (!row) { return; }
 	var list = rowEls();
 	var index = list.indexOf(row);

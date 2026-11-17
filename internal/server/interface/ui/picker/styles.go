@@ -198,16 +198,6 @@ const pickerCSS = `
 	font-size: 12px;
 	user-select: none;
 }
-[data-picker] [data-picker-row].is-dragging {
-	opacity: 0.55;
-	outline: 1px dashed var(--accent);
-}
-[data-picker] [data-picker-row].is-drop {
-	box-shadow: inset 0 2px 0 var(--accent);
-}
-[data-picker][data-dragging="true"] [data-picker-row]:hover {
-	box-shadow: inset 0 2px 0 var(--accent);
-}
 @media (max-width: 720px) {
 	[data-picker] {
 		padding: 4px 8px;

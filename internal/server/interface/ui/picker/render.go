@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
+	"github.com/kipitix/growscada/internal/server/interface/ui/draglist"
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 )
 
@@ -22,7 +23,7 @@ func (p *Picker) Render() app.UI {
 		Attr("data-sortable", boolAttr(p.sortable())).
 		Attr("data-dragging", boolAttr(p.dragging)).
 		Body(
-			app.Style().Text(pickerCSS),
+			app.Style().Text(draglist.CSS("picker") + pickerCSS),
 			p.renderListPane(),
 			p.renderDetailsPane(),
 		)
