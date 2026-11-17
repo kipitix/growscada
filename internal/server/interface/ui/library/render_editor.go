@@ -174,9 +174,15 @@ func setDOMValue(fieldID, value string) {
 // writes it, Esc puts the server's text back, and Ctrl/Cmd+Enter writes it
 // without leaving the field, so a plain Enter stays a line break (task 96,
 // task 97).
-func (l *Library) renderCodeField(title, id, screen, value string, set func(string), commit, revert func(app.Context), refusal string) app.UI {
+//
+// The field carries the screen it edits in the scope of its handlers: go-app
+// tells handlers apart by the code of their function, so the two screens, whose
+// trees are the same shape, would keep the handlers of the one before them
+// without it (task 97).
+func (l *Library) renderCodeField(title, id string, screen typeScreen, value string, set func(string), commit, revert func(app.Context), refusal string) app.UI {
+	scope := app.EventScope("type-code/" + string(screen))
 	return app.Div().
-		Attr("data-type-workspace", screen).
+		Attr("data-type-workspace", string(screen)).
 		Style("display", "flex").
 		Style("flex-direction", "column").
 		Style("flex", "1").
@@ -188,7 +194,7 @@ func (l *Library) renderCodeField(title, id, screen, value string, set func(stri
 				Body(
 					app.H3().Style("margin", "0").Text(title),
 					app.Div().Style("flex", "1"),
-					l.renderFieldActions("Apply the "+title, commit, revert),
+					l.renderFieldActions("type-code/"+string(screen), "Apply the "+title, commit, revert),
 				),
 			app.Div().
 				Style("flex", "1").
@@ -198,7 +204,7 @@ func (l *Library) renderCodeField(title, id, screen, value string, set func(stri
 				Body(
 					app.Textarea().
 						ID(id).
-						Attr("data-type-code", screen).
+						Attr("data-type-code", string(screen)).
 						Attr("aria-label", title).
 						Attr("spellcheck", "false").
 						Style("flex", "1").
@@ -216,10 +222,10 @@ func (l *Library) renderCodeField(title, id, screen, value string, set func(stri
 						OnInput(func(ctx app.Context, _ app.Event) {
 							set(ctx.JSSrc().Get("value").String())
 							ctx.Update()
-						}).
+						}, scope).
 						OnBlur(func(ctx app.Context, _ app.Event) {
 							commit(ctx)
-						}).
+						}, scope).
 						OnKeyDown(func(ctx app.Context, e app.Event) {
 							key := e.Get("key").String()
 							apply := (e.Get("ctrlKey").Bool() || e.Get("metaKey").Bool())
@@ -231,7 +237,7 @@ func (l *Library) renderCodeField(title, id, screen, value string, set func(stri
 								e.PreventDefault()
 								commit(ctx)
 							}
-						}),
+						}, scope),
 					&valueSync{FieldID: id, Value: value},
 				),
 			l.renderTypeError(refusal),
@@ -314,14 +320,6 @@ func (l *Library) renderPortRow(index int) app.UI {
 // renderPortTypeSelect is the type hint of a port: a select whose change
 // applies at once, since it is a complete edit of one field.
 func (l *Library) renderPortTypeSelect(id, current string, set func(string)) app.UI {
-	options := make([]app.UI, 0, 4)
-	for _, hint := range []string{"", "string", "boolean", "integer"} {
-		option := app.Option().Value(hint).Text(uiutil.TypeHintLabel(hint))
-		if hint == current {
-			option = option.Attr("selected", "selected")
-		}
-		options = append(options, option)
-	}
 	return app.Select().
 		Attr("data-type-port-field", "type").
 		Attr("id", id).
@@ -336,7 +334,7 @@ func (l *Library) renderPortTypeSelect(id, current string, set func(string)) app
 			set(ctx.JSSrc().Get("value").String())
 			l.commitPorts(ctx)
 		}).
-		Body(options...)
+		Body(portTypeOptions(current)...)
 }
 
 // renderAddPortForm is the form that appends a port: its button writes the list
@@ -394,14 +392,6 @@ func (l *Library) renderAddPortForm() app.UI {
 // renderPortTypeSelectNew is the type hint of the port the form adds: its
 // change touches no server, the button does.
 func (l *Library) renderPortTypeSelectNew() app.UI {
-	options := make([]app.UI, 0, 4)
-	for _, hint := range []string{"", "string", "boolean", "integer"} {
-		option := app.Option().Value(hint).Text(uiutil.TypeHintLabel(hint))
-		if hint == l.newPortType {
-			option = option.Attr("selected", "selected")
-		}
-		options = append(options, option)
-	}
 	return app.Select().
 		Attr("data-type-port-new", "type").
 		Attr("id", "type-new-port-type").
@@ -410,7 +400,21 @@ func (l *Library) renderPortTypeSelectNew() app.UI {
 		OnChange(func(ctx app.Context, _ app.Event) {
 			l.newPortType = ctx.JSSrc().Get("value").String()
 		}).
-		Body(options...)
+		Body(portTypeOptions(l.newPortType)...)
+}
+
+// portTypeOptions is what a port's type select offers: any first, then the
+// TagTypes an input port accepts, the one the port holds selected (task 97).
+func portTypeOptions(current string) []app.UI {
+	options := make([]app.UI, 0, 4)
+	for _, hint := range []string{"", "string", "boolean", "integer"} {
+		option := app.Option().Value(hint).Text(uiutil.TypeHintLabel(hint))
+		if hint == current {
+			option = option.Attr("selected", "selected")
+		}
+		options = append(options, option)
+	}
+	return options
 }
 
 // inputDataPlaceholder is what an empty Input Data field suggests for the

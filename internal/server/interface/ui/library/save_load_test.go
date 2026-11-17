@@ -123,7 +123,7 @@ func TestLoadSavedState_ResetsToTheLastSavedStateAndClearsTheIndicator(t *testin
 }
 
 // TestLoadSavedState_ReplacesTheEditor: a text typed into the editor but never
-// applied does not survive the load of a saved state — the editor takes the
+// written does not survive the load of a saved state — the editor takes the
 // loaded WidgetType as it is, instead of merging the old typing into it
 // (task 84).
 func TestLoadSavedState_ReplacesTheEditor(t *testing.T) {
@@ -132,14 +132,14 @@ func TestLoadSavedState_ReplacesTheEditor(t *testing.T) {
 	saveWithUI(t, f, "First save")
 
 	f.l.selectItem(id)
-	f.l.edit.script = "typed but never applied"
+	f.l.edit.script = "typed but never written"
 	f.run()
 
 	f.l.doLoadSavedState(f.l.compoCtx, 1)
 	f.run()
 	f.e.TakeToasts() // the load's own confirmation
 
-	if f.l.edit.script == "typed but never applied" {
+	if f.l.edit.script == "typed but never written" {
 		t.Errorf("the load kept the typed text: %q", f.l.edit.script)
 	}
 	if want := f.widgetType(id).Script; f.l.edit.script != want {

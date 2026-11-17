@@ -60,7 +60,7 @@ func TestWidgetTypeList_AtTheKnownVersion_TakesTheServersCopy(t *testing.T) {
 }
 
 // A list requested before a rename states the old name: it does not roll the
-// name back in the list or in the editor, so the next Apply does not silently
+// name back in the list or in the editor, so the next write does not silently
 // send the old one (task 61).
 func TestWidgetTypeList_AnsweredAfterARename_DoesNotRollTheNameBack(t *testing.T) {
 	f, id := selected(t)

@@ -664,7 +664,7 @@ func (l *Library) renderTypeName() app.UI {
 	}
 	var trailing app.UI
 	if l.editingID == it.ID {
-		trailing = l.renderFieldActions("Save the name", l.commitEdit, l.cancelEditing)
+		trailing = l.renderFieldActions("type-name", "Save the name", l.commitEdit, l.cancelEditing)
 	} else {
 		trailing = uiutil.IconButton(uiutil.IconPencil(), "ghost", !l.savingField,
 			"Change the name", uiutil.ButtonPage,

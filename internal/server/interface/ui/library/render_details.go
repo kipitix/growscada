@@ -110,7 +110,7 @@ func (l *Library) renderTypeDescription(it apiv0.WidgetTypeResponse) app.UI {
 // edited, the pair its edit carries.
 func (l *Library) renderDescriptionAction() app.UI {
 	if l.descEditing {
-		return l.renderFieldActions("Save the description", l.commitDescription, l.cancelDescriptionEdit)
+		return l.renderFieldActions("type-description", "Save the description", l.commitDescription, l.cancelDescriptionEdit)
 	}
 	return uiutil.IconButton(uiutil.IconPencil(), "ghost", !l.savingField,
 		"Change the description", uiutil.ButtonPage,
@@ -121,8 +121,11 @@ func (l *Library) renderDescriptionAction() app.UI {
 // renderFieldActions is the pair an open field carries in place of its pencil:
 // a tick that saves the change and a cross that drops it (task 82, task 95).
 // The wrapper keeps the field from blurring, so neither tap commits behind the
-// button's own back.
-func (l *Library) renderFieldActions(saveTitle string, onOK, onCancel func(app.Context)) app.UI {
+// button's own back. scope tells the pair of one field from the pair of another
+// element the same position may show: go-app compares handlers by the code of
+// their function alone, so two fields' ticks are one handler to it without it
+// (task 97).
+func (l *Library) renderFieldActions(scope, saveTitle string, onOK, onCancel func(app.Context)) app.UI {
 	return app.Div().
 		Attr("data-type-edit-actions", "1").
 		OnMouseDown(func(ctx app.Context, e app.Event) {
@@ -131,12 +134,12 @@ func (l *Library) renderFieldActions(saveTitle string, onOK, onCancel func(app.C
 		Body(
 			uiutil.IconButton(uiutil.IconCheck(), "", !l.savingField,
 				saveTitle, uiutil.ButtonPage,
-				func(ctx app.Context, _ app.Event) { onOK(ctx) }).
+				func(ctx app.Context, _ app.Event) { onOK(ctx) }, app.EventScope(scope)).
 				Attr("data-type-edit-ok", "1").
 				Attr("data-type-edit-action", "1"),
 			uiutil.IconButton(uiutil.IconClose(), "", true,
 				"Discard the change", uiutil.ButtonPage,
-				func(ctx app.Context, _ app.Event) { onCancel(ctx) }).
+				func(ctx app.Context, _ app.Event) { onCancel(ctx) }, app.EventScope(scope)).
 				Attr("data-type-edit-cancel", "1").
 				Attr("data-type-edit-action", "1"),
 		)

@@ -32,7 +32,7 @@ func (l *Library) renderScreenBody(content app.UI) app.UI {
 // live preview.
 func (l *Library) renderHTMLScreen() app.UI {
 	return l.renderTypeSplit(l.renderScreenBody(
-		l.renderCodeField("HTML Template", "html-template", string(screenHTML), l.edit.html,
+		l.renderCodeField("HTML Template", "html-template", screenHTML, l.edit.html,
 			func(v string) { l.edit.html = v },
 			func(ctx app.Context) { l.commitCodeField(ctx, screenHTML) },
 			func(ctx app.Context) { l.revertCodeField(ctx, screenHTML) },
@@ -44,7 +44,7 @@ func (l *Library) renderHTMLScreen() app.UI {
 // preview.
 func (l *Library) renderScriptScreen() app.UI {
 	return l.renderTypeSplit(l.renderScreenBody(
-		l.renderCodeField("Script", "script-editor", string(screenScript), l.edit.script,
+		l.renderCodeField("Script", "script-editor", screenScript, l.edit.script,
 			func(v string) { l.edit.script = v },
 			func(ctx app.Context) { l.commitCodeField(ctx, screenScript) },
 			func(ctx app.Context) { l.revertCodeField(ctx, screenScript) },
@@ -93,7 +93,7 @@ func (l *Library) renderPortsWorkspace() app.UI {
 				Body(
 					app.H3().Style("margin", "0").Text("Input Ports"),
 					app.Div().Style("flex", "1"),
-					l.renderFieldActions("Apply the input ports", l.commitPorts, l.revertPorts),
+					l.renderFieldActions("type-ports", "Apply the input ports", l.commitPorts, l.revertPorts),
 				),
 			app.Div().
 				Attr("data-type-ports", "1").
