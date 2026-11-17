@@ -419,9 +419,11 @@ type navStep struct {
 // for a mode without one: both commands over that screen read the same mode
 // (task 91, task 98).
 type screenHost interface {
-	// ScreenShown names the screen drawn above the content, "" while the
-	// content itself is shown.
-	ScreenShown() string
+	// ScreenShown names the screen drawn above the content and where the
+	// entity's step above it returns — "the Draft", "the scenes" —, both ""
+	// while the content itself is shown. The mode knows both: only it knows
+	// where its screen closes onto.
+	ScreenShown() (name, returnsTo string)
 	// CloseScreen returns from that screen to the content.
 	CloseScreen()
 }
@@ -443,11 +445,11 @@ func (r *Root) screenHostOf() screenHost {
 }
 
 // screenShown names the screen the mode shown draws above its content, "" while
-// the content itself is shown.
-func (r *Root) screenShown() string {
+// the content itself is shown, and where the step above it returns.
+func (r *Root) screenShown() (string, string) {
 	host := r.screenHostOf()
 	if host == nil {
-		return ""
+		return "", ""
 	}
 	return host.ScreenShown()
 }
@@ -466,9 +468,10 @@ func (r *Root) closeScreen() {
 // navigationSteps is the chain the line beside the burger draws: the mode, the
 // entity it shows and the screen above the content while one is open (task 91,
 // task 98). Every step above the last goes one level up: the entity closes the
-// screen, the mode shows the selection page. screen is the name of the screen
-// shown, "" while the content itself is shown; only the mode knows it.
-func (r *Root) navigationSteps(screen string) []navStep {
+// screen and returns to returnsTo, the mode shows the selection page. screen is
+// the name of the screen shown, "" while the content itself is shown; only the
+// mode knows it and where it closes onto.
+func (r *Root) navigationSteps(screen, returnsTo string) []navStep {
 	label := modeLabel(r.currentMode)
 	if label == "" {
 		return nil
@@ -507,7 +510,7 @@ func (r *Root) navigationSteps(screen string) []navStep {
 	switch {
 	case screen != "":
 		if name != "" {
-			steps = append(steps, navStep{text: name, title: screenReturnTitle(screen), onClick: func(ctx app.Context, e app.Event) {
+			steps = append(steps, navStep{text: name, title: "Back to " + returnsTo, onClick: func(ctx app.Context, e app.Event) {
 				r.closeScreen()
 			}})
 		}
@@ -518,20 +521,11 @@ func (r *Root) navigationSteps(screen string) []navStep {
 	return steps
 }
 
-// screenReturnTitle is the hover text of the entity's step while a screen is
-// open: the saved states are where Save fixes the Draft, the other screens are
-// the scenes with an editor of their own (task 98).
-func screenReturnTitle(screen string) string {
-	if screen == "Saved states" {
-		return "Back to the Draft"
-	}
-	return "Back to the scenes"
-}
-
 // navigationText is what the line beside the burger says: the steps of the
 // chain, separated by the middle dot (task 89, task 91).
 func (r *Root) navigationText() string {
-	steps := r.navigationSteps(r.screenShown())
+	screen, returnsTo := r.screenShown()
+	steps := r.navigationSteps(screen, returnsTo)
 	parts := make([]string, len(steps))
 	for i, step := range steps {
 		parts[i] = step.text
@@ -542,7 +536,8 @@ func (r *Root) navigationText() string {
 // renderNavigation is the line beside the burger: one button per step of the
 // chain, each going one level up (task 91).
 func (r *Root) renderNavigation() app.UI {
-	steps := r.navigationSteps(r.screenShown())
+	screen, returnsTo := r.screenShown()
+	steps := r.navigationSteps(screen, returnsTo)
 	text := r.navigationText()
 	body := make([]app.UI, 0, len(steps)*2)
 	for i, step := range steps {

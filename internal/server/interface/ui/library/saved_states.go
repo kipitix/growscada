@@ -137,12 +137,13 @@ func (l *Library) toggleHistory() {
 }
 
 // ScreenShown names the saved states screen while it is shown, "" for the
-// editor: Root's navigation line draws the step above it (task 91, task 98).
-func (l *Library) ScreenShown() string {
+// editor, and where the name step above it returns: the editor holds the Draft
+// (task 91, task 98).
+func (l *Library) ScreenShown() (string, string) {
 	if l.historyScreen {
-		return "Saved states"
+		return "Saved states", "the Draft"
 	}
-	return ""
+	return "", ""
 }
 
 // CloseScreen returns from the saved states to the editor, as the panel's way

@@ -625,17 +625,10 @@ func (p *Project) renderDeployBar() app.UI {
 
 	body := []app.UI{
 		app.Div().
-			Style("display", "flex").
-			Style("align-items", "center").
-			Style("gap", "10px").
-			Style("flex-wrap", "wrap").
-			Style("min-width", "0").
+			Attr("data-panel-left", "true").
 			Body(left...),
 		app.Div().
-			Style("display", "flex").
-			Style("align-items", "center").
-			Style("gap", "10px").
-			Style("margin-left", "auto").
+			Attr("data-panel-right", "true").
 			Body(right...),
 	}
 
@@ -651,30 +644,22 @@ func (p *Project) renderDeployBar() app.UI {
 
 	return app.Div().
 		Attr("data-deploy-bar", "true").
-		Style("display", "flex").
-		Style("position", "relative").
-		Style("align-items", "center").
-		Style("flex-wrap", "wrap").
-		Style("gap", "10px").
-		Style("padding", "6px 10px").
-		Style("border-bottom", "1px solid var(--border)").
-		Style("background", "var(--bg-elevated)").
 		Body(body...)
 }
 
 // renderBackButton is the panel's single way back (task 84, task 91): from the
 // saved states to the screen they were opened from, from the Imports and Tags
-// pages to the scenes, from the scenes to the selection page. Root owns the
-// page; a mode nothing wired shows no arrow. The project's name is not repeated
-// beside it (task 98).
+// pages to the scenes, from the scenes to the selection page. Every screen
+// above the scenes closes the same way, as the name step of the navigation line
+// does; Root owns the page and a mode nothing wired shows no arrow. The
+// project's name is not repeated beside it (task 98).
 func (p *Project) renderBackButton() app.UI {
-	switch p.screen {
-	case screenSavedStates:
-		return uiutil.PanelBackArrow("Back to "+p.historyReturnName(), func(ctx app.Context, e app.Event) {
-			p.closeHistory()
-		})
-	case screenImports, screenTags:
-		return uiutil.PanelBackArrow("Back to the scenes", func(ctx app.Context, e app.Event) {
+	if p.screen != screenScenes {
+		title := "Back to the scenes"
+		if p.screen == screenSavedStates {
+			title = "Back to " + p.historyReturnName()
+		}
+		return uiutil.PanelBackArrow(title, func(ctx app.Context, e app.Event) {
 			p.closeScreen()
 		})
 	}

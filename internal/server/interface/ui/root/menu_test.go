@@ -686,7 +686,7 @@ func TestNavigation_EveryStepGoesOneLevelUp(t *testing.T) {
 	r.currentMode = ModeLibrary
 	r.entityName[ModeLibrary] = "Extras"
 
-	steps := r.navigationSteps("Saved states")
+	steps := r.navigationSteps("Saved states", "the Draft")
 	if len(steps) != 3 {
 		t.Fatalf("the chain with the saved states open: %+v", steps)
 	}
@@ -698,8 +698,8 @@ func TestNavigation_EveryStepGoesOneLevelUp(t *testing.T) {
 	if steps[0].onClick == nil || steps[0].title == "" {
 		t.Errorf("the mode step goes nowhere: %+v", steps[0])
 	}
-	if steps[1].onClick == nil {
-		t.Errorf("the entity step does not close the saved states: %+v", steps[1])
+	if steps[1].onClick == nil || steps[1].title != "Back to the Draft" {
+		t.Errorf("the entity step does not close the saved states onto the Draft: %+v", steps[1])
 	}
 	if steps[2].onClick != nil || steps[2].title != "" {
 		t.Errorf("the step shown goes somewhere or promises to: %+v", steps[2])
@@ -711,7 +711,7 @@ func TestNavigation_EveryStepGoesOneLevelUp(t *testing.T) {
 
 	// The mode step shows the selection page, which leaves the mode alone.
 	r.showListPage(ModeLibrary)
-	if steps := r.navigationSteps(""); len(steps) != 1 || steps[0].text != "Library" ||
+	if steps := r.navigationSteps("", ""); len(steps) != 1 || steps[0].text != "Library" ||
 		steps[0].onClick != nil {
 		t.Errorf("the selection page: %+v", steps)
 	}
@@ -719,27 +719,33 @@ func TestNavigation_EveryStepGoesOneLevelUp(t *testing.T) {
 
 // TestNavigation_NamesTheProjectPages: the Imports and Tags pages of the
 // Project mode are steps of the chain as the saved states are, and the name of
-// the project returns from them to the scenes (task 98).
+// the project returns from them where the mode says — the scenes, or the Draft
+// the saved states were opened from (task 98).
 func TestNavigation_NamesTheProjectPages(t *testing.T) {
 	r := NewRoot("http://127.0.0.1:0")
 	r.currentMode = ModeProject
 	r.entityName[ModeProject] = "Main"
 
-	for _, page := range []string{"Imports", "Tags", "Saved states"} {
-		steps := r.navigationSteps(page)
+	for _, page := range []struct{ screen, returnsTo, title string }{
+		{"Imports", "the scenes", "Back to the scenes"},
+		{"Tags", "the scenes", "Back to the scenes"},
+		{"Saved states", "Tags", "Back to Tags"},
+		{"Saved states", "the Draft", "Back to the Draft"},
+	} {
+		steps := r.navigationSteps(page.screen, page.returnsTo)
 		if len(steps) != 3 {
-			t.Fatalf("the chain with %s open: %+v", page, steps)
+			t.Fatalf("the chain with %s open: %+v", page.screen, steps)
 		}
-		for i, want := range []string{"Project", "Main", page} {
+		for i, want := range []string{"Project", "Main", page.screen} {
 			if steps[i].text != want {
-				t.Errorf("step %d of %s is %q, want %q", i, page, steps[i].text, want)
+				t.Errorf("step %d of %s is %q, want %q", i, page.screen, steps[i].text, want)
 			}
 		}
-		if steps[1].onClick == nil || steps[1].title == "" {
-			t.Errorf("the name step does not close %s: %+v", page, steps[1])
+		if steps[1].onClick == nil || steps[1].title != page.title {
+			t.Errorf("the name step of %s says %q, want %q", page.screen, steps[1].title, page.title)
 		}
 		if steps[2].onClick != nil || steps[2].title != "" {
-			t.Errorf("the %s step goes somewhere or promises to: %+v", page, steps[2])
+			t.Errorf("the %s step goes somewhere or promises to: %+v", page.screen, steps[2])
 		}
 	}
 

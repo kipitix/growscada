@@ -31,8 +31,8 @@ func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
 
 	f.p.toggleImports(f.p.compoCtx)
 	f.run()
-	if f.p.screen != screenImports || f.p.ScreenShown() != "Imports" {
-		t.Fatalf("the Imports button: screen %q, shown %q", f.p.screen, f.p.ScreenShown())
+	if screen, returnsTo := f.p.ScreenShown(); f.p.screen != screenImports || screen != "Imports" || returnsTo != "the scenes" {
+		t.Fatalf("the Imports button: screen %q, shown %q, returning to %q", f.p.screen, screen, returnsTo)
 	}
 	html = app.HTMLString(f.p.Render())
 	for _, want := range []string{
@@ -53,8 +53,8 @@ func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
 
 	f.p.toggleImports(f.p.compoCtx)
 	f.run()
-	if f.p.screen != screenScenes || f.p.ScreenShown() != "" {
-		t.Errorf("the second press returned to %q", f.p.screen)
+	if screen, returnsTo := f.p.ScreenShown(); f.p.screen != screenScenes || screen != "" || returnsTo != "" {
+		t.Errorf("the second press returned to %q, showing %q and returning to %q", f.p.screen, screen, returnsTo)
 	}
 	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, "Widget Types") {
 		t.Errorf("the scenes did not come back: %s", html)
@@ -62,8 +62,8 @@ func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
 
 	f.p.toggleTags(f.p.compoCtx)
 	f.run()
-	if f.p.screen != screenTags || f.p.ScreenShown() != "Tags" {
-		t.Fatalf("the Tags button: screen %q, shown %q", f.p.screen, f.p.ScreenShown())
+	if screen, returnsTo := f.p.ScreenShown(); f.p.screen != screenTags || screen != "Tags" || returnsTo != "the scenes" {
+		t.Fatalf("the Tags button: screen %q, shown %q, returning to %q", f.p.screen, screen, returnsTo)
 	}
 	html = app.HTMLString(f.p.Render())
 	for _, want := range []string{
@@ -135,8 +135,8 @@ func TestScreens_OnePageAtATime(t *testing.T) {
 	f.run()
 	f.p.toggleImports(f.p.compoCtx)
 	f.run()
-	if f.p.screen != screenImports || f.p.ScreenShown() != "Imports" {
-		t.Errorf("the Imports button left screen %q", f.p.screen)
+	if screen, _ := f.p.ScreenShown(); f.p.screen != screenImports || screen != "Imports" {
+		t.Errorf("the Imports button left screen %q, showing %q", f.p.screen, screen)
 	}
 
 	// The saved states opened from the Imports page return there.
@@ -147,6 +147,66 @@ func TestScreens_OnePageAtATime(t *testing.T) {
 	if f.p.screen != screenImports {
 		t.Errorf("the saved states closed onto %q, want the Imports page", f.p.screen)
 	}
+}
+
+// TestScreens_ThePanelWorksOnThePages: the panel is the same on the pages —
+// Ctrl+S opens the saved states from one and closes them back onto it, the
+// shortcuts are not refused there —, and the page buttons are off while a Deploy
+// or a load of a saved state is in flight, as the right actions are (task 98).
+func TestScreens_ThePanelWorksOnThePages(t *testing.T) {
+	f := startProject(t)
+	f.run()
+
+	f.p.toggleImports(f.p.compoCtx)
+	f.run()
+	if !f.p.keyActionAllowed() {
+		t.Error("the shortcuts are refused on the Imports page")
+	}
+	f.p.draftUnsaved = true
+	f.p.saveFromShortcut(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenSavedStates {
+		t.Fatalf("Ctrl+S on the Imports page showed %q, want the saved states", f.p.screen)
+	}
+	f.p.closeScreen()
+	f.run()
+	if f.p.screen != screenImports {
+		t.Errorf("the saved states closed onto %q, want the Imports page", f.p.screen)
+	}
+
+	html := app.HTMLString(f.p.Render())
+	for _, label := range []string{"Close the Imports page", "The Tags of the project"} {
+		if tag := panelButtonTag(html, label); tag == "" || strings.Contains(tag, "disabled") {
+			t.Errorf("the %q button is not on while the project is idle: %q", label, tag)
+		}
+	}
+
+	f.p.loadingSavedState = 1
+	html = app.HTMLString(f.p.Render())
+	for _, label := range []string{"Close the Imports page", "The Tags of the project"} {
+		if tag := panelButtonTag(html, label); tag == "" || !strings.Contains(tag, "disabled") {
+			t.Errorf("the %q button is on while a saved state loads: %q", label, tag)
+		}
+	}
+	f.p.loadingSavedState = 0
+}
+
+// panelButtonTag is the opening tag of the panel's button whose accessible name
+// is label, for the assertions of the panel's states (task 98).
+func panelButtonTag(html, label string) string {
+	i := strings.Index(html, `aria-label="`+label+`"`)
+	if i < 0 {
+		return ""
+	}
+	start := strings.LastIndex(html[:i], "<button")
+	if start < 0 {
+		return ""
+	}
+	end := strings.Index(html[i:], ">")
+	if end < 0 {
+		return ""
+	}
+	return html[start : i+end]
 }
 
 // TestScreens_PaletteHasNoImportsPanel: the palette is the widget types alone
@@ -250,8 +310,8 @@ func TestScreens_OpenShowsTheScenes(t *testing.T) {
 
 	f.p.SetProject(servertest.MainProject)
 	f.run()
-	if f.p.screen != screenScenes || f.p.ScreenShown() != "" {
-		t.Errorf("Open showed screen %q, want the scenes", f.p.screen)
+	if screen, returnsTo := f.p.ScreenShown(); f.p.screen != screenScenes || screen != "" || returnsTo != "" {
+		t.Errorf("Open showed screen %q (returning to %q), want the scenes", screen, returnsTo)
 	}
 
 	f.p.toggleImports(f.p.compoCtx)

@@ -325,6 +325,7 @@ func (p *Project) renderImportsPage() app.UI {
 		Style("padding", "12px 16px").
 		Style("box-sizing", "border-box").
 		Body(
+			app.Style().Text(importsPageCSS),
 			app.Div().
 				Style("max-width", "560px").
 				Body(

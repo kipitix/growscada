@@ -544,7 +544,11 @@ func (p *Project) Render() app.UI {
 		Style("flex", "1").
 		Style("min-height", "0").
 		Style("overflow", "hidden").
-		Body(p.renderDeployBar(), p.renderScreen())
+		Body(
+			app.Style().Text(panelCSS),
+			p.renderDeployBar(),
+			p.renderScreen(),
+		)
 }
 
 // renderScreen draws what the mode shows below the panel: the scenes and their
@@ -627,19 +631,20 @@ func (p *Project) closeScreen() {
 	}
 }
 
-// ScreenShown names the screen the mode shows above the scenes, "" while the
-// scenes themselves are shown: Root draws it as the last step of the
-// navigation line (task 91, task 98).
-func (p *Project) ScreenShown() string {
+// ScreenShown names the screen the mode shows above the scenes and where the
+// name step above it returns, both "" while the scenes themselves are shown:
+// Root draws the step and its way back (task 91, task 98). The saved states
+// return to the screen they were opened from, a page to the scenes.
+func (p *Project) ScreenShown() (string, string) {
 	switch p.screen {
 	case screenSavedStates:
-		return "Saved states"
+		return "Saved states", p.historyReturnName()
 	case screenImports:
-		return "Imports"
+		return "Imports", "the scenes"
 	case screenTags:
-		return "Tags"
+		return "Tags", "the scenes"
 	}
-	return ""
+	return "", ""
 }
 
 func (p *Project) renderPanelDivider(side string) app.UI {
