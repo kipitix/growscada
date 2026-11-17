@@ -252,7 +252,10 @@ func (l *Library) renderPortRow(index int) app.UI {
 	p := l.edit.ports[index]
 	nameID := "port-name-" + itoa(index)
 	descID := "port-description-" + itoa(index)
-	row := app.Div().
+	// One element is the row: the CSS lays its fields out in a line, so a
+	// wrapper around them would leave the cross of the row under them.
+	return app.Div().
+		Attr("data-type-port-row", itoa(index)).
 		Attr("data-type-port", p.Name).
 		Body(
 			app.Input().
@@ -312,9 +315,6 @@ func (l *Library) renderPortRow(index int) app.UI {
 			&valueSync{FieldID: nameID, Value: p.Name},
 			&valueSync{FieldID: descID, Value: p.Description},
 		)
-	return app.Div().
-		Attr("data-type-port-row", itoa(index)).
-		Body(row)
 }
 
 // renderPortTypeSelect is the type hint of a port: a select whose change

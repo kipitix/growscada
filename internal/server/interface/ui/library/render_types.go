@@ -423,6 +423,11 @@ const libraryCSS = `
 	[data-type-port-row] {
 		flex-wrap: wrap;
 	}
+	/* The description takes a line of its own when the name and the type
+	   leave no room for it: shrinking to a sliver is no field to type in. */
+	[data-type-port-row] input[data-type-port-field="description"] {
+		min-width: 120px;
+	}
 	[data-type-port-row] input[data-type-port-field="name"],
 	[data-type-port-row] input[data-type-port-field="description"],
 	[data-type-port-row] select,
