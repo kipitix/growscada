@@ -267,7 +267,7 @@ func TestWidgetTypes_DescriptionTravelsTheAPI(t *testing.T) {
 		t.Errorf("description after an update without it: expected it kept, got %q", got)
 	}
 
-	// A stated description replaces it; an empty one clears it.
+	// A stated description replaces it.
 	replaced := "Line pressure and temperature"
 	body, _ = json.Marshal(apiv0.UpdateWidgetTypeRequest{
 		Name:           "renamed-gauge",
@@ -286,8 +286,34 @@ func TestWidgetTypes_DescriptionTravelsTheAPI(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT status: expected 200, got %d\nbody: %s", rec.Code, rec.Body.String())
 	}
+	if err := json.NewDecoder(rec.Body).Decode(&updated); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
 	if got := getWidgetType(t).Description; got != replaced {
 		t.Errorf("description after an update with it: expected %q, got %q", replaced, got)
+	}
+
+	// An empty string is a description stated, so it clears the current one.
+	empty := ""
+	body, _ = json.Marshal(apiv0.UpdateWidgetTypeRequest{
+		Name:           "renamed-gauge",
+		Description:    &empty,
+		HtmlTemplate:   testWtInput.HtmlTemplate,
+		Script:         testWtInput.Script,
+		ScriptLanguage: testWtInput.ScriptLanguage,
+		DefaultWidth:   testWtInput.DefaultWidth,
+		DefaultHeight:  testWtInput.DefaultHeight,
+		Version:        updated.Version,
+	})
+	req = httptest.NewRequest(http.MethodPut, wtPath+"/"+created.ID.String(), bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	router.ServeMux().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT status: expected 200, got %d\nbody: %s", rec.Code, rec.Body.String())
+	}
+	if got := getWidgetType(t).Description; got != "" {
+		t.Errorf("description after an update with an empty one: expected it cleared, got %q", got)
 	}
 }
 
