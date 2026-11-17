@@ -135,6 +135,29 @@ func (s *valueSync) sync() {
 	}
 }
 
+// selectSync keeps the value of the select with the given ID equal to Value.
+// go-app writes a select's options as they are patched, and a browser leaves
+// the value on the first option when the chosen one gains its attribute after
+// the select exists; without this a port's type would read "any" while the
+// draft holds another hint.
+type selectSync struct {
+	app.Compo
+	FieldID string
+	Value   string
+}
+
+func (s *selectSync) Render() app.UI { return app.Span().Style("display", "none") }
+
+func (s *selectSync) OnMount(ctx app.Context)  { s.sync() }
+func (s *selectSync) OnUpdate(ctx app.Context) { s.sync() }
+
+func (s *selectSync) sync() {
+	el := app.Window().Get("document").Call("getElementById", s.FieldID)
+	if el.Truthy() && el.Get("value").String() != s.Value {
+		el.Set("value", s.Value)
+	}
+}
+
 // setDOMValue gives the field with the given ID the value: go-app's patching of
 // a value attribute never touches the property of a field the person typed in,
 // so a field a key takes back says so itself.
@@ -245,9 +268,10 @@ func (l *Library) renderPortRow(index int) app.UI {
 						l.revertPorts(ctx)
 					}
 				}),
-			l.renderPortTypeSelect(p.TypeHint, func(v string) {
+			l.renderPortTypeSelect("port-type-"+itoa(index), p.TypeHint, func(v string) {
 				l.edit.ports[index].TypeHint = v
 			}),
+			&selectSync{FieldID: "port-type-" + itoa(index), Value: p.TypeHint},
 			app.Input().
 				Attr("data-type-port-field", "description").
 				Attr("id", descID).
@@ -286,7 +310,7 @@ func (l *Library) renderPortRow(index int) app.UI {
 
 // renderPortTypeSelect is the type hint of a port: a select whose change
 // applies at once, since it is a complete edit of one field.
-func (l *Library) renderPortTypeSelect(current string, set func(string)) app.UI {
+func (l *Library) renderPortTypeSelect(id, current string, set func(string)) app.UI {
 	options := make([]app.UI, 0, 4)
 	for _, hint := range []string{"", "string", "boolean", "integer"} {
 		option := app.Option().Value(hint).Text(uiutil.TypeHintLabel(hint))
@@ -297,6 +321,7 @@ func (l *Library) renderPortTypeSelect(current string, set func(string)) app.UI 
 	}
 	return app.Select().
 		Attr("data-type-port-field", "type").
+		Attr("id", id).
 		Attr("aria-label", "Port type").
 		Style("font-size", "12px").
 		Style("padding", "3px 6px").
@@ -351,6 +376,7 @@ func (l *Library) renderAddPortForm() app.UI {
 					}
 				}),
 			l.renderPortTypeSelectNew(),
+			&selectSync{FieldID: "type-new-port-type", Value: l.newPortType},
 			// The button keeps a field from blurring first: the blur's write
 			// would leave the add waiting behind it and drop it.
 			app.Div().
@@ -375,6 +401,7 @@ func (l *Library) renderPortTypeSelectNew() app.UI {
 	}
 	return app.Select().
 		Attr("data-type-port-new", "type").
+		Attr("id", "type-new-port-type").
 		Attr("aria-label", "New port type").
 		Disabled(l.selectedID == uuid.Nil || l.savingField).
 		OnChange(func(ctx app.Context, _ app.Event) {
