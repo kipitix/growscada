@@ -1,5 +1,18 @@
 # growscada [CHANGELOG](https://keepachangelog.com/en/1.1.0/)
 
+## [0.0.114] - 2026-11-17
+
+### Changed
+
+- **Личный порядок WidgetType в списке библиотеки** (задача 99; API 0.44 → 0.45)
+  - новый ключ настроек человека `widget_type_order:<library_id>` в `public.user_settings`: имя ключа несёт ID библиотеки, payload — `{"widget_type_ids": [...]}`, свой кодек и своя Version с compare-and-swap в `save`. Миграции, колонки и внешнего ключа нет: удалённая библиотека оставляет безвредную строку, а `settings.NewOrder` нормализует повтор и нулевой ID, как у существующих порядков (ADR 0024)
+  - `settings.Repository` получил `FindWidgetTypeOrder`/`SaveWidgetTypeOrder` с ключом от `libraryID`, `application.SettingsService` — `WidgetTypeOrder(ctx, libraryID)` и `SetWidgetTypeOrder(ctx, libraryID, version, ids)`, `apiclient` — `WidgetTypeOrder`/`SetWidgetTypeOrder`; пустой порядок уходит как `[]`, а не `null`
+  - `contract/api/v0` MINOR 0.44 → 0.45: `GET`/`PUT /api/v0/settings/libraries/{library_id}/widget-type-order` с `{version, widget_type_ids}`. `widget_type_ids` обязателен и всегда массив — тело без него 400, `[]` значит «ничего не размещено»; устаревшая Version — 409 `settings_conflict`, несуществующий ID типа терпится. Схема `schemas/api/0.45.json` закоммичена, `frozen.sha256` дополнен 0.44
+  - поправка 2026-11-17 в ADR 0024: ключ настройки может называть сущность; `GLOSSARY.md` и `docs/architecture/{domain,application,interface}.md` называют новую настройку. Список WidgetType и перетаскивание — задача 93, клиентский метод чтения и записи готов для неё
+  - Bruno: пять запросов — чтение, запись, устаревшая Version, тело без `widget_type_ids` и восстановление пустого порядка, чтобы следующие запросы читали библиотеку как прежде
+  - тесты: репозиторий (отдельные строки и Version для двух библиотек, обновление, устаревшая запись), сервис (версия, конфликт, нормализация, чужая библиотека и порядок библиотек не задеты), клиент (путь, метод, `[]` вместо `null`)
+  - Проверки: `make build`, `make test`, `make bruno_test` (241 + 6 запросов, 977 + 14 проверок); обход PWA не применим — задача не трогает UI (список и перетаскивание — задача 93), маршруты проверены Bruno-коллекцией
+
 ## [0.0.113] - 2026-11-17
 
 ### Changed
