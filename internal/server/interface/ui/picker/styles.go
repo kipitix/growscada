@@ -152,7 +152,7 @@ const pickerCSS = `
 [data-picker] [data-picker-description-input] {
 	resize: vertical;
 }
-[data-picker] [data-picker-description][data-empty="true"] {
+[data-picker] [data-picker-description][data-empty="1"] {
 	font-style: italic;
 	color: var(--text-muted);
 }

@@ -37,7 +37,7 @@ func TestCSS_IsScopedByItsPrefix(t *testing.T) {
 	for _, want := range []string{
 		`[data-widget-type] [data-widget-type-row].is-dragging`,
 		`[data-widget-type] [data-widget-type-row].is-drop`,
-		`[data-widget-type][data-dragging="true"]`,
+		`[data-widget-type][data-dragging="1"]`,
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("the drag's CSS lacks %q: %s", want, css)

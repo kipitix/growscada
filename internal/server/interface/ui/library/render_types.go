@@ -92,7 +92,7 @@ const libraryCSS = `
 	color: var(--accent-text);
 	opacity: 0.85;
 }
-[data-widget-type] [data-widget-type-description][data-empty="true"] {
+[data-widget-type] [data-widget-type-description][data-empty="1"] {
 	font-style: italic;
 }
 [data-widget-type] [data-widget-type-grip],
@@ -151,14 +151,20 @@ const libraryCSS = `
 }
 `
 
+// typeListID is what the drag finds the list by: the page's one list, whatever
+// library it shows, so the pointer gesture installed once at mount keeps
+// working when the person opens another library or returns from a type.
+const typeListID = "list"
+
 // renderTypesPage is the list of the selected library's WidgetTypes: the first
 // screen of the library's editor, the whole screen on a phone and one readable
 // panel on a desktop (task 93). Its details pane is not beside it: one type is
 // a screen of its own (renderTypePage).
 func (l *Library) renderTypesPage() app.UI {
 	return app.Div().
-		Attr("data-widget-type", l.libraryID.String()).
-		Attr("data-dragging", boolText(l.draggingType)).
+		Attr("data-widget-type", typeListID).
+		Attr("data-widget-type-library", l.libraryID.String()).
+		Attr("data-dragging", selectedFlag(l.draggingType)).
 		Body(
 			app.Style().Text(draglist.CSS("widget-type")+libraryCSS),
 			l.renderTypesHeader(),
@@ -244,7 +250,7 @@ func (l *Library) renderTypeRow(index int, it apiv0.WidgetTypeResponse) app.UI {
 				Text(it.Name),
 			app.Div().
 				Attr("data-widget-type-description", "true").
-				Attr("data-empty", boolText(strings.TrimSpace(it.Description) == "")).
+				Attr("data-empty", selectedFlag(strings.TrimSpace(it.Description) == "")).
 				Text(description),
 		))
 	selected := id == l.selectedID

@@ -260,13 +260,12 @@ func (l *Library) sortableTypes() bool {
 
 // installTypeTouch installs the pointer drag of the rows on a phone (task 93):
 // a browser's own drag never starts from a touch, and go-app exposes no touch
-// events. A build without a browser installs nothing.
+// events. A build without a browser installs nothing. The gesture finds the
+// list on every touch, so one installation serves every library and every
+// return from a type to the list.
 func (l *Library) installTypeTouch() {
 	l.uninstallTypeTouch()
-	if l.libraryID == uuid.Nil {
-		return
-	}
-	l.releaseTypeTouch = draglist.InstallPointer("widget-type", l.libraryID.String(), func(from, to int) {
+	l.releaseTypeTouch = draglist.InstallPointer("widget-type", typeListID, func(from, to int) {
 		l.compoCtx.Dispatch(func(ctx app.Context) { l.moveType(ctx, from, to) })
 	})
 }

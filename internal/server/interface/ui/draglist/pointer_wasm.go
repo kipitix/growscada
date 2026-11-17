@@ -9,7 +9,9 @@ import "syscall/js"
 // (task 82, task 93). The gesture is plain JavaScript: it lifts the row whose
 // handle was pressed, marks where a drop would land, scrolls the list near its
 // edges, and calls onDrop(from, to) once, with positions in the list as the
-// page shows it.
+// page shows it. The listener lives on the document and finds the list on
+// every gesture, so a page that draws its list only on one of its screens, or
+// changes it, needs no new installation.
 func installPointer(prefix, rootID string, onDrop func(from, to int)) func() {
 	drop := js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if len(args) >= 2 {
@@ -28,18 +30,20 @@ func installPointer(prefix, rootID string, onDrop func(from, to int)) func() {
 }
 
 // pointerJS is the page's gesture. It is a function body, not a string of Go
-// interop calls: the whole gesture — the long-lived listeners, the throttling
-// of the moves, the scrolling — stays in the browser, and only the drop
-// crosses into Go.
+// interop calls: the whole gesture — the long-lived listener, the throttling of
+// the moves, the scrolling — stays in the browser, and only the drop crosses
+// into Go.
 const pointerJS = `
-var root = document.querySelector('[data-' + prefix + '="' + rootID + '"]');
-if (!root) { return function () {}; }
-var rows = root.querySelector('[data-' + prefix + '-rows]');
-if (!rows) { return function () {}; }
+var from = -1, to = -1, pointerId = null, dragged = null, rows = null;
 
-var from = -1, to = -1, pointerId = null, dragged = null;
+function list() {
+	var root = document.querySelector('[data-' + prefix + '="' + rootID + '"]');
+	if (!root) { return null; }
+	return root.querySelector('[data-' + prefix + '-rows]');
+}
 
 function rowEls() {
+	if (!rows) { return []; }
 	return Array.prototype.slice.call(rows.querySelectorAll('[data-' + prefix + '-row]'));
 }
 
@@ -74,8 +78,13 @@ function onDown(e) {
 	if (!grip) { return; }
 	var row = grip.closest('[data-' + prefix + '-row]');
 	if (!row) { return; }
-	var list = rowEls();
-	var index = list.indexOf(row);
+	var box = list();
+	if (!box) { return; }
+	// The rows are the list's children of the moment: the gesture keeps the
+	// box it started in, so a redraw mid-drag does not mix two lists.
+	rows = box;
+	var items = Array.prototype.slice.call(rows.querySelectorAll('[data-' + prefix + '-row]'));
+	var index = items.indexOf(row);
 	if (index < 0) { return; }
 	e.preventDefault();
 	from = index;
@@ -118,7 +127,7 @@ function onCancel() {
 }
 
 function stop() {
-	if (pointerId !== null) {
+	if (rows && pointerId !== null) {
 		try { rows.releasePointerCapture(pointerId); } catch (err) { /* already gone */ }
 	}
 	pointerId = null;
@@ -127,12 +136,15 @@ function stop() {
 	window.removeEventListener('pointercancel', onCancel);
 	if (dragged) { dragged.classList.remove('is-dragging'); }
 	dragged = null;
-	rowEls().forEach(function (el) { el.classList.remove('is-drop'); });
+	if (rows) {
+		Array.prototype.slice.call(rows.querySelectorAll('[data-' + prefix + '-row]')).forEach(function (el) { el.classList.remove('is-drop'); });
+	}
+	rows = null;
 }
 
-rows.addEventListener('pointerdown', onDown, { passive: false });
+document.addEventListener('pointerdown', onDown, { passive: false });
 return function () {
-	rows.removeEventListener('pointerdown', onDown);
+	document.removeEventListener('pointerdown', onDown);
 	stop();
 };
 `

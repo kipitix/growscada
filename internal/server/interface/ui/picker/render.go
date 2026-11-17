@@ -21,7 +21,7 @@ func (p *Picker) Render() app.UI {
 		Attr("data-picker", p.source.Singular()).
 		Attr("data-screen", p.screenName()).
 		Attr("data-sortable", boolAttr(p.sortable())).
-		Attr("data-dragging", boolAttr(p.dragging)).
+		Attr("data-dragging", selectedAttr(p.dragging)).
 		Body(
 			app.Style().Text(draglist.CSS("picker") + pickerCSS),
 			p.renderListPane(),
@@ -375,7 +375,7 @@ func (p *Picker) renderDescriptionBlock(item Item) app.UI {
 		}
 		description = app.Div().
 			Attr("data-picker-description", "true").
-			Attr("data-empty", boolAttr(empty)).
+			Attr("data-empty", selectedAttr(empty)).
 			Style("white-space", "pre-wrap").
 			Style("word-break", "break-word").
 			Style("font-size", "13px").

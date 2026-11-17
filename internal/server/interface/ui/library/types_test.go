@@ -43,7 +43,7 @@ func TestTypesPage_IsTheListAlone(t *testing.T) {
 
 	html := app.HTMLString(f.l.Render())
 	for _, want := range []string{
-		`data-widget-type="` + api.ID().String() + `"`,
+		`data-widget-type-library="` + api.ID().String() + `"`,
 		"Widget types",
 		`data-widget-type-create="1"`,
 		`data-widget-type-rows`,

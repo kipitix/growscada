@@ -319,7 +319,6 @@ func (l *Library) selectLibrary(ctx app.Context, id uuid.UUID) {
 	l.loadDraftChanges(ctx)
 	l.loadSavedStates(ctx)
 	l.loadTypeOrder(ctx)
-	l.installTypeTouch()
 }
 
 // itemIdx returns the index of the WidgetType id in the list; -1 if absent.
@@ -346,6 +345,7 @@ func (l *Library) Render() app.UI {
 		Style("display", "flex").
 		Style("flex-direction", "column").
 		Style("flex", "1").
+		Style("min-width", "0").
 		Style("min-height", "0").
 		Body(l.renderHeader(), body)
 }
@@ -359,7 +359,9 @@ func (l *Library) renderTypePage() app.UI {
 		Style("display", "flex").
 		Style("flex-direction", "column").
 		Style("flex", "1").
+		Style("min-width", "0").
 		Style("min-height", "0").
+		Style("overflow-x", "auto").
 		Style("padding", "8px 16px").
 		Style("box-sizing", "border-box").
 		Body(

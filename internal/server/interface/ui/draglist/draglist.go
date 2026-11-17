@@ -51,7 +51,7 @@ func CSS(prefix string) string {
 		root + " " + row + ".is-drop {\n" +
 		"\tbox-shadow: inset 0 2px 0 var(--accent);\n" +
 		"}\n" +
-		root + "[data-dragging=\"true\"] " + row + ":hover {\n" +
+		root + "[data-dragging=\"1\"] " + row + ":hover {\n" +
 		"\tbox-shadow: inset 0 2px 0 var(--accent);\n" +
 		"}\n"
 }
