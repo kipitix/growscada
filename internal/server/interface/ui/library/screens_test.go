@@ -196,6 +196,34 @@ func TestScreens_PortsConflictKeepsTheTypedName(t *testing.T) {
 	}
 }
 
+// TestScreens_AWriteOfTheTypeLeft_LeavesTheTypeShownAlone: the way back stays
+// open during a write, so the answer of one type's ports may come after another
+// type is opened. The refusal and the restored list belong to the type left, and
+// must not land in the editor of the type shown — which the next blur would then
+// write to that type (task 97).
+func TestScreens_AWriteOfTheTypeLeft_LeavesTheTypeShownAlone(t *testing.T) {
+	f, first := selected(t) // one port: value
+	second := createTypeWithDescription(t, f.api, "Lamp", "")
+	f.l.loadList(f.l.compoCtx)
+	f.run()
+	openDetails(t, f, first)
+	f.l.enterScreen(f.l.compoCtx, screenInputPorts)
+
+	f.l.edit.ports = append(f.l.edit.ports,
+		apiv0.InputPort{Name: "value", TypeHint: "integer"}, // a duplicate the server refuses
+		apiv0.InputPort{Name: "on", TypeHint: "boolean"})
+	f.l.removePort(f.l.compoCtx, 2) // the answer is in flight
+	f.l.openType(f.l.compoCtx, second)
+	f.run()
+
+	if got := len(f.l.edit.ports); got != 0 {
+		t.Errorf("the type shown has %d ports: the answer of the type left put a list in its editor", got)
+	}
+	if f.l.portsError != "" {
+		t.Errorf("the refusal of the type left is shown on the type shown: %q", f.l.portsError)
+	}
+}
+
 // TestInputData_LivesInLocalStorageOnly: an Input Data value is kept under the
 // type's key in LocalStorage, changes no Draft Version and reaches no server
 // (task 96, task 97).

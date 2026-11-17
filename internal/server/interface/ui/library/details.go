@@ -304,6 +304,12 @@ func definitionRequest(it apiv0.WidgetTypeResponse, version int) apiv0.UpdateWid
 // open with its text — a 400 shows the server's message under it and rereads
 // nothing, a 409 rereads the type and the stack and says the data is refreshed,
 // so the next blur sends the text again (task 95).
+//
+// The answer belongs to the type it was sent for: the person may open another
+// type while the write is in flight (the way back stays open), and the ports
+// onOK restores or a refusal shows belong to no editor then. A conflict is the
+// Draft's own and is handled wherever the person is; a refusal of a type left
+// is a toast, since its field is gone (task 97).
 func (l *Library) writeDetail(id uuid.UUID, req apiv0.UpdateWidgetTypeRequest, onOK func(app.Context), showError func(app.Context, string)) {
 	if l.savingField || l.draft() == nil {
 		return
@@ -311,6 +317,9 @@ func (l *Library) writeDetail(id uuid.UUID, req apiv0.UpdateWidgetTypeRequest, o
 	l.savingField = true
 	l.writeType(id, req, func(ctx app.Context) {
 		l.savingField = false
+		if l.selectedID != id {
+			return // the type left: its answer is no editor's
+		}
 		if onOK != nil {
 			onOK(ctx)
 		}
@@ -320,6 +329,10 @@ func (l *Library) writeDetail(id uuid.UUID, req apiv0.UpdateWidgetTypeRequest, o
 			l.rereadAfterConflict(ctx)
 			l.showOutOfDate(ctx, err)
 			ctx.Update()
+			return
+		}
+		if l.selectedID != id {
+			uiutil.ShowError(ctx, err)
 			return
 		}
 		showError(ctx, uiutil.ProblemText(err))
