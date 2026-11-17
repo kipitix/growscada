@@ -39,8 +39,12 @@ type previewPane struct {
 	srcdoc    string
 	shownType string
 	timer     *time.Timer
-	ctx       app.Context
-	mounted   bool
+	// seq counts the waits: a wait that fires after a newer one started — or
+	// after the type shown changed — is dropped, so it cannot put the document
+	// of the type before it back.
+	seq     uint64
+	ctx     app.Context
+	mounted bool
 }
 
 // desired is the document the draft describes now.
@@ -79,9 +83,10 @@ func (p *previewPane) schedule() {
 	if want == p.srcdoc || !p.mounted {
 		return
 	}
+	seq := p.seq
 	p.timer = time.AfterFunc(previewDelay, func() {
 		p.ctx.Dispatch(func(ctx app.Context) {
-			if !p.mounted {
+			if !p.mounted || seq != p.seq {
 				return
 			}
 			p.srcdoc = want
@@ -90,7 +95,10 @@ func (p *previewPane) schedule() {
 	})
 }
 
+// stop drops the wait in flight; its seq makes a wait that already fired and
+// queued its dispatch a stale one.
 func (p *previewPane) stop() {
+	p.seq++
 	if p.timer != nil {
 		p.timer.Stop()
 		p.timer = nil
