@@ -110,10 +110,10 @@ func (l *Library) saveSavedState(title string) {
 }
 
 // openHistory shows the saved states of the selected library, read afresh
-// (task 84): a screen of its own, in place of the editor. The form at its top
-// starts on a fresh name, so the Save button and Ctrl+S land ready to fix a new
-// saved state; the screen owns that name and the mode keeps none, so a name
-// typed for one library never reaches another (task 91).
+// (task 84): a screen of its own, in place of the list or the type shown. The
+// form at its top starts on a fresh name, so the Save button and Ctrl+S land
+// ready to fix a new saved state; the screen owns that name and the mode keeps
+// none, so a name typed for one library never reaches another (task 91).
 func (l *Library) openHistory() {
 	if l.libraryID == uuid.Nil {
 		return
@@ -136,19 +136,42 @@ func (l *Library) toggleHistory() {
 	l.openHistory()
 }
 
-// ScreenShown names the saved states screen while it is shown, "" for the
-// editor, and where the name step above it returns: the editor holds the Draft
-// (task 91, task 98).
-func (l *Library) ScreenShown() (string, string) {
-	if l.historyScreen {
-		return "Saved states", "the Draft"
+// Trail names the levels above the library in the navigation line (task 93):
+// the list the mode's editor shows and, over it, the type or the saved states
+// when one of them is open. Every level above the last goes up to that level;
+// the last is the place shown.
+func (l *Library) Trail() []string {
+	if l.libraryID == uuid.Nil {
+		return nil
 	}
-	return "", ""
+	levels := []string{contentName}
+	if it, ok := l.findItem(l.selectedID); ok && l.detailsScreen {
+		levels = append(levels, it.Name)
+	}
+	if l.historyScreen {
+		levels = append(levels, "Saved states")
+	}
+	return levels
 }
 
-// CloseScreen returns from the saved states to the editor, as the panel's way
-// back does (task 91, task 98).
-func (l *Library) CloseScreen() { l.closeHistory() }
+// CloseTrailTo closes the screens above level and leaves that level shown
+// (task 93): what the steps of the navigation line and the panel's arrow do
+// when they go more than one level up. Level 0 is the list itself.
+func (l *Library) CloseTrailTo(level int) {
+	levels := l.Trail()
+	if len(levels) == 0 {
+		return
+	}
+	if level < 0 || level >= len(levels) {
+		return
+	}
+	if l.historyScreen && level < len(levels)-1 {
+		l.closeHistory()
+	}
+	if l.detailsScreen && level < 1 {
+		l.closeType()
+	}
+}
 
 // closeHistory returns from the saved states to the editor, dropping the name
 // being edited.

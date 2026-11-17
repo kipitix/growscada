@@ -220,6 +220,7 @@ func (l *Library) setWidgetTypes(ctx app.Context, mark uiutil.Mark, replacements
 		// selected and its editor keeps the text typed into it (task 61).
 	case !exists:
 		l.clearSelection()
+		l.closeType()
 		uiutil.StoreID(ctx, selectedIDKey, uuid.Nil)
 	case !known || replaced:
 		l.selectItem(l.selectedID)

@@ -211,6 +211,17 @@ func TestNavigation_NamesTheModeAndTheEntity(t *testing.T) {
 	}
 	r.showList[ModeLibrary] = false
 
+	// The Library's editor is a list of WidgetTypes, so the line names it after
+	// the library, though no type is open yet (task 93).
+	r.library.SetLibrary(uuid.New())
+	if got := r.navigationText(); got != "Library \u00b7 Greenhouse \u00b7 Widget types" {
+		t.Errorf("on the list of types: %q", got)
+	}
+	if html := app.HTMLString(r.renderNavigation()); !strings.Contains(html, `data-nav-step="Widget types"`) ||
+		!strings.Contains(html, `aria-current="page"`) {
+		t.Errorf("the step of the list is not the place shown: %s", html)
+	}
+
 	r.currentMode = ModeOperation
 	r.entityName[ModeOperation] = "Greenhouse"
 	if got := r.navigationText(); got != "Operation \u00b7 Greenhouse" {

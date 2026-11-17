@@ -8,6 +8,7 @@ import (
 
 	apiv0 "github.com/kipitix/growscada/contract/api/v0"
 	"github.com/kipitix/growscada/internal/apiclient"
+	"github.com/kipitix/growscada/internal/server/interface/ui/draglist"
 	"github.com/kipitix/growscada/internal/server/interface/ui/savedstates"
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 	"github.com/kipitix/growscada/internal/server/interface/ui/username"
@@ -35,6 +36,24 @@ type Library struct {
 	// key of its lists' loads.
 	libraryClient *apiclient.LibraryClient
 	widgetTypes   []apiv0.WidgetTypeResponse
+	// detailsScreen is true while one WidgetType is shown on its own screen
+	// above the list (task 93): the list is the content of the mode's editor
+	// and a type opens over it. The order of the list is the person's own,
+	// keyed by the library (task 99, ADR 0024): it is a setting, never content,
+	// so it states no Draft Version and no ProjectFile carries it.
+	detailsScreen        bool
+	typeOrder            draglist.Order
+	typeOrderSeq         int
+	savingTypeOrder      bool
+	typeOrderUnavailable bool
+	// releaseTypeTouch ends the pointer-drag listeners the list installed on a
+	// phone (task 93).
+	releaseTypeTouch func()
+	// dragFromType is the row a desktop drag of the list started on, -1 for
+	// none; draggingType says one is in flight, so the rows can show where a
+	// drop would land (task 93).
+	dragFromType int
+	draggingType bool
 	// history is the screen that lists the saved states, shared with the
 	// Project mode (savedstates.Screen).
 	history *savedstates.Screen
@@ -87,8 +106,7 @@ type Library struct {
 	// draftStateLoaded is false until the first answer of the Draft's state:
 	// the header says nothing about saved changes before it.
 	draftStateLoaded bool
-	// ── DraftChange stack (ADR 0017) ───────────────────────────────────────
-	// changes is the state of the Draft's undo/redo stack, read on mount, on a
+	// ── DraftChange stack (ADR 0017) ───────────────────────────────────────	// changes is the state of the Draft's undo/redo stack, read on mount, on a
 	// resync, after the content events and after each undo or redo;
 	// changesLoaded is false until the first answer, so the buttons stay
 	// disabled before it. undoing and redoing mark a command in flight.
@@ -131,9 +149,10 @@ const (
 
 func NewLibrary(client *apiclient.Client) *Library {
 	return &Library{
-		client:      client,
-		inputValues: make(map[uuid.UUID]map[string]string),
-		history:     savedstates.New(),
+		client:       client,
+		inputValues:  make(map[uuid.UUID]map[string]string),
+		history:      savedstates.New(),
+		dragFromType: -1,
 	}
 }
 
@@ -155,12 +174,18 @@ func (l *Library) OnMount(ctx app.Context) {
 	l.loadSavedStates(ctx)
 	l.listenShortcuts()
 	l.handleServerEvents(ctx)
+	// The order of the list is the person's own, keyed by the library, and the
+	// pointer drag of a phone is installed for the list shown (task 93).
+	l.loadTypeOrder(ctx)
+	l.installTypeTouch()
 }
 
-// OnDismount releases the keyboard shortcuts of the Draft left.
+// OnDismount releases the keyboard shortcuts of the Draft left and the
+// pointer drag of the list.
 func (l *Library) OnDismount() {
 	l.mounted = false
 	l.noKeyDown()
+	l.uninstallTypeTouch()
 }
 
 // ── Input Data ────────────────────────────────────────────────────────────────
@@ -241,19 +266,18 @@ func (l *Library) selectedLibrary() (apiv0.LibraryResponse, bool) {
 	return uiutil.FindByID(l.libraries, l.libraryID, uiutil.LibraryID)
 }
 
-// shownTypes returns the WidgetTypes of the Draft.
-func (l *Library) shownTypes() []apiv0.WidgetTypeResponse {
-	return l.widgetTypes
-}
-
 // SetLibrary shows the library id (uuid.Nil: none); Root calls it with what
 // its selection page announced. The WidgetTypes of the library are loaded, and
 // what was shown of another one is dropped (task 73).
 func (l *Library) SetLibrary(id uuid.UUID) {
 	if id == l.libraryID {
 		// The editor of the library shown is asked for again — the selection
-		// page's Open after the way back —, so the history screen closes: it is
-		// not the Draft the page opens (task 84).
+		// page's Open after the way back —, so the screens above the list close:
+		// the page opens the list, not the type or the history last shown
+		// (task 84, task 93).
+		if l.detailsScreen {
+			l.closeType()
+		}
 		if l.historyScreen {
 			l.closeHistory()
 		}
@@ -281,6 +305,10 @@ func (l *Library) selectLibrary(ctx app.Context, id uuid.UUID) {
 	l.savedStates, l.savedStatesLoaded = nil, false
 	l.savingSavedState = false
 	l.historyScreen, l.loadingSavedState = false, 0
+	l.detailsScreen = false
+	l.typeOrder, l.typeOrderUnavailable = draglist.Order{}, false
+	l.typeOrderSeq++
+	l.savingTypeOrder = false
 	l.contentReplacements, l.appliedReplacements = 0, 0
 	l.history.Reset()
 	l.draftUnsaved, l.draftStateLoaded = false, false
@@ -290,6 +318,8 @@ func (l *Library) selectLibrary(ctx app.Context, id uuid.UUID) {
 	l.loadDraftState(ctx)
 	l.loadDraftChanges(ctx)
 	l.loadSavedStates(ctx)
+	l.loadTypeOrder(ctx)
+	l.installTypeTouch()
 }
 
 // itemIdx returns the index of the WidgetType id in the list; -1 if absent.
@@ -305,9 +335,12 @@ func (l *Library) startEditing(id uuid.UUID, currentName string) {
 // ── Render ────────────────────────────────────────────────────────────────────
 
 func (l *Library) Render() app.UI {
-	body := l.renderEditor()
-	if l.historyScreen {
+	body := l.renderTypesPage()
+	switch {
+	case l.historyScreen:
 		body = l.renderHistoryScreen()
+	case l.detailsScreen:
+		body = l.renderTypePage()
 	}
 	return app.Div().
 		Style("display", "flex").
@@ -317,16 +350,36 @@ func (l *Library) Render() app.UI {
 		Body(l.renderHeader(), body)
 }
 
-// renderEditor is the Draft: the WidgetTypes, their editor and the preview.
-func (l *Library) renderEditor() app.UI {
+// renderTypePage is one WidgetType over the list (task 93): its name, edited in
+// place, and the editor of its definition. The details of the type — its
+// description, language, size and preview as a hub of screens — are task 95.
+func (l *Library) renderTypePage() app.UI {
+	return app.Div().
+		Attr("data-widget-type-page", "true").
+		Style("display", "flex").
+		Style("flex-direction", "column").
+		Style("flex", "1").
+		Style("min-height", "0").
+		Style("padding", "8px 16px").
+		Style("box-sizing", "border-box").
+		Body(
+			app.Style().Text(libraryCSS),
+			l.renderTypeName(),
+			l.renderTypeEditor(),
+		)
+}
+
+// renderTypeEditor is the Draft's definition of the selected type: the HTML
+// template, the script, the input ports, their test values and the preview.
+func (l *Library) renderTypeEditor() app.UI {
 	return app.Div().
 		Style("display", "flex").
 		Style("flex-direction", "row").
 		Style("flex", "1").
 		Style("min-height", "0").
 		Style("gap", "8px").
+		Style("margin-top", "8px").
 		Body(
-			l.renderListColumn(),
 			l.renderEditorColumn("HTML Template", "html-template", l.edit.html, l.editorInput(func(v string) { l.edit.html = v }), true),
 			l.renderEditorColumn("Script", "script-editor", l.edit.script, l.editorInput(func(v string) { l.edit.script = v }), true),
 			l.renderInputPortsColumn(),

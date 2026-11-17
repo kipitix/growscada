@@ -13,11 +13,11 @@ func itoa(n int) string { return strconv.Itoa(n) }
 
 // ── Header ────────────────────────────────────────────────────────────────────
 
-// renderHeader is the panel above the editor (task 84, task 91): the way back,
-// the floppy that opens the saved states, Undo and Redo, and the unsaved-changes
-// marker after them. The entity's name lives in the navigation line above, and
-// the panel names no saved state. The user name is set in the Misc section and
-// is not repeated here (task 90).
+// renderHeader is the panel above the mode's screens (task 84, task 91): the
+// way back, the floppy that opens the saved states, Undo and Redo, and the
+// unsaved-changes marker after them. The entity's name lives in the navigation
+// line above, and the panel names no saved state. The user name is set in the
+// Misc section and is not repeated here (task 90).
 func (l *Library) renderHeader() app.UI {
 	if l.libraryID == uuid.Nil {
 		return app.Div()
@@ -47,14 +47,20 @@ func (l *Library) renderHeader() app.UI {
 		)
 }
 
-// renderBackButton is the panel's single way back (task 84, task 91): from the
-// saved states to the editor, from the editor to the selection page. Root owns
-// the page; a mode nothing wired shows no arrow. The entity's name is not
-// repeated beside it.
+// renderBackButton is the panel's single way back (task 84, task 91, task 93):
+// from the saved states to the screen they were opened on, from a type to the
+// list, from the list to the selection page. Root owns the selection page; a
+// mode nothing wired shows no arrow. The entity's name is not repeated beside
+// it.
 func (l *Library) renderBackButton() app.UI {
 	if l.historyScreen {
 		return uiutil.PanelBackArrow("Back to the Draft", func(ctx app.Context, e app.Event) {
 			l.closeHistory()
+		})
+	}
+	if l.detailsScreen {
+		return uiutil.PanelBackArrow("Back to the widget types", func(ctx app.Context, e app.Event) {
+			l.closeType()
 		})
 	}
 	var back func(ctx app.Context, e app.Event)

@@ -57,9 +57,19 @@ func (l *Library) createItem(ctx app.Context) {
 		l.selectItem(created.ID)
 		l.loadList(ctx)
 		l.loadDraftState(ctx)
+		// The new type opens at once with its name field in editing, so the
+		// person names it where the definition is shown (task 93).
+		l.detailsScreen = true
+		l.startEditing(created.ID, req.Name)
+		uiutil.StoreID(ctx, selectedIDKey, created.ID)
+		l.onScreen()
+		ctx.Update()
 	}, l.rejectedDraftWrite)
 }
 
+// deleteItem removes the selected WidgetType. The list page has no Delete: the
+// confirmation that names the type lives on the type's page (task 95); the
+// request is the one task 61 had.
 func (l *Library) deleteItem(ctx app.Context) {
 	ctx = l.compoCtx
 	draft := l.draft()
@@ -72,6 +82,10 @@ func (l *Library) deleteItem(ctx app.Context) {
 	}, func(ctx app.Context, _ apiv0.WidgetTypeResponse) {
 		if l.selectedID == deletedID {
 			l.clearSelection()
+			if l.detailsScreen {
+				l.detailsScreen = false
+				l.onScreen()
+			}
 		}
 		l.loadList(ctx)
 		l.loadDraftState(ctx)

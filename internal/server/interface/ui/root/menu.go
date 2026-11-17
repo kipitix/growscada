@@ -428,9 +428,21 @@ type screenHost interface {
 	CloseScreen()
 }
 
-// screenHostOf is the mode shown, or nil when it has no screen above its
-// content.
-func (r *Root) screenHostOf() screenHost {
+// trailHost is the mode whose content has a name of its own and may draw
+// screens above it (the Library: the list of WidgetTypes and, over it, one type
+// or the saved states; task 93). It names the whole trail, so the navigation
+// line can step to any level of it, not just close the innermost screen.
+type trailHost interface {
+	// Trail names the levels above the entity, outermost first: the content
+	// ("Widget types") and each screen over it, the last being the place shown.
+	Trail() []string
+	// CloseTrailTo closes the screens above level and leaves it shown; level 0
+	// is the content itself.
+	CloseTrailTo(level int)
+}
+
+// navHost is the mode shown: the Library or the Project, nil for the others.
+func (r *Root) navHost() any {
 	switch r.currentMode {
 	case ModeLibrary:
 		if r.library != nil {
@@ -447,8 +459,8 @@ func (r *Root) screenHostOf() screenHost {
 // screenShown names the screen the mode shown draws above its content, "" while
 // the content itself is shown, and where the step above it returns.
 func (r *Root) screenShown() (string, string) {
-	host := r.screenHostOf()
-	if host == nil {
+	host, ok := r.navHost().(screenHost)
+	if !ok {
 		return "", ""
 	}
 	return host.ScreenShown()
@@ -457,7 +469,7 @@ func (r *Root) screenShown() (string, string) {
 // closeScreen returns the mode shown from its screen to the content, as the
 // navigation step above it does (task 91, task 98).
 func (r *Root) closeScreen() {
-	if host := r.screenHostOf(); host != nil {
+	if host, ok := r.navHost().(screenHost); ok {
 		host.CloseScreen()
 	}
 	if r.mounted {
@@ -507,6 +519,32 @@ func (r *Root) navigationSteps(screen, returnsTo string) []navStep {
 	}
 	steps := []navStep{modeStep}
 	name := r.entityName[r.currentMode]
+	// A mode that names its whole trail (the Library) is chained level by
+	// level: the content and each screen above it, every step above the last
+	// going up to its own level (task 93).
+	if host, ok := r.navHost().(trailHost); ok {
+		if levels := host.Trail(); len(levels) > 0 {
+			if name != "" {
+				steps = append(steps, navStep{text: name, title: "Back to the selection page", onClick: func(ctx app.Context, e app.Event) {
+					r.showListPage(r.currentMode)
+				}})
+			}
+			for i, text := range levels {
+				if i == len(levels)-1 {
+					steps = append(steps, navStep{text: text})
+					continue
+				}
+				level := i
+				steps = append(steps, navStep{text: text, title: "Back to " + text, onClick: func(ctx app.Context, e app.Event) {
+					host.CloseTrailTo(level)
+					if r.mounted {
+						r.compoCtx.Update()
+					}
+				}})
+			}
+			return steps
+		}
+	}
 	switch {
 	case screen != "":
 		if name != "" {

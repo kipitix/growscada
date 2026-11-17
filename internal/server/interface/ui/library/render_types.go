@@ -1,0 +1,401 @@
+package library
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/maxence-charriere/go-app/v11/pkg/app"
+
+	apiv0 "github.com/kipitix/growscada/contract/api/v0"
+	"github.com/kipitix/growscada/internal/server/interface/ui/draglist"
+	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
+)
+
+// libraryCSS is the layout of the list and the type screen of the Library mode
+// (task 93). It lives here, not in inline styles, because a media query cannot
+// override an inline style: a phone shows the list on the whole screen, its
+// rows are at least 44 px high and the list scrolls under a fixed header. Every
+// rule is scoped by data-widget-type, so the rest of the app is untouched.
+const libraryCSS = `
+[data-widget-type] {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	padding: 8px 16px;
+	box-sizing: border-box;
+	font-size: 13px;
+}
+[data-widget-type] [data-widget-type-header] {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-bottom: 8px;
+}
+[data-widget-type] [data-widget-type-title] {
+	margin: 0;
+	font-size: 16px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+[data-widget-type] [data-widget-type-create] {
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	box-sizing: border-box;
+}
+[data-widget-type] [data-widget-type-rows] {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	outline: none;
+}
+[data-widget-type] [data-widget-type-rows]:focus-visible {
+	box-shadow: inset 0 0 0 1px var(--accent);
+	border-radius: 4px;
+}
+[data-widget-type] [data-widget-type-row] {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	box-sizing: border-box;
+	min-height: 40px;
+	padding: 4px;
+	border-bottom: 1px solid var(--border);
+	cursor: pointer;
+	user-select: none;
+}
+[data-widget-type] [data-widget-type-row]:hover {
+	background: var(--bg-hover);
+}
+[data-widget-type] [data-widget-type-row][data-selected="1"] {
+	background: var(--accent);
+	color: var(--accent-text);
+}
+[data-widget-type] [data-widget-type-name] {
+	font-size: 14px;
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+[data-widget-type] [data-widget-type-description] {
+	font-size: 12px;
+	color: var(--text-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+[data-widget-type] [data-widget-type-row][data-selected="1"] [data-widget-type-description] {
+	color: var(--accent-text);
+	opacity: 0.85;
+}
+[data-widget-type] [data-widget-type-description][data-empty="true"] {
+	font-style: italic;
+}
+[data-widget-type] [data-widget-type-grip],
+[data-widget-type] [data-widget-type-grip-space] {
+	width: 20px;
+	height: 24px;
+	flex-shrink: 0;
+}
+[data-widget-type] [data-widget-type-grip] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: grab;
+	color: var(--text-muted);
+}
+[data-widget-type] [data-widget-type-grip]:active {
+	cursor: grabbing;
+}
+[data-library-type-name] {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+}
+[data-library-type-name] [data-type-name-input] {
+	width: 100%;
+	max-width: 480px;
+	box-sizing: border-box;
+	padding: 4px 6px;
+	border: 1px solid var(--border-input);
+	border-radius: 4px;
+	background: var(--input-bg);
+	color: var(--text);
+	font-family: inherit;
+	font-size: 20px;
+}
+@media (max-width: 720px) {
+	[data-widget-type] {
+		padding: 4px 8px;
+	}
+	[data-widget-type] [data-widget-type-create] {
+		width: 44px;
+		height: 44px;
+	}
+	[data-widget-type] [data-widget-type-row] {
+		min-height: 56px;
+		padding: 6px;
+	}
+	[data-widget-type] [data-widget-type-grip],
+	[data-widget-type] [data-widget-type-grip-space] {
+		width: 32px;
+		height: 44px;
+	}
+	[data-widget-type] [data-widget-type-grip] {
+		touch-action: none;
+	}
+}
+`
+
+// renderTypesPage is the list of the selected library's WidgetTypes: the first
+// screen of the library's editor, the whole screen on a phone and one readable
+// panel on a desktop (task 93). Its details pane is not beside it: one type is
+// a screen of its own (renderTypePage).
+func (l *Library) renderTypesPage() app.UI {
+	return app.Div().
+		Attr("data-widget-type", l.libraryID.String()).
+		Attr("data-dragging", boolText(l.draggingType)).
+		Body(
+			app.Style().Text(draglist.CSS("widget-type")+libraryCSS),
+			l.renderTypesHeader(),
+			app.Div().
+				Attr("data-widget-type-rows", "true").
+				Attr("id", l.rowsID()).
+				Attr("role", "listbox").
+				Attr("aria-label", "Widget types").
+				TabIndex(0).
+				OnKeyDown(l.onTypesKey).
+				Body(l.renderTypeRows()...),
+		)
+}
+
+// renderTypesHeader is the list's header: what it lists and Create.
+func (l *Library) renderTypesHeader() app.UI {
+	return app.Div().
+		Attr("data-widget-type-header", "true").
+		Body(
+			app.H2().
+				Attr("data-widget-type-title", "true").
+				Text(contentName),
+			app.Div().Style("flex", "1"),
+			uiutil.IconButton(uiutil.IconPlus(), "accent", l.libraryID != uuid.Nil,
+				"Create a Widget type", uiutil.ButtonPage,
+				func(ctx app.Context, _ app.Event) { l.createItem(ctx) }).
+				Attr("data-widget-type-create", "1").
+				Attr("data-widget-type-action", "1"),
+		)
+}
+
+// renderTypeRows draws the rows in the order the page shows them, or the
+// placeholder of an empty list.
+func (l *Library) renderTypeRows() []app.UI {
+	if l.libraryID == uuid.Nil {
+		return []app.UI{l.quietLine("Create a library first.")}
+	}
+	shown := l.shownTypes()
+	if l.reloader.Loading() && len(shown) == 0 {
+		return []app.UI{l.quietLine("Loading…")}
+	}
+	if len(shown) == 0 {
+		return []app.UI{l.quietLine("No widget types found.")}
+	}
+	rows := make([]app.UI, len(shown))
+	for i, it := range shown {
+		rows[i] = l.renderTypeRow(i, it)
+	}
+	return rows
+}
+
+// quietLine is the muted text of an empty or loading list.
+func (l *Library) quietLine(text string) app.UI {
+	return app.Div().
+		Style("padding", "8px 0").
+		Style("font-size", "13px").
+		Style("color", "var(--text-muted)").
+		Text(text)
+}
+
+// renderTypeRow is one WidgetType: the handle where the order can be arranged,
+// its name and its description (task 93, task 94).
+func (l *Library) renderTypeRow(index int, it apiv0.WidgetTypeResponse) app.UI {
+	id := it.ID
+	body := []app.UI{}
+	if l.sortableTypes() {
+		body = append(body, l.renderTypeGrip(index, it))
+	} else {
+		body = append(body, app.Span().Attr("data-widget-type-grip-space", "1"))
+	}
+	description := it.Description
+	if strings.TrimSpace(description) == "" {
+		description = "No description"
+	}
+	body = append(body, app.Div().
+		Style("display", "flex").
+		Style("flex-direction", "column").
+		Style("flex", "1").
+		Style("min-width", "0").
+		Body(
+			app.Div().
+				Attr("data-widget-type-name", "true").
+				Text(it.Name),
+			app.Div().
+				Attr("data-widget-type-description", "true").
+				Attr("data-empty", boolText(strings.TrimSpace(it.Description) == "")).
+				Text(description),
+		))
+	selected := id == l.selectedID
+	return app.Div().
+		Attr("data-widget-type-row", id.String()).
+		Attr("data-widget-type-index", strconv.Itoa(index)).
+		Attr("id", l.rowID(id)).
+		Attr("role", "option").
+		Attr("aria-selected", boolText(selected)).
+		Attr("data-selected", selectedFlag(selected)).
+		Body(body...).
+		OnClick(func(ctx app.Context, _ app.Event) {
+			l.clickType(ctx, id)
+		}, app.EventScope("open-type/"+id.String())).
+		OnDragOver(func(ctx app.Context, e app.Event) {
+			e.PreventDefault()
+		}).
+		OnDrop(func(ctx app.Context, e app.Event) {
+			e.PreventDefault()
+			from := l.dragFromType
+			l.dragFromType, l.draggingType = -1, false
+			if from >= 0 {
+				l.moveType(ctx, from, index)
+			}
+			ctx.Update()
+			// The position is part of the identity: go-app reuses an element
+			// whose handler it thinks is the same one.
+		}, app.EventScope("drop-type/"+id.String()+"/"+strconv.Itoa(index)))
+}
+
+// renderTypeGrip is the handle a drag of the row starts on: the browser's own
+// on a desktop screen, a pointer on a phone (task 93). Its click is not a click
+// on the row, so a drag never opens the type.
+func (l *Library) renderTypeGrip(index int, it apiv0.WidgetTypeResponse) app.UI {
+	id := it.ID
+	return app.Span().
+		Attr("data-widget-type-grip", "1").
+		Attr("title", "Drag to reorder").
+		Draggable(true).
+		OnClick(func(ctx app.Context, e app.Event) {
+			e.StopImmediatePropagation()
+		}, app.EventScope("grip-click/"+id.String()+"/"+strconv.Itoa(index))).
+		OnDragStart(func(ctx app.Context, e app.Event) {
+			l.dragFromType, l.draggingType = index, true
+			data := e.Get("dataTransfer")
+			data.Set("effectAllowed", "move")
+			data.Call("setData", "text/plain", id.String())
+			ctx.Update()
+		}, app.EventScope("type-drag-start/"+id.String()+"/"+strconv.Itoa(index))).
+		OnDragEnd(func(ctx app.Context, _ app.Event) {
+			l.dragFromType, l.draggingType = -1, false
+			ctx.Update()
+		}, app.EventScope("type-drag-end/"+id.String()+"/"+strconv.Itoa(index))).
+		Body(uiutil.IconGrip())
+}
+
+// renderTypeName is the name of the type shown, edited in place: a double click
+// on a desktop screen or the pencil on a phone, with the field's tick and cross
+// (task 93). A created type opens with the field already in editing.
+func (l *Library) renderTypeName() app.UI {
+	it, ok := l.findItem(l.selectedID)
+	if !ok {
+		return app.Div()
+	}
+	var name app.UI
+	if l.editingID == it.ID {
+		name = app.Input().
+			Attr("data-type-name-input", "true").
+			Attr("id", "widget-type-name").
+			Attr("name", "name").
+			Type("text").
+			Value(l.editingName).
+			Placeholder("Name").
+			AutoFocus(true).
+			OnInput(func(ctx app.Context, _ app.Event) {
+				l.editingName = ctx.JSSrc().Get("value").String()
+			}).
+			OnBlur(func(ctx app.Context, _ app.Event) {
+				l.commitEdit(ctx)
+			}).
+			OnKeyDown(func(ctx app.Context, e app.Event) {
+				switch e.Get("key").String() {
+				case "Enter":
+					l.commitEdit(ctx)
+				case "Escape":
+					l.cancelEditing(ctx)
+				}
+			})
+	} else {
+		name = app.H2().
+			Attr("data-type-name", "true").
+			Style("margin", "0").
+			Style("font-size", "20px").
+			Style("word-break", "break-word").
+			Text(it.Name).
+			Title("Double-click to edit").
+			OnDblClick(func(ctx app.Context, _ app.Event) {
+				l.startEditing(it.ID, it.Name)
+				ctx.Update()
+			}, app.EventScope("edit-type-name/"+it.ID.String()))
+	}
+	var trailing app.UI
+	if l.editingID == it.ID {
+		trailing = app.Div().
+			Attr("data-type-edit-actions", "1").
+			// The wrapper keeps the field from blurring, so neither tap commits
+			// or closes the edit behind the button's own back.
+			OnMouseDown(func(ctx app.Context, e app.Event) { e.PreventDefault() }).
+			Body(
+				uiutil.IconButton(uiutil.IconCheck(), "", true,
+					"Save the name", uiutil.ButtonPage,
+					func(ctx app.Context, _ app.Event) { l.commitEdit(ctx) }).
+					Attr("data-type-edit-ok", "1"),
+				uiutil.IconButton(uiutil.IconClose(), "", true,
+					"Discard the change", uiutil.ButtonPage,
+					func(ctx app.Context, _ app.Event) { l.cancelEditing(ctx) }).
+					Attr("data-type-edit-cancel", "1"),
+			)
+	} else {
+		trailing = uiutil.IconButton(uiutil.IconPencil(), "ghost", true,
+			"Change the name", uiutil.ButtonPage,
+			func(ctx app.Context, _ app.Event) {
+				l.startEditing(it.ID, it.Name)
+				ctx.Update()
+			}).
+			Attr("data-type-quiet", "1")
+	}
+	return app.Div().
+		Attr("data-library-type-name", "true").
+		Body(name, trailing)
+}
+
+// cancelEditing drops the name edit of the type without a request.
+func (l *Library) cancelEditing(ctx app.Context) {
+	l.editingID, l.editingName = uuid.Nil, ""
+	ctx.Update()
+}
+
+// selectedFlag renders a row's selected state: "true" would be a bare
+// attribute, which a selector cannot match.
+func selectedFlag(selected bool) string {
+	if selected {
+		return "1"
+	}
+	return "0"
+}
+
+// boolText renders a boolean value the way HTML reads it.
+func boolText(v bool) string {
+	if v {
+		return "true"
+	}
+	return "false"
+}

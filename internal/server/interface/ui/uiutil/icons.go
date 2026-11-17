@@ -25,6 +25,8 @@ const (
 	iconImportSVG      = `<svg data-icon="import" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/><path d="M12 3v11"/><path d="M7.5 9.5L12 14l4.5-4.5"/></svg>`
 	iconTagsSVG        = `<svg data-icon="tags" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3L8 21"/><path d="M16 3l-2 18"/></svg>`
 	iconMenuSVG        = `<svg data-icon="menu" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></svg>`
+	iconPlusSVG        = `<svg data-icon="plus" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`
+	iconGripSVG        = `<svg data-icon="grip" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01"/></svg>`
 )
 
 // IconBack is the way back to a mode's selection page.
@@ -69,6 +71,12 @@ func IconImport() app.UI { return app.Raw(iconImportSVG) }
 
 // IconTags opens the Tags page of a Project (task 98).
 func IconTags() app.UI { return app.Raw(iconTagsSVG) }
+
+// IconPlus creates an entity of a list (the WidgetTypes of a library, task 93).
+func IconPlus() app.UI { return app.Raw(iconPlusSVG) }
+
+// IconGrip is the handle an arranged row is dragged by (task 93).
+func IconGrip() app.UI { return app.Raw(iconGripSVG) }
 
 // IconMenu opens the main menu (task 89).
 func IconMenu() app.UI { return app.Raw(iconMenuSVG) }
