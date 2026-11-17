@@ -194,7 +194,7 @@ func (l *Library) renderTypesPage() app.UI {
 	return app.Div().
 		Attr("data-widget-type", typeListID).
 		Attr("data-widget-type-library", l.libraryID.String()).
-		Attr("data-dragging", selectedFlag(l.draggingType)).
+		Attr("data-dragging", uiutil.FlagAttr(l.draggingType)).
 		Body(
 			app.Style().Text(draglist.CSS("widget-type")+libraryCSS),
 			l.renderTypesHeader(),
@@ -279,7 +279,7 @@ func (l *Library) renderTypeRow(index int, it apiv0.WidgetTypeResponse) app.UI {
 				Text(it.Name),
 			app.Div().
 				Attr("data-widget-type-description", "true").
-				Attr("data-empty", selectedFlag(strings.TrimSpace(it.Description) == "")).
+				Attr("data-empty", uiutil.FlagAttr(strings.TrimSpace(it.Description) == "")).
 				Text(description),
 		))
 	selected := id == l.selectedID
@@ -288,8 +288,8 @@ func (l *Library) renderTypeRow(index int, it apiv0.WidgetTypeResponse) app.UI {
 		Attr("data-widget-type-index", strconv.Itoa(index)).
 		Attr("id", l.rowID(id)).
 		Attr("role", "option").
-		Attr("aria-selected", boolText(selected)).
-		Attr("data-selected", selectedFlag(selected)).
+		Attr("aria-selected", uiutil.BoolAttr(selected)).
+		Attr("data-selected", uiutil.FlagAttr(selected)).
 		Body(body...).
 		OnClick(func(ctx app.Context, _ app.Event) {
 			l.clickType(ctx, id)
@@ -418,21 +418,4 @@ func (l *Library) renderTypeName() app.UI {
 func (l *Library) cancelEditing(ctx app.Context) {
 	l.editingID, l.editingName = uuid.Nil, ""
 	ctx.Update()
-}
-
-// selectedFlag renders a row's selected state: "true" would be a bare
-// attribute, which a selector cannot match.
-func selectedFlag(selected bool) string {
-	if selected {
-		return "1"
-	}
-	return "0"
-}
-
-// boolText renders a boolean value the way HTML reads it.
-func boolText(v bool) string {
-	if v {
-		return "true"
-	}
-	return "false"
 }

@@ -20,10 +20,10 @@ func (p *Picker) Render() app.UI {
 	return app.Div().
 		Attr("data-picker", p.source.Singular()).
 		Attr("data-screen", p.screenName()).
-		Attr("data-sortable", boolAttr(p.sortable())).
-		Attr("data-dragging", selectedAttr(p.dragging)).
+		Attr("data-sortable", uiutil.BoolAttr(p.sortable())).
+		Attr("data-dragging", uiutil.FlagAttr(p.dragging)).
 		Body(
-			app.Style().Text(draglist.CSS("picker") + pickerCSS),
+			app.Style().Text(draglist.CSS("picker")+pickerCSS),
 			p.renderListPane(),
 			p.renderDetailsPane(),
 		)
@@ -177,8 +177,8 @@ func (p *Picker) renderRow(index int, item Item) app.UI {
 		Attr("data-picker-index", strconv.Itoa(index)).
 		Attr("id", p.rowID(id)).
 		Attr("role", "option").
-		Attr("aria-selected", boolAttr(selected)).
-		Attr("data-picker-selected", selectedAttr(selected)).
+		Attr("aria-selected", uiutil.BoolAttr(selected)).
+		Attr("data-picker-selected", uiutil.FlagAttr(selected)).
 		Body(body...).
 		OnClick(func(ctx app.Context, _ app.Event) {
 			p.selectByID(ctx, id)
@@ -375,7 +375,7 @@ func (p *Picker) renderDescriptionBlock(item Item) app.UI {
 		}
 		description = app.Div().
 			Attr("data-picker-description", "true").
-			Attr("data-empty", selectedAttr(empty)).
+			Attr("data-empty", uiutil.FlagAttr(empty)).
 			Style("white-space", "pre-wrap").
 			Style("word-break", "break-word").
 			Style("font-size", "13px").
@@ -666,13 +666,4 @@ func (p *Picker) rowsID() string { return "picker-" + p.source.Singular() + "-ro
 
 func (p *Picker) rowID(id uuid.UUID) string {
 	return "picker-" + p.source.Singular() + "-row-" + id.String()
-}
-
-// selectedAttr marks the row of the selected entity: "true" would be encoded as
-// a bare attribute, which a selector cannot match.
-func selectedAttr(selected bool) string {
-	if selected {
-		return "1"
-	}
-	return "0"
 }

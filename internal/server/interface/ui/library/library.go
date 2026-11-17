@@ -106,7 +106,8 @@ type Library struct {
 	// draftStateLoaded is false until the first answer of the Draft's state:
 	// the header says nothing about saved changes before it.
 	draftStateLoaded bool
-	// ── DraftChange stack (ADR 0017) ───────────────────────────────────────	// changes is the state of the Draft's undo/redo stack, read on mount, on a
+	// ── DraftChange stack (ADR 0017) ───────────────────────────────────────
+	// changes is the state of the Draft's undo/redo stack, read on mount, on a
 	// resync, after the content events and after each undo or redo;
 	// changesLoaded is false until the first answer, so the buttons stay
 	// disabled before it. undoing and redoing mark a command in flight.

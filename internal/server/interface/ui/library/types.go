@@ -263,7 +263,7 @@ func (l *Library) moveType(ctx app.Context, from, to int) {
 }
 
 // sortableTypes reports whether the rows can be dragged: the person's order is
-// a server setting this server has, and the list is not empty.
+// a server setting this server has, and a library is shown to arrange.
 func (l *Library) sortableTypes() bool {
 	return !l.typeOrderUnavailable && l.libraryID != uuid.Nil
 }

@@ -815,14 +815,6 @@ func (p *Picker) onRowsKey(ctx app.Context, e app.Event) {
 // to land makes stale (task 82).
 func (p *Picker) busy() bool { return p.saving || p.savingOrder || p.createBusy }
 
-// boolAttr renders a boolean attribute value the way HTML reads it.
-func boolAttr(v bool) string {
-	if v {
-		return "true"
-	}
-	return "false"
-}
-
 // String implements [fmt.Stringer], for the tests' messages.
 func (p *Picker) String() string {
 	return fmt.Sprintf("Picker(%s): %d items, selected %s", p.source.Title(), len(p.items), p.selected)
