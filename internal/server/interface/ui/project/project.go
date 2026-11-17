@@ -406,10 +406,15 @@ func (p *Project) OnDismount() {
 func (p *Project) SetProject(id uuid.UUID) {
 	if id == p.projectID {
 		// The editor of the project shown is asked for again — the selection
-		// page's Open after the way back —, so a screen above the scenes closes:
-		// it is not the content the page opens (task 84, task 98).
+		// page's Open after the way back —, so it opens on the scenes: a screen
+		// above them closes, and the saved states do not return to the page they
+		// were opened from but to the content the page asks for (task 84, task
+		// 98).
 		if p.screen != screenScenes {
-			p.closeScreen()
+			p.enterScreen(screenScenes)
+			if p.mounted {
+				p.compoCtx.Update()
+			}
 		}
 		return
 	}

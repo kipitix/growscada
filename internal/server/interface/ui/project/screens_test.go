@@ -9,6 +9,7 @@ import (
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
 	apiv0 "github.com/kipitix/growscada/contract/api/v0"
+	"github.com/kipitix/growscada/internal/server/servertest"
 )
 
 // TestScreens_ImportsAndTagsToggleTheScenes: the panel's Imports and Tags
@@ -233,6 +234,33 @@ func TestScreens_TagsPhoneShowsTheListThenTheDetails(t *testing.T) {
 	f.run()
 	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, `data-screen="list"`) {
 		t.Errorf("Cancel left the phone on %q", screenOf(html))
+	}
+}
+
+// TestScreens_OpenShowsTheScenes: the selection page's Open of the project
+// already shown returns to the scenes — not to the page or the saved states
+// left open — and closes the window a page carried (task 98).
+func TestScreens_OpenShowsTheScenes(t *testing.T) {
+	f := startProject(t)
+	f.run()
+	f.p.toggleTags(f.p.compoCtx)
+	f.run()
+	f.p.toggleHistory(f.p.compoCtx)
+	f.run()
+
+	f.p.SetProject(servertest.MainProject)
+	f.run()
+	if f.p.screen != screenScenes || f.p.ScreenShown() != "" {
+		t.Errorf("Open showed screen %q, want the scenes", f.p.screen)
+	}
+
+	f.p.toggleImports(f.p.compoCtx)
+	f.p.openImportDialog(f.p.compoCtx)
+	f.run()
+	f.p.SetProject(servertest.MainProject)
+	f.run()
+	if f.p.screen != screenScenes || f.p.importDialog {
+		t.Errorf("Open left screen %q with the window open %t", f.p.screen, f.p.importDialog)
 	}
 }
 
