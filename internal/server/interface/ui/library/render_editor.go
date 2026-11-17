@@ -240,7 +240,8 @@ func (l *Library) renderCodeField(title, id, screen, value string, set func(stri
 
 // renderPortRow is one declared port, edited in place: its name, its type and
 // its description, and the cross that removes it. Each field writes the whole
-// list on its blur, Enter or change (task 96, task 97).
+// list on its blur, Enter or change, and the typing before it reaches the
+// preview, as every field of a screen does (task 96, task 97).
 func (l *Library) renderPortRow(index int) app.UI {
 	p := l.edit.ports[index]
 	nameID := "port-name-" + itoa(index)
@@ -258,6 +259,7 @@ func (l *Library) renderPortRow(index int) app.UI {
 				Placeholder("Port name (JS identifier)").
 				OnInput(func(ctx app.Context, _ app.Event) {
 					l.edit.ports[index].Name = ctx.JSSrc().Get("value").String()
+					ctx.Update()
 				}).
 				OnBlur(func(ctx app.Context, _ app.Event) { l.commitPorts(ctx) }).
 				OnKeyDown(func(ctx app.Context, e app.Event) {
@@ -282,6 +284,7 @@ func (l *Library) renderPortRow(index int) app.UI {
 				Placeholder("Description (optional)").
 				OnInput(func(ctx app.Context, _ app.Event) {
 					l.edit.ports[index].Description = ctx.JSSrc().Get("value").String()
+					ctx.Update()
 				}).
 				OnBlur(func(ctx app.Context, _ app.Event) { l.commitPorts(ctx) }).
 				OnKeyDown(func(ctx app.Context, e app.Event) {

@@ -204,7 +204,11 @@ func (l *Library) renderPreviewPanel() app.UI {
 					TypeID: l.selectedID.String(),
 					HTML:   l.edit.html,
 					Script: l.edit.script,
-					Ports:  l.edit.ports,
+					// A snapshot, not the draft's own slice: a port renamed in
+					// place changes no field the pane compares, so without the
+					// copy the preview would keep the names it was built with
+					// (task 97).
+					Ports:  portsRequest(l.edit.ports),
 					Inputs: l.selectedInputValues(),
 				}),
 		)
