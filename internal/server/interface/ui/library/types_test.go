@@ -308,6 +308,38 @@ func TestTypesOrder_UnavailableOffersNoDrag(t *testing.T) {
 	}
 }
 
+// TestTypePage_ItsActionsAreSizedLikeThePickers: the pencil of the name and the
+// tick and the cross of its edit carry the picker's quiet markers and the rules
+// that give them a square — 44 px on a phone — so a tap reaches them (task 93;
+// task 82).
+func TestTypePage_ItsActionsAreSizedLikeThePickers(t *testing.T) {
+	url, api := newServer(t)
+	id := createTypeWithDescription(t, api, "Gauge", "")
+	f := mount(t, url, api)
+	f.run()
+	f.l.openType(f.l.compoCtx, id)
+	f.run()
+
+	page := app.HTMLString(f.l.Render())
+	for _, want := range []string{
+		`data-type-quiet="1"`,
+		`[data-library-type-name] [data-type-quiet]`,
+		`[data-library-type-name] [data-type-edit-actions]`,
+		`[data-library-type-name] [data-type-edit-action]`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the type page lacks %q", want)
+		}
+	}
+
+	f.l.startEditing(id, "Gauge")
+	f.run()
+	page = app.HTMLString(f.l.Render())
+	if got, want := strings.Count(page, `data-type-edit-action="1"`), 2; got != want {
+		t.Errorf("the open name edit shows %d action squares, want %d", got, want)
+	}
+}
+
 // TestTypesTrail_NamesTheListAndTheType: the navigation line names the list and,
 // above it, the type; closing to a level leaves that level shown (task 93).
 func TestTypesTrail_NamesTheListAndTheType(t *testing.T) {

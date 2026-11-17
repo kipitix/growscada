@@ -128,6 +128,31 @@ const libraryCSS = `
 	font-family: inherit;
 	font-size: 20px;
 }
+/* The pencil of the name and the tick and the cross of its edit are quieter
+   than the list's actions — no frame of their own and a smaller square — so
+   they read as a hint beside the text (task 82, task 93). */
+[data-library-type-name] [data-type-quiet] {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	box-sizing: border-box;
+	opacity: 0.55;
+}
+[data-library-type-name] [data-type-quiet]:hover,
+[data-library-type-name] [data-type-quiet]:focus-visible {
+	opacity: 1;
+}
+[data-library-type-name] [data-type-edit-actions] {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+[data-library-type-name] [data-type-edit-action] {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	box-sizing: border-box;
+}
 @media (max-width: 720px) {
 	[data-widget-type] {
 		padding: 4px 8px;
@@ -147,6 +172,11 @@ const libraryCSS = `
 	}
 	[data-widget-type] [data-widget-type-grip] {
 		touch-action: none;
+	}
+	[data-library-type-name] [data-type-quiet],
+	[data-library-type-name] [data-type-edit-action] {
+		width: 44px;
+		height: 44px;
 	}
 }
 `
@@ -191,8 +221,7 @@ func (l *Library) renderTypesHeader() app.UI {
 			uiutil.IconButton(uiutil.IconPlus(), "accent", l.libraryID != uuid.Nil,
 				"Create a Widget type", uiutil.ButtonPage,
 				func(ctx app.Context, _ app.Event) { l.createItem(ctx) }).
-				Attr("data-widget-type-create", "1").
-				Attr("data-widget-type-action", "1"),
+				Attr("data-widget-type-create", "1"),
 		)
 }
 
@@ -363,11 +392,13 @@ func (l *Library) renderTypeName() app.UI {
 				uiutil.IconButton(uiutil.IconCheck(), "", true,
 					"Save the name", uiutil.ButtonPage,
 					func(ctx app.Context, _ app.Event) { l.commitEdit(ctx) }).
-					Attr("data-type-edit-ok", "1"),
+					Attr("data-type-edit-ok", "1").
+					Attr("data-type-edit-action", "1"),
 				uiutil.IconButton(uiutil.IconClose(), "", true,
 					"Discard the change", uiutil.ButtonPage,
 					func(ctx app.Context, _ app.Event) { l.cancelEditing(ctx) }).
-					Attr("data-type-edit-cancel", "1"),
+					Attr("data-type-edit-cancel", "1").
+					Attr("data-type-edit-action", "1"),
 			)
 	} else {
 		trailing = uiutil.IconButton(uiutil.IconPencil(), "ghost", true,
