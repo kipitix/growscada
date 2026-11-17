@@ -57,9 +57,11 @@ func (l *Library) createItem(ctx app.Context) {
 		l.selectItem(created.ID)
 		l.loadList(ctx)
 		l.loadDraftState(ctx)
-		// The new type opens at once with its name field in editing, so the
-		// person names it where the definition is shown (task 93).
+		// The new type opens at once on its details with its name field in
+		// editing, so the person names it where the type is shown (task 93,
+		// task 95).
 		l.detailsScreen = true
+		l.screen = screenDetails
 		l.startEditing(created.ID, req.Name)
 		uiutil.StoreID(ctx, selectedIDKey, created.ID)
 		l.onScreen()
@@ -67,19 +69,20 @@ func (l *Library) createItem(ctx app.Context) {
 	}, l.rejectedDraftWrite)
 }
 
-// deleteItem removes the selected WidgetType. The list page has no Delete: the
-// confirmation that names the type lives on the type's page (task 95); the
-// request is the one task 61 had.
+// deleteItem removes the selected WidgetType. The confirmation that names the
+// type lives on its details (task 95); the request is the one task 61 had.
 func (l *Library) deleteItem(ctx app.Context) {
 	ctx = l.compoCtx
 	draft := l.draft()
-	if l.selectedID == uuid.Nil || draft == nil {
+	if l.selectedID == uuid.Nil || draft == nil || l.savingField {
 		return
 	}
 	deletedID := l.selectedID
+	l.savingField = true
 	uiutil.Call(ctx, func(c context.Context) (apiv0.WidgetTypeResponse, error) {
 		return draft.DeleteWidgetType(c, deletedID, l.draftVersion())
 	}, func(ctx app.Context, _ apiv0.WidgetTypeResponse) {
+		l.savingField = false
 		if l.selectedID == deletedID {
 			l.clearSelection()
 			if l.detailsScreen {
@@ -89,7 +92,10 @@ func (l *Library) deleteItem(ctx app.Context) {
 		}
 		l.loadList(ctx)
 		l.loadDraftState(ctx)
-	}, l.rejectedDraftWrite)
+	}, func(ctx app.Context, err error) {
+		l.savingField = false
+		l.rejectedDraftWrite(ctx, err)
+	})
 }
 
 func (l *Library) applyChanges(ctx app.Context) {
@@ -112,36 +118,6 @@ func (l *Library) applyChanges(ctx app.Context) {
 	})
 }
 
-func (l *Library) commitEdit(ctx app.Context) {
-	if l.editingID == uuid.Nil {
-		return
-	}
-	id := l.editingID
-	name := l.editingName
-	l.editingID = uuid.Nil
-	l.editingName = ""
-	idx := l.itemIdx(id)
-	if idx < 0 {
-		return
-	}
-	l.widgetTypes[idx].Name = name
-	found := l.widgetTypes[idx]
-	if l.selectedID == id {
-		l.edit.name = name
-	}
-
-	l.updateWidgetType(id, apiv0.UpdateWidgetTypeRequest{
-		Name:           name,
-		HtmlTemplate:   found.HtmlTemplate,
-		Script:         found.Script,
-		ScriptLanguage: found.ScriptLanguage,
-		DefaultWidth:   found.DefaultWidth,
-		DefaultHeight:  found.DefaultHeight,
-		InputPorts:     portsRequest(found.InputPorts),
-		Version:        l.draftVersion(),
-	})
-}
-
 // portsRequest returns a copy of ports, never nil: the body is marshalled later,
 // on the Async goroutine, while the editor may already change its ports.
 func portsRequest(ports []apiv0.InputPort) []apiv0.InputPort {
@@ -149,10 +125,17 @@ func portsRequest(ports []apiv0.InputPort) []apiv0.InputPort {
 }
 
 // updateWidgetType saves the WidgetType, then records its new version and
-// reloads the list. On a conflict (409) its known version is forgotten and
-// the list reread: if the server's version went back, a newer one kept here
-// would be rejected forever. The other types' versions stay.
+// reloads the list. A conflict is the mode's own refusal, reread and shown by
+// rejectedDraftWrite.
 func (l *Library) updateWidgetType(id uuid.UUID, req apiv0.UpdateWidgetTypeRequest) {
+	l.writeType(id, req, nil, nil)
+}
+
+// writeType sends the definition req of the WidgetType id: its answer raises
+// the Draft's known Version and rereads the list and the Draft's state, and
+// onOK runs with it. A refusal goes to onErr; nil hands it to
+// rejectedDraftWrite, which shows the server's problem and rereads the Draft.
+func (l *Library) writeType(id uuid.UUID, req apiv0.UpdateWidgetTypeRequest, onOK func(app.Context), onErr func(app.Context, error)) {
 	draft := l.draft()
 	if draft == nil {
 		return
@@ -164,7 +147,16 @@ func (l *Library) updateWidgetType(id uuid.UUID, req apiv0.UpdateWidgetTypeReque
 		l.observeDraftVersion(mark, updated.Version)
 		l.loadList(ctx)
 		l.loadDraftState(ctx)
-	}, l.rejectedDraftWrite)
+		if onOK != nil {
+			onOK(ctx)
+		}
+	}, func(ctx app.Context, err error) {
+		if onErr != nil {
+			onErr(ctx, err)
+			return
+		}
+		l.rejectedDraftWrite(ctx, err)
+	})
 }
 
 // rejectedDraftWrite shows a refused write and, on a conflict, rereads what
@@ -173,12 +165,20 @@ func (l *Library) updateWidgetType(id uuid.UUID, req apiv0.UpdateWidgetTypeReque
 func (l *Library) rejectedDraftWrite(ctx app.Context, err error) {
 	uiutil.ShowError(ctx, err)
 	if errors.Is(err, apiclient.ErrConflict) {
-		l.forgetDraftVersion()
-		l.loadList(ctx)
-		l.loadDraftState(ctx)
-		l.loadDraftChanges(ctx)
-		l.loadSavedStates(ctx)
-		l.loadLibraries(ctx)
+		l.rereadAfterConflict(ctx)
 	}
 	ctx.Update()
+}
+
+// rereadAfterConflict rereads what a refused write may have left behind: the
+// known Version is forgotten, since the server may have gone back, and the
+// WidgetTypes, the stack, the saved states and the libraries' states follow
+// (ADR 0016, ADR 0017).
+func (l *Library) rereadAfterConflict(ctx app.Context) {
+	l.forgetDraftVersion()
+	l.loadList(ctx)
+	l.loadDraftState(ctx)
+	l.loadDraftChanges(ctx)
+	l.loadSavedStates(ctx)
+	l.loadLibraries(ctx)
 }

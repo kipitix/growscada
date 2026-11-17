@@ -98,25 +98,36 @@ func (p *previewFrame) Render() app.UI {
 func (p *previewFrame) OnMount(ctx app.Context)  { p.doc.Mount(p.JSValue(), p.Srcdoc) }
 func (p *previewFrame) OnUpdate(ctx app.Context) { p.doc.Update(p.JSValue(), p.Srcdoc) }
 
-// textareaValueSync keeps the DOM value of the textarea with the given ID equal
-// to Value. go-app renders a textarea's value as its text content and never
-// resets the value property when that text becomes empty, so without this a
-// cleared editor (deleted or empty widget type) keeps showing stale text.
-type textareaValueSync struct {
+// valueSync keeps the value property of the field with the given ID equal to
+// Value. go-app renders a textarea's value as its text content and never resets
+// the value property when that text becomes empty, so without this a cleared
+// editor (deleted or empty widget type) keeps showing stale text; the size
+// fields use it too, to show the server's numbers again when Esc reverts them.
+type valueSync struct {
 	app.Compo
-	TextareaID string
-	Value      string
+	FieldID string
+	Value   string
 }
 
-func (s *textareaValueSync) Render() app.UI { return app.Span().Style("display", "none") }
+func (s *valueSync) Render() app.UI { return app.Span().Style("display", "none") }
 
-func (s *textareaValueSync) OnMount(ctx app.Context)  { s.sync() }
-func (s *textareaValueSync) OnUpdate(ctx app.Context) { s.sync() }
+func (s *valueSync) OnMount(ctx app.Context)  { s.sync() }
+func (s *valueSync) OnUpdate(ctx app.Context) { s.sync() }
 
-func (s *textareaValueSync) sync() {
-	el := app.Window().Get("document").Call("getElementById", s.TextareaID)
+func (s *valueSync) sync() {
+	el := app.Window().Get("document").Call("getElementById", s.FieldID)
 	if el.Truthy() && el.Get("value").String() != s.Value {
-		el.Set("value", s.Value)
+		setDOMValue(s.FieldID, s.Value)
+	}
+}
+
+// setDOMValue gives the field with the given ID the value: go-app's patching of
+// a value attribute never touches the property of a field the person typed in,
+// so a field a key takes back says so itself.
+func setDOMValue(fieldID, value string) {
+	el := app.Window().Get("document").Call("getElementById", fieldID)
+	if el.Truthy() {
+		el.Set("value", value)
 	}
 }
 
@@ -150,7 +161,7 @@ func (l *Library) renderEditorColumn(title, id, value string, onInput func(app.C
 			Style("min-height", "0").
 			Style("display", "flex").
 			Style("flex-direction", "column").
-			Body(textarea, &textareaValueSync{TextareaID: id, Value: value}),
+			Body(textarea, &valueSync{FieldID: id, Value: value}),
 	}
 	if showApply {
 		colBody = append(colBody, l.renderApplyButton())
@@ -163,36 +174,6 @@ func (l *Library) renderEditorColumn(title, id, value string, onInput func(app.C
 		Style("min-width", "0").
 		Style("min-height", "0").
 		Body(colBody...)
-}
-
-func (l *Library) renderPreviewColumn() app.UI {
-	var content app.UI
-	if l.edit.html == "" {
-		content = app.Div().
-			Style("color", "var(--text-muted)").
-			Style("font-size", "13px").
-			Text("No HTML to preview.")
-	} else {
-		content = &previewFrame{
-			ID:     "preview-iframe",
-			Srcdoc: uiutil.BuildSrcdoc(l.edit.html, l.edit.script, uiutil.PreviewInputs(l.selectedInputValues(), l.edit.ports), l.edit.ports, uiutil.IframeBgColor()),
-		}
-	}
-	return app.Div().
-		Style("display", "flex").
-		Style("flex-direction", "column").
-		Style("flex", "1").
-		Style("min-width", "0").
-		Style("min-height", "0").
-		Body(
-			app.H3().Style("margin", "0 0 8px 0").Text("Preview"),
-			app.Div().
-				Style("flex", "1").
-				Style("min-height", "0").
-				Style("overflow", "auto").
-				Style("border", "1px solid var(--border)").
-				Body(content),
-		)
 }
 
 // renderInputPortsColumn renders the Input Ports management panel.

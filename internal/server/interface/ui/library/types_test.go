@@ -54,7 +54,7 @@ func TestTypesPage_IsTheListAlone(t *testing.T) {
 			t.Errorf("the list page lacks %q: %s", want, html)
 		}
 	}
-	for _, unwanted := range []string{`data-widget-type-page`, "HTML Template", `data-widget-type-name-input`} {
+	for _, unwanted := range []string{`data-type-page="true"`, "HTML Template", `data-widget-type-name-input`} {
 		if strings.Contains(html, unwanted) {
 			t.Errorf("the list page shows %q", unwanted)
 		}
@@ -115,7 +115,7 @@ func TestTypesPage_ClickSelectsAndTheSecondClickOpens(t *testing.T) {
 		t.Fatal("a click on the selected type did not open it")
 	}
 	page := app.HTMLString(f.l.Render())
-	for _, want := range []string{`data-widget-type-page`, `data-type-name`, "Gauge", "HTML Template"} {
+	for _, want := range []string{`data-type-page`, `data-type-name`, "Gauge", "HTML Template"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the type page lacks %q: %s", want, page)
 		}

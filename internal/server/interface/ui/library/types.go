@@ -27,6 +27,10 @@ import (
 // (task 93): the root of the trail above the library.
 const contentName = "Widget types"
 
+// emptyDescription is the quiet text of a type (or a field) without a
+// description (task 94).
+const emptyDescription = "No description"
+
 // rowsID and rowID name the list and its rows for the browser: the list owns
 // the keyboard, and a drag reads the row under the pointer.
 func (l *Library) rowsID() string { return "widget-types-rows-" + l.libraryID.String() }
@@ -67,15 +71,17 @@ func (l *Library) shownTypes() []apiv0.WidgetTypeResponse {
 	return append(shown, rest...)
 }
 
-// openType shows the WidgetType id on its own screen: a row's click or Enter,
-// and a created type (task 93). The editor takes the type's definition.
+// openType shows the WidgetType id on its own page: a row's click or Enter, a
+// created type (task 93) and the way back from a screen landed on. A type
+// always opens on its details, whatever screen was left open before (task 95).
 func (l *Library) openType(ctx app.Context, id uuid.UUID) {
 	if _, ok := l.findItem(id); !ok {
 		return
 	}
 	l.selectItem(id)
 	l.detailsScreen = true
-	l.editingID, l.editingName = uuid.Nil, ""
+	l.screen = screenDetails
+	l.resetTypeEdits()
 	uiutil.StoreID(ctx, selectedIDKey, id)
 	l.onScreen()
 	if l.mounted {
@@ -84,13 +90,15 @@ func (l *Library) openType(ctx app.Context, id uuid.UUID) {
 }
 
 // closeType returns from the type to the list: the panel's arrow, the trail's
-// step and the Open of the page all land here (task 93).
+// step and the Open of the page all land here (task 93). The screen it was on
+// is forgotten with its drafts: the next open shows the details (task 95).
 func (l *Library) closeType() {
 	if !l.detailsScreen {
 		return
 	}
 	l.detailsScreen = false
-	l.editingID, l.editingName = uuid.Nil, ""
+	l.screen = screenDetails
+	l.resetTypeEdits()
 	l.onScreen()
 	if l.mounted {
 		l.compoCtx.Update()

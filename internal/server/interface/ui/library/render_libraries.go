@@ -58,6 +58,11 @@ func (l *Library) renderBackButton() app.UI {
 			l.closeHistory()
 		})
 	}
+	if l.detailsScreen && l.screen != screenDetails {
+		return uiutil.PanelBackArrow("Back to the details", func(ctx app.Context, e app.Event) {
+			l.closeScreen()
+		})
+	}
 	if l.detailsScreen {
 		return uiutil.PanelBackArrow("Back to the widget types", func(ctx app.Context, e app.Event) {
 			l.closeType()

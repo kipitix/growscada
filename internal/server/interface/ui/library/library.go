@@ -119,6 +119,34 @@ type Library struct {
 	selectedID      uuid.UUID
 	// edit is the editor's state that comes from the server.
 	edit editFields
+	// ── The type's details and the screens it opens (task 95) ─────────────
+	// screen is the screen of the open type: the details hub or one of the
+	// four screens above it (task 96). The screens add no step to the
+	// navigation chain; the panel's arrow goes from one to the details.
+	screen typeScreen
+	// nameError is the name field's refusal, shown under it with the typed
+	// name kept; the description has its own edit and error, and the size row
+	// its numbers and error (task 95).
+	nameError   string
+	descEditing bool
+	descValue   string
+	descError   string
+	sizeWidth   string
+	sizeHeight  string
+	sizeError   string
+	// savingField marks a write of a details field in flight: the fields wait
+	// for it, so a blur never states a Version the write about to land makes
+	// stale.
+	savingField bool
+	// deleting is the delete confirmation of the open type: the person types
+	// its name, so a slip removes nothing (task 82, task 95).
+	deleting    bool
+	deleteValue string
+	deleteError string
+	// preview is the live preview panel: its width on a desktop screen,
+	// whether a phone shows the strip collapsed and the drag of its border
+	// (task 95, task 96).
+	preview previewState
 	// inputValues[widgetTypeID][portName] = Input Data value of the preview.
 	// Not persisted: a reload starts empty.
 	inputValues map[uuid.UUID]map[string]string
@@ -148,12 +176,24 @@ const (
 	libraryIDKey  = "library:selectedLibrary"
 )
 
+// previewWidthKey is the LocalStorage key of the preview panel's width and
+// previewCollapsedKey that of a phone's collapsed strip (task 95).
+const (
+	previewWidthKey     = "library:previewWidth"
+	previewCollapsedKey = "library:previewCollapsed"
+)
+
+// defaultPreviewWidth is the preview panel's width before the person drags its
+// border.
+const defaultPreviewWidth = 320
+
 func NewLibrary(client *apiclient.Client) *Library {
 	return &Library{
 		client:       client,
 		inputValues:  make(map[uuid.UUID]map[string]string),
 		history:      savedstates.New(),
 		dragFromType: -1,
+		preview:      previewState{width: defaultPreviewWidth},
 	}
 }
 
@@ -161,6 +201,11 @@ func (l *Library) OnMount(ctx app.Context) {
 	l.compoCtx, l.mounted = ctx, true
 	ctx.ObserveState("theme", &l.ThemeMode)
 	l.selectedID = uiutil.LoadID(ctx, selectedIDKey)
+	ctx.LocalStorage().Get(previewWidthKey, &l.preview.width)
+	ctx.LocalStorage().Get(previewCollapsedKey, &l.preview.collapsed)
+	if l.preview.width < 160 {
+		l.preview.width = defaultPreviewWidth
+	}
 	// Root announces the library the selection page shows (SetLibrary); the
 	// key read here is the same one, for the tab that opens it first.
 	l.libraryID = uiutil.LoadID(ctx, libraryIDKey)
@@ -242,6 +287,9 @@ func (l *Library) setInputValue(port, value string) {
 func (l *Library) clearSelection() {
 	l.selectedID = uuid.Nil
 	l.edit = editFields{}
+	l.sizeWidth, l.sizeHeight = "", ""
+	l.screen = screenDetails
+	l.resetTypeEdits()
 	l.clearPortForm()
 }
 
@@ -307,6 +355,7 @@ func (l *Library) selectLibrary(ctx app.Context, id uuid.UUID) {
 	l.savingSavedState = false
 	l.historyScreen, l.loadingSavedState = false, 0
 	l.detailsScreen = false
+	l.screen = screenDetails
 	l.typeOrder, l.typeOrderUnavailable = draglist.Order{}, false
 	l.typeOrderSeq++
 	l.savingTypeOrder = false
@@ -325,11 +374,6 @@ func (l *Library) selectLibrary(ctx app.Context, id uuid.UUID) {
 // itemIdx returns the index of the WidgetType id in the list; -1 if absent.
 func (l *Library) itemIdx(id uuid.UUID) int {
 	return uiutil.IdxByID(l.widgetTypes, id, uiutil.WidgetTypeID)
-}
-
-func (l *Library) startEditing(id uuid.UUID, currentName string) {
-	l.editingID = id
-	l.editingName = currentName
 }
 
 // ── Render ────────────────────────────────────────────────────────────────────
@@ -351,49 +395,19 @@ func (l *Library) Render() app.UI {
 		Body(l.renderHeader(), body)
 }
 
-// renderTypePage is one WidgetType over the list (task 93): its name, edited in
-// place, and the editor of its definition. The details of the type — its
-// description, language, size and preview as a hub of screens — are task 95.
+// renderTypePage is the page of one WidgetType (task 95): the details hub, or
+// the screen over it that the details opened. The screens add no step to the
+// navigation chain (task 96).
 func (l *Library) renderTypePage() app.UI {
-	return app.Div().
-		Attr("data-widget-type-page", "true").
-		Style("display", "flex").
-		Style("flex-direction", "column").
-		Style("flex", "1").
-		Style("min-width", "0").
-		Style("min-height", "0").
-		Style("overflow-x", "auto").
-		Style("padding", "8px 16px").
-		Style("box-sizing", "border-box").
-		Body(
-			app.Style().Text(libraryCSS),
-			l.renderTypeName(),
-			l.renderTypeEditor(),
-		)
-}
-
-// renderTypeEditor is the Draft's definition of the selected type: the HTML
-// template, the script, the input ports, their test values and the preview.
-func (l *Library) renderTypeEditor() app.UI {
-	return app.Div().
-		Style("display", "flex").
-		Style("flex-direction", "row").
-		Style("flex", "1").
-		Style("min-height", "0").
-		Style("gap", "8px").
-		Style("margin-top", "8px").
-		Body(
-			l.renderEditorColumn("HTML Template", "html-template", l.edit.html, l.editorInput(func(v string) { l.edit.html = v }), true),
-			l.renderEditorColumn("Script", "script-editor", l.edit.script, l.editorInput(func(v string) { l.edit.script = v }), true),
-			l.renderInputPortsColumn(),
-			l.renderInputDataColumn(),
-			l.renderPreviewColumn(),
-		)
-}
-
-// editorInput returns the OnInput of an editor setting its field by set.
-func (l *Library) editorInput(set func(string)) func(app.Context, app.Event) {
-	return func(ctx app.Context, e app.Event) {
-		set(ctx.JSSrc().Get("value").String())
+	switch l.screen {
+	case screenHTML:
+		return l.renderHTMLScreen()
+	case screenScript:
+		return l.renderScriptScreen()
+	case screenInputPorts:
+		return l.renderInputPortsScreen()
+	case screenInputData:
+		return l.renderInputDataScreen()
 	}
+	return l.renderTypeDetails()
 }

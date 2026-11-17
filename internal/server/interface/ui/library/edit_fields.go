@@ -49,7 +49,9 @@ func mergeEditFields(local, old, current editFields) editFields {
 	return merged
 }
 
-// selectItem selects the WidgetType id and fills the editor with it.
+// selectItem selects the WidgetType id and fills the editor with it: its
+// fields, its size as the number fields show it, and no draft of a field or of
+// a delete left from another type (task 95).
 func (l *Library) selectItem(id uuid.UUID) {
 	it, ok := l.findItem(id)
 	if !ok {
@@ -57,6 +59,8 @@ func (l *Library) selectItem(id uuid.UUID) {
 	}
 	l.selectedID = id
 	l.edit = editFieldsOf(it)
+	l.sizeWidth, l.sizeHeight = itoa(it.DefaultWidth), itoa(it.DefaultHeight)
+	l.resetTypeEdits()
 	l.clearPortForm()
 }
 
@@ -69,6 +73,14 @@ func (l *Library) clearPortForm() {
 
 // mergeSelected updates each editor field that still holds the old server value.
 // Preview input values and the add-port form are editor-only state and kept.
+// The size fields follow the same rule: a number typed but not applied stays,
+// one left as the server had it takes the server's new number (task 95).
 func (l *Library) mergeSelected(old, current apiv0.WidgetTypeResponse) {
 	l.edit = mergeEditFields(l.edit, editFieldsOf(old), editFieldsOf(current))
+	if l.sizeWidth == itoa(old.DefaultWidth) {
+		l.sizeWidth = itoa(current.DefaultWidth)
+	}
+	if l.sizeHeight == itoa(old.DefaultHeight) {
+		l.sizeHeight = itoa(current.DefaultHeight)
+	}
 }

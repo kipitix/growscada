@@ -113,8 +113,9 @@ const libraryCSS = `
 }
 [data-library-type-name] {
 	display: flex;
+	flex-direction: column;
 	align-items: flex-start;
-	gap: 8px;
+	gap: 4px;
 }
 [data-library-type-name] [data-type-name-input] {
 	width: 100%;
@@ -131,7 +132,8 @@ const libraryCSS = `
 /* The pencil of the name and the tick and the cross of its edit are quieter
    than the list's actions — no frame of their own and a smaller square — so
    they read as a hint beside the text (task 82, task 93). */
-[data-library-type-name] [data-type-quiet] {
+[data-library-type-name] [data-type-quiet],
+[data-library-type-description-row] [data-type-desc-quiet] {
 	width: 28px;
 	height: 28px;
 	padding: 0;
@@ -139,19 +141,161 @@ const libraryCSS = `
 	opacity: 0.55;
 }
 [data-library-type-name] [data-type-quiet]:hover,
-[data-library-type-name] [data-type-quiet]:focus-visible {
+[data-library-type-name] [data-type-quiet]:focus-visible,
+[data-library-type-description-row] [data-type-desc-quiet]:hover,
+[data-library-type-description-row] [data-type-desc-quiet]:focus-visible {
 	opacity: 1;
 }
-[data-library-type-name] [data-type-edit-actions] {
+[data-library-type-name] [data-type-edit-actions],
+[data-library-type-description-row] [data-type-edit-actions] {
 	display: flex;
 	align-items: center;
 	gap: 4px;
 }
-[data-library-type-name] [data-type-edit-action] {
+[data-library-type-name] [data-type-edit-action],
+[data-library-type-description-row] [data-type-edit-action] {
 	width: 28px;
 	height: 28px;
 	padding: 0;
 	box-sizing: border-box;
+}
+/* The details of a type and the screens above them (task 95): a workspace and
+   the preview panel beside it, a phone's strip above it instead. */
+[data-type-page] {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	padding: 8px 16px;
+	box-sizing: border-box;
+	font-size: 13px;
+}
+[data-type-split] {
+	display: flex;
+	flex-direction: row;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	gap: 8px;
+	width: 100%;
+}
+[data-type-preview-divider] {
+	width: 5px;
+	flex-shrink: 0;
+	cursor: col-resize;
+	background: var(--border);
+	user-select: none;
+}
+[data-type-preview] {
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	min-height: 0;
+}
+[data-type-preview-header] {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-bottom: 8px;
+}
+[data-type-preview-toggle] {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	box-sizing: border-box;
+	opacity: 0.6;
+}
+[data-type-preview-body] {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	border: 1px solid var(--border);
+	border-radius: 4px;
+}
+[data-type-preview-body][data-collapsed="1"] {
+	display: none;
+}
+[data-library-type-description-row] {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	margin-top: 12px;
+}
+[data-type-description-input] {
+	width: 100%;
+	max-width: 480px;
+	box-sizing: border-box;
+	padding: 4px 6px;
+	border: 1px solid var(--border-input);
+	border-radius: 4px;
+	background: var(--input-bg);
+	color: var(--text);
+	font-family: inherit;
+	font-size: 13px;
+}
+[data-type-description][data-empty="1"] {
+	color: var(--text-muted);
+	font-style: italic;
+}
+[data-type-field-label] {
+	font-size: 12px;
+	color: var(--text-muted);
+	min-width: 110px;
+}
+[data-type-language-row],
+[data-type-size-row] {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-top: 12px;
+}
+[data-type-size-row] input {
+	width: 72px;
+	box-sizing: border-box;
+	padding: 4px 6px;
+	border: 1px solid var(--border-input);
+	border-radius: 4px;
+	background: var(--input-bg);
+	color: var(--text);
+	font-size: 13px;
+}
+[data-type-entries] {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 16px;
+}
+[data-type-entries] button {
+	min-height: 36px;
+}
+[data-type-danger] {
+	margin-top: auto;
+	padding-top: 16px;
+}
+[data-type-danger-line] {
+	padding: 12px 0 6px 0;
+	border-top: 1px solid var(--border);
+	font-size: 12px;
+	color: var(--text-muted);
+}
+[data-type-delete-confirm-panel] {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-width: 420px;
+}
+[data-type-delete-confirm-panel] input {
+	box-sizing: border-box;
+	padding: 6px 8px;
+	border: 1px solid var(--border-input);
+	border-radius: 4px;
+	background: var(--input-bg);
+	color: var(--text);
+	font-size: 13px;
 }
 @media (max-width: 720px) {
 	[data-widget-type] {
@@ -174,9 +318,47 @@ const libraryCSS = `
 		touch-action: none;
 	}
 	[data-library-type-name] [data-type-quiet],
-	[data-library-type-name] [data-type-edit-action] {
+	[data-library-type-name] [data-type-edit-action],
+	[data-library-type-description-row] [data-type-desc-quiet],
+	[data-library-type-description-row] [data-type-edit-action] {
 		width: 44px;
 		height: 44px;
+	}
+	[data-type-split] {
+		flex-direction: column;
+	}
+	[data-type-preview-divider] {
+		display: none;
+	}
+	[data-type-preview] {
+		order: -1;
+		width: auto !important;
+		height: 30vh;
+		padding-bottom: 6px;
+		border-bottom: 1px solid var(--border);
+	}
+	[data-type-preview][data-collapsed="1"] {
+		height: auto;
+	}
+	[data-type-preview-toggle] {
+		width: 44px;
+		height: 44px;
+	}
+	[data-type-entries] button {
+		min-height: 44px;
+	}
+	[data-type-delete-confirm-panel] input {
+		min-height: 44px;
+	}
+}
+/* A phone's folded strip is a phone's own: a desktop screen always shows the
+   preview panel, and the chevron belongs to the phone (task 96). */
+@media (min-width: 721px) {
+	[data-type-preview-body][data-collapsed="1"] {
+		display: block;
+	}
+	[data-type-preview-toggle] {
+		display: none;
 	}
 }
 `
@@ -266,7 +448,7 @@ func (l *Library) renderTypeRow(index int, it apiv0.WidgetTypeResponse) app.UI {
 	}
 	description := it.Description
 	if strings.TrimSpace(description) == "" {
-		description = "No description"
+		description = emptyDescription
 	}
 	body = append(body, app.Div().
 		Style("display", "flex").
@@ -336,9 +518,10 @@ func (l *Library) renderTypeGrip(index int, it apiv0.WidgetTypeResponse) app.UI 
 		Body(uiutil.IconGrip())
 }
 
-// renderTypeName is the name of the type shown, edited in place: a double click
-// on a desktop screen or the pencil on a phone, with the field's tick and cross
-// (task 93). A created type opens with the field already in editing.
+// renderTypeName is the name of the type shown, edited in place: a double
+// click on a desktop screen or the pencil on a phone, with the field's tick and
+// cross (task 93, task 95). A created type opens with the field already in
+// editing, and the server's refusal is shown under it with the name kept.
 func (l *Library) renderTypeName() app.UI {
 	it, ok := l.findItem(l.selectedID)
 	if !ok {
@@ -370,7 +553,7 @@ func (l *Library) renderTypeName() app.UI {
 			})
 	} else {
 		name = app.H2().
-			Attr("data-type-name", "true").
+			Attr("data-type-name", "1").
 			Style("margin", "0").
 			Style("font-size", "20px").
 			Style("word-break", "break-word").
@@ -383,25 +566,9 @@ func (l *Library) renderTypeName() app.UI {
 	}
 	var trailing app.UI
 	if l.editingID == it.ID {
-		trailing = app.Div().
-			Attr("data-type-edit-actions", "1").
-			// The wrapper keeps the field from blurring, so neither tap commits
-			// or closes the edit behind the button's own back.
-			OnMouseDown(func(ctx app.Context, e app.Event) { e.PreventDefault() }).
-			Body(
-				uiutil.IconButton(uiutil.IconCheck(), "", true,
-					"Save the name", uiutil.ButtonPage,
-					func(ctx app.Context, _ app.Event) { l.commitEdit(ctx) }).
-					Attr("data-type-edit-ok", "1").
-					Attr("data-type-edit-action", "1"),
-				uiutil.IconButton(uiutil.IconClose(), "", true,
-					"Discard the change", uiutil.ButtonPage,
-					func(ctx app.Context, _ app.Event) { l.cancelEditing(ctx) }).
-					Attr("data-type-edit-cancel", "1").
-					Attr("data-type-edit-action", "1"),
-			)
+		trailing = l.renderFieldActions("Save the name", l.commitEdit, l.cancelEditing)
 	} else {
-		trailing = uiutil.IconButton(uiutil.IconPencil(), "ghost", true,
+		trailing = uiutil.IconButton(uiutil.IconPencil(), "ghost", !l.savingField,
 			"Change the name", uiutil.ButtonPage,
 			func(ctx app.Context, _ app.Event) {
 				l.startEditing(it.ID, it.Name)
@@ -411,11 +578,12 @@ func (l *Library) renderTypeName() app.UI {
 	}
 	return app.Div().
 		Attr("data-library-type-name", "true").
-		Body(name, trailing)
-}
-
-// cancelEditing drops the name edit of the type without a request.
-func (l *Library) cancelEditing(ctx app.Context) {
-	l.editingID, l.editingName = uuid.Nil, ""
-	ctx.Update()
+		Body(
+			app.Div().
+				Style("display", "flex").
+				Style("align-items", "flex-start").
+				Style("gap", "8px").
+				Body(name, trailing),
+			l.renderTypeError(l.nameError),
+		)
 }
