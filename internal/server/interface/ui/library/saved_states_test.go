@@ -167,3 +167,100 @@ func TestHeader_HasNoAuthorBar(t *testing.T) {
 		t.Errorf("the Save form still asks for an author: %s", html)
 	}
 }
+
+// TestHeader_OrderTabsAndUnsavedDot: the panel puts Undo and Redo before the
+// saved states, marks the saved states with a yellow dot instead of a line of
+// text, and carries the five screens of the type as tabs, the screen shown lit
+// (task 101).
+func TestHeader_OrderTabsAndUnsavedDot(t *testing.T) {
+	f, _ := selected(t)
+	f.run()
+
+	html := app.HTMLString(f.l.renderHeader())
+	last := -1
+	for _, want := range []string{"data-panel-back", "data-draft-changes-bar", "data-history-button", `data-type-tab="details"`} {
+		i := strings.Index(html, want)
+		if i < 0 {
+			t.Fatalf("the panel lacks %q: %s", want, html)
+		}
+		if i < last {
+			t.Errorf("%q stands before the action above it: %s", want, html)
+		}
+		last = i
+	}
+	for _, want := range []string{
+		`data-saved-state-unsaved="1"`,
+		`data-type-tab="html"`, `data-type-tab="script"`,
+		`data-type-tab="ports"`, `data-type-tab="input_data"`,
+		` aria-pressed`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the panel lacks %q: %s", want, html)
+		}
+	}
+	for _, want := range []string{`data-icon="details"`, `data-icon="code"`, `data-icon="script"`,
+		`data-icon="ports"`, `data-icon="input-data"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the tabs lack the icon %q: %s", want, html)
+		}
+	}
+	if got := strings.Count(html, "background:var(--accent-bg)"); got != 1 {
+		t.Errorf("the panel lights %d tabs, want the details alone: %s", got, html)
+	}
+
+	// The saved states and a screen never shine together: with the history
+	// open no tab is lit and the saved-states button is (task 101).
+	f.l.openHistory()
+	f.run()
+	html = app.HTMLString(f.l.renderHeader())
+	if got := strings.Count(html, "background:var(--accent-bg)"); got != 1 {
+		t.Errorf("the panel lights %d buttons with the history open, want the saved states alone: %s", got, html)
+	}
+	f.l.closeHistory()
+	f.run()
+	if strings.Contains(html, "Unsaved changes") {
+		t.Errorf("the panel still writes the unsaved changes out: %s", html)
+	}
+
+	f.l.enterScreen(f.l.compoCtx, screenHTML)
+	f.run()
+	html = app.HTMLString(f.l.renderHeader())
+	if !strings.Contains(html, `data-type-tab="html"`) ||
+		strings.Count(html, "background:var(--accent-bg)") != 1 {
+		t.Errorf("the HTML tab is not the one lit on the HTML screen: %s", html)
+	}
+	if got := f.l.Trail(); len(got) != 3 || got[2] != "HTML Template" {
+		t.Errorf("the trail on the HTML screen: %v", got)
+	}
+}
+
+// TestLoadSavedState_AsksBeforeReplacing: a load over unsaved changes opens the
+// modal window, not a browser dialog: it names the saved state, carries the
+// Confirm and Cancel buttons and no name field, and Cancel leaves the Draft as
+// it is (task 101).
+func TestLoadSavedState_AsksBeforeReplacing(t *testing.T) {
+	f, _ := selected(t)
+	f.run()
+	f.l.draftUnsaved = true
+
+	f.l.loadSavedState(1)
+	f.run()
+	if !f.l.confirm.Open || f.l.confirm.Name != "" {
+		t.Fatalf("the confirmation: open %v, name %q", f.l.confirm.Open, f.l.confirm.Name)
+	}
+	html := app.HTMLString(f.l.confirm.Render())
+	for _, want := range []string{`data-confirm-dialog="1"`, `data-confirm-ok="1"`, `data-confirm-cancel="1"`, "Load saved state 1"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the confirmation lacks %q: %s", want, html)
+		}
+	}
+	if strings.Contains(html, `data-delete-input`) {
+		t.Errorf("the load asks for a name: %s", html)
+	}
+
+	f.l.confirm.OnCancel(f.l.compoCtx)
+	f.run()
+	if f.l.confirm.Open {
+		t.Error("Cancel left the confirmation open")
+	}
+}

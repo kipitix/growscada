@@ -36,12 +36,14 @@ type Library struct {
 	// key of its lists' loads.
 	libraryClient *apiclient.LibraryClient
 	widgetTypes   []apiv0.WidgetTypeResponse
-	// detailsScreen is true while one WidgetType is shown on its own screen
-	// above the list (task 93): the list is the content of the mode's editor
-	// and a type opens over it. The order of the list is the person's own,
-	// keyed by the library (task 99, ADR 0024): it is a setting, never content,
-	// so it states no Draft Version and no ProjectFile carries it.
-	detailsScreen        bool
+	// The list and the workspace of the selected WidgetType stand side by side
+	// (task 101): the list is the left column of the mode's editor, the details
+	// of the type selected — or the screen it opened — the middle one, and the
+	// preview the right one. A phone shows one column at a time. The selection
+	// is the workspace: a selected row always has its details beside it, and
+	// the way back to the list clears it. The order of the list is the person's
+	// own, keyed by the library (task 99, ADR 0024): it is a setting, never
+	// content, so it states no Draft Version and no ProjectFile carries it.
 	typeOrder            draglist.Order
 	typeOrderSeq         int
 	savingTypeOrder      bool
@@ -143,11 +145,18 @@ type Library struct {
 	// for it, so a blur never states a Version the write about to land makes
 	// stale.
 	savingField bool
+	// editingCode is the code screen whose editor is open ("" for none): the
+	// template and the script are read in place until their pencil or the code
+	// itself is clicked (task 101).
+	editingCode typeScreen
 	// deleting is the delete confirmation of the open type: the person types
 	// its name, so a slip removes nothing (task 82, task 95).
-	deleting    bool
-	deleteValue string
-	deleteError string
+	// confirm is the modal window of a confirmation (task 101): removing the
+	// type or a port, and loading a saved state over unsaved changes.
+	confirm uiutil.Confirm
+	// deletingTypeID is the WidgetType the open confirmation removes
+	// (uuid.Nil: none).
+	deletingTypeID uuid.UUID
 	// preview is the live preview panel: its width on a desktop screen,
 	// whether a phone shows the strip collapsed and the drag of its border
 	// (task 95, task 96).
@@ -163,6 +172,12 @@ type Library struct {
 	newPortName string
 	newPortDesc string
 	newPortType string
+	// addingPort shows the row a new port is typed into (task 101): the "+" of
+	// the screen opens it, its tick adds the port and its cross drops the row.
+	addingPort bool
+	// deletingPort is the index of the port whose removal is confirmed (-1:
+	// none).
+	deletingPort int
 	// onKeyDown listens for Ctrl+Z and Ctrl+Shift+Z while the mode is shown;
 	// it is released with the component (noKeyDown).
 	onKeyDown app.Func
@@ -199,7 +214,9 @@ func NewLibrary(client *apiclient.Client) *Library {
 		client:       client,
 		history:      savedstates.New(),
 		dragFromType: -1,
+		deletingPort: -1,
 		preview:      previewState{width: defaultPreviewWidth},
+		screen:       screenDetails,
 	}
 }
 
@@ -310,15 +327,9 @@ func (l *Library) selectedLibrary() (apiv0.LibraryResponse, bool) {
 func (l *Library) SetLibrary(id uuid.UUID) {
 	if id == l.libraryID {
 		// The editor of the library shown is asked for again — the selection
-		// page's Open after the way back —, so the screens above the list close:
-		// the page opens the list, not the type or the history last shown
-		// (task 84, task 93).
-		if l.detailsScreen {
-			l.closeType()
-		}
-		if l.historyScreen {
-			l.closeHistory()
-		}
+		// page's Open after the way back, or the first mount that restores it:
+		// it opens where it was, the type selected and its screen included
+		// (task 84, task 93, task 101).
 		return
 	}
 	if !l.mounted {
@@ -343,7 +354,6 @@ func (l *Library) selectLibrary(ctx app.Context, id uuid.UUID) {
 	l.savedStates, l.savedStatesLoaded = nil, false
 	l.savingSavedState = false
 	l.historyScreen, l.loadingSavedState = false, 0
-	l.detailsScreen = false
 	l.screen = screenDetails
 	l.typeOrder, l.typeOrderUnavailable = draglist.Order{}, false
 	l.typeOrderSeq++
@@ -368,12 +378,9 @@ func (l *Library) itemIdx(id uuid.UUID) int {
 // ── Render ────────────────────────────────────────────────────────────────────
 
 func (l *Library) Render() app.UI {
-	body := l.renderTypesPage()
-	switch {
-	case l.historyScreen:
+	body := l.renderEditorPage()
+	if l.historyScreen {
 		body = l.renderHistoryScreen()
-	case l.detailsScreen:
-		body = l.renderTypePage()
 	}
 	return app.Div().
 		Style("display", "flex").
@@ -381,12 +388,18 @@ func (l *Library) Render() app.UI {
 		Style("flex", "1").
 		Style("min-width", "0").
 		Style("min-height", "0").
-		Body(l.renderHeader(), body)
+		Body(
+			app.Style().Text(draglist.CSS("widget-type")+libraryCSS),
+			l.renderHeader(),
+			body,
+			l.renderConfirm(),
+		)
 }
 
-// renderTypePage is the page of one WidgetType (task 95): the details hub, or
-// the screen over it that the details opened. The screens add no step to the
-// navigation chain (task 96).
+// renderTypePage is the workspace of one WidgetType (task 95): the details hub,
+// or the screen over it that the details opened. It stands in the middle column
+// of the editor, between the list and the preview (task 101). The screens add
+// no step to the navigation chain (task 96).
 func (l *Library) renderTypePage() app.UI {
 	switch l.screen {
 	case screenHTML:

@@ -31,10 +31,10 @@ func createTypeWithDescription(t *testing.T, api *testAPI, name, description str
 	return created.ID
 }
 
-// TestTypesPage_IsTheListAlone: the first screen of the editor is the list —
-// its header with Create and its rows of names and descriptions —, and no
-// panel of a type's details stands beside it (task 93, task 94).
-func TestTypesPage_IsTheListAlone(t *testing.T) {
+// TestTypesPage_IsTheListAndAnEmptyWorkspace: the editor opens on the list —
+// its header with Create and its rows of names and descriptions —, and the
+// workspace beside it says no type is shown yet (task 93, task 94, task 101).
+func TestTypesPage_IsTheListAndAnEmptyWorkspace(t *testing.T) {
 	url, api := newServer(t)
 	createTypeWithDescription(t, api, "Gauge", "Shows a dial")
 	createTypeWithDescription(t, api, "Lamp", "")
@@ -49,14 +49,16 @@ func TestTypesPage_IsTheListAlone(t *testing.T) {
 		`data-widget-type-rows`,
 		"Gauge", "Shows a dial",
 		"Lamp", "No description",
+		`data-type-empty="1"`,
+		"Select a Widget type to see its details.",
 	} {
 		if !strings.Contains(html, want) {
-			t.Errorf("the list page lacks %q: %s", want, html)
+			t.Errorf("the editor page lacks %q: %s", want, html)
 		}
 	}
-	for _, unwanted := range []string{`data-type-page="true"`, "HTML Template", `data-widget-type-name-input`} {
+	for _, unwanted := range []string{`data-type-split="1"`, `data-type-details="1"`, `data-type-entry`, `data-widget-type-name-input`} {
 		if strings.Contains(html, unwanted) {
-			t.Errorf("the list page shows %q", unwanted)
+			t.Errorf("the editor page shows %q without a type selected", unwanted)
 		}
 	}
 }
@@ -88,18 +90,20 @@ func TestTypesPage_ScrollsOnAPhone(t *testing.T) {
 	}
 }
 
-// TestTypesPage_ClickSelectsAndTheSecondClickOpens: a row's click selects the
-// type, and a click on the selected one opens it on its own page — the way a
-// phone reaches a type, where a double click is not available (task 93).
-func TestTypesPage_ClickSelectsAndTheSecondClickOpens(t *testing.T) {
+// TestTypesPage_ClickShowsTheTypeBesideTheList: a click on a row shows the type
+// in the workspace beside the list, with the list still drawn and its row
+// marked; a second click on the type already shown puts it back on its details
+// (task 93, task 101).
+func TestTypesPage_ClickShowsTheTypeBesideTheList(t *testing.T) {
 	url, api := newServer(t)
 	id := createTypeWithDescription(t, api, "Gauge", "Shows a dial")
 	f := mount(t, url, api)
 	f.run()
 
 	f.l.clickType(f.l.compoCtx, id)
-	if f.l.selectedID != id || f.l.detailsScreen {
-		t.Fatalf("one click: selected %v, details %v; want the type selected on the list", f.l.selectedID, f.l.detailsScreen)
+	f.run()
+	if f.l.selectedID != id || !f.l.typeShown() {
+		t.Fatalf("a click: selected %v, shown %v; want the type in the workspace", f.l.selectedID, f.l.typeShown())
 	}
 	html := app.HTMLString(f.l.Render())
 	if !strings.Contains(html, `data-selected="1"`) {
@@ -108,20 +112,70 @@ func TestTypesPage_ClickSelectsAndTheSecondClickOpens(t *testing.T) {
 	if !strings.Contains(html, " aria-selected") {
 		t.Errorf("the selected row carries no aria-selected: %s", html)
 	}
-
-	f.l.clickType(f.l.compoCtx, id)
-	f.run()
-	if !f.l.detailsScreen {
-		t.Fatal("a click on the selected type did not open it")
-	}
-	page := app.HTMLString(f.l.Render())
-	for _, want := range []string{`data-type-page`, `data-type-name`, "Gauge", "HTML Template"} {
-		if !strings.Contains(page, want) {
-			t.Errorf("the type page lacks %q: %s", want, page)
+	for _, want := range []string{`data-type-split="1"`, `data-type-name`, "Gauge", "HTML Template"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the workspace lacks %q: %s", want, html)
 		}
 	}
-	if strings.Contains(page, `role="listbox"`) {
-		t.Error("the list is drawn beside the type")
+	if !strings.Contains(html, `role="listbox"`) {
+		t.Error("the list left the page when a type opened")
+	}
+	if strings.Contains(html, `data-type-empty="1"`) {
+		t.Error("the empty workspace note is drawn beside an open type")
+	}
+
+	f.l.enterScreen(f.l.compoCtx, screenHTML)
+	f.l.clickType(f.l.compoCtx, id)
+	f.run()
+	if f.l.screen != screenDetails {
+		t.Errorf("a click on the shown type left the screen %q, want its details", f.l.screen)
+	}
+}
+
+// TestEditorPage_ThreeColumnsOnADesktopOneOnAPhone: the list, the workspace of
+// the type shown and the preview stand side by side, and a phone shows the list
+// or the workspace alone — the type opens over the list there (task 101).
+func TestEditorPage_ThreeColumnsOnADesktopOneOnAPhone(t *testing.T) {
+	url, api := newServer(t)
+	id := createTypeWithDescription(t, api, "Gauge", "")
+	f := mount(t, url, api)
+	f.run()
+	f.l.openType(f.l.compoCtx, id)
+	f.run()
+
+	html := app.HTMLString(f.l.Render())
+	for _, want := range []string{
+		`data-type-page="1"`,
+		`data-type-open="1"`,
+		`data-type-split="1"`,
+		`data-type-preview="1"`,
+		`role="listbox"`,
+		`[data-type-page] {`,
+		`flex: 0 0 300px`,
+		`[data-type-page][data-type-open=`,
+		`[data-type-split]`,
+		`[data-type-split] {`,
+		`overflow-y: auto !important`,
+		`[data-type-code] {`,
+		`height: 45vh`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the editor page lacks %q: %s", want, html)
+		}
+	}
+
+	f.l.closeType()
+	f.run()
+	html = app.HTMLString(f.l.Render())
+	for _, want := range []string{`data-type-open="0"`, `data-type-empty="1"`, `role="listbox"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the list alone lacks %q: %s", want, html)
+		}
+	}
+	for _, unwanted := range []string{`data-type-split="1"`, `data-type-preview="1"`} {
+		if strings.Contains(html, unwanted) {
+			t.Errorf("the list alone still draws %q", unwanted)
+		}
 	}
 }
 
@@ -144,9 +198,9 @@ func TestCreate_OpensTheTypeWithItsNameInEditing(t *testing.T) {
 	if created.Name != "New Widget Type" || created.HtmlTemplate != defaultHTML || created.Script != defaultScript {
 		t.Errorf("the created type: %+v", created)
 	}
-	if !f.l.detailsScreen || f.l.selectedID != created.ID || f.l.editingID != created.ID {
-		t.Errorf("details %v, selected %v, editing %v: want the new type open with its name in editing",
-			f.l.detailsScreen, f.l.selectedID, f.l.editingID)
+	if !f.l.typeShown() || f.l.selectedID != created.ID || f.l.editingID != created.ID {
+		t.Errorf("shown %v, selected %v, editing %v: want the new type open with its name in editing",
+			f.l.typeShown(), f.l.selectedID, f.l.editingID)
 	}
 	if it, ok := f.l.findItem(created.ID); !ok || it.Name != "New Widget Type" {
 		t.Errorf("the list holds %+v: the answer was not added at once", it)
@@ -352,21 +406,21 @@ func TestTypesTrail_NamesTheListAndTheType(t *testing.T) {
 	}
 
 	f.l.openType(f.l.compoCtx, id)
-	if got := f.l.Trail(); len(got) != 2 || got[0] != "Widget types" || got[1] != "Gauge" {
+	if got := f.l.Trail(); len(got) != 3 || got[0] != "Widget types" || got[1] != "Gauge" || got[2] != "Details" {
 		t.Fatalf("the trail on the type: %v", got)
 	}
 
 	f.l.openHistory()
-	if got := f.l.Trail(); len(got) != 3 || got[2] != "Saved states" {
+	if got := f.l.Trail(); len(got) != 4 || got[3] != "Saved states" {
 		t.Fatalf("the trail over the history: %v", got)
 	}
 	f.l.CloseTrailTo(1)
-	if got := f.l.Trail(); len(got) != 2 || !f.l.detailsScreen || f.l.historyScreen {
-		t.Fatalf("closing to the type: %v, details %v, history %v", got, f.l.detailsScreen, f.l.historyScreen)
+	if got := f.l.Trail(); len(got) != 3 || !f.l.typeShown() || f.l.historyScreen {
+		t.Fatalf("closing to the type: %v, shown %v, history %v", got, f.l.typeShown(), f.l.historyScreen)
 	}
 	f.l.CloseTrailTo(0)
-	if got := f.l.Trail(); len(got) != 1 || f.l.detailsScreen {
-		t.Fatalf("closing to the list: %v, details %v", got, f.l.detailsScreen)
+	if got := f.l.Trail(); len(got) != 1 || f.l.typeShown() {
+		t.Fatalf("closing to the list: %v, shown %v", got, f.l.typeShown())
 	}
 }
 
@@ -379,8 +433,8 @@ func TestTypesPage_DeletedTypeLeavesItsPage(t *testing.T) {
 	f := mount(t, url, api)
 	f.run()
 	f.l.openType(f.l.compoCtx, id)
-	if !f.l.detailsScreen {
-		t.Fatal("the type page did not open")
+	if !f.l.typeShown() {
+		t.Fatal("the type did not open in the workspace")
 	}
 	version := f.l.draftVersion()
 	if _, err := api.DeleteWidgetType(context.Background(), id, version); err != nil {
@@ -390,8 +444,8 @@ func TestTypesPage_DeletedTypeLeavesItsPage(t *testing.T) {
 	f.l.loadList(f.l.compoCtx)
 	f.run()
 
-	if f.l.detailsScreen || f.l.selectedID != uuid.Nil {
-		t.Errorf("the page shows details %v with selection %v after the delete", f.l.detailsScreen, f.l.selectedID)
+	if f.l.typeShown() || f.l.selectedID != uuid.Nil {
+		t.Errorf("the workspace shows a type %v with selection %v after the delete", f.l.typeShown(), f.l.selectedID)
 	}
 }
 

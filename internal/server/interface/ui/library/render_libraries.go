@@ -14,10 +14,10 @@ func itoa(n int) string { return strconv.Itoa(n) }
 // ── Header ────────────────────────────────────────────────────────────────────
 
 // renderHeader is the panel above the mode's screens (task 84, task 91): the
-// way back, the floppy that opens the saved states, Undo and Redo, and the
-// unsaved-changes marker after them. The entity's name lives in the navigation
-// line above, and the panel names no saved state. The user name is set in the
-// Misc section and is not repeated here (task 90).
+// way back, Undo and Redo, the saved states with the yellow dot of unsaved
+// changes, and the five screens of the type as tabs (task 101). The entity's
+// name lives in the navigation line above, and the panel names no saved state.
+// The user name is set in the Misc section and is not repeated here (task 90).
 func (l *Library) renderHeader() app.UI {
 	if l.libraryID == uuid.Nil {
 		return app.Div()
@@ -25,10 +25,11 @@ func (l *Library) renderHeader() app.UI {
 	body := []app.UI{
 		l.renderBackButton(),
 		uiutil.BarDivider(),
+		l.renderDraftChangesBar(),
+		uiutil.BarDivider(),
 		l.renderSaveButton(),
 		uiutil.BarDivider(),
-		l.renderDraftChangesBar(),
-		l.renderUnsavedIndicator(),
+		l.renderScreenTabs(),
 		app.Div().Style("flex", "1"),
 	}
 	return app.Div().
@@ -58,12 +59,12 @@ func (l *Library) renderBackButton() app.UI {
 			l.closeHistory()
 		})
 	}
-	if l.detailsScreen && l.screen != screenDetails {
+	if l.selectedID != uuid.Nil && l.screen != screenDetails {
 		return uiutil.PanelBackArrow("Back to the details", func(ctx app.Context, e app.Event) {
 			l.closeScreen()
 		})
 	}
-	if l.detailsScreen {
+	if l.selectedID != uuid.Nil {
 		return uiutil.PanelBackArrow("Back to the widget types", func(ctx app.Context, e app.Event) {
 			l.closeType()
 		})

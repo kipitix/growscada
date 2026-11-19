@@ -787,3 +787,18 @@ func TestNavigation_IsALandmark(t *testing.T) {
 		t.Errorf("the chain names no destination: %s", html)
 	}
 }
+
+// TestThemeCSS_DynamicViewport: the app fills the viewport a phone actually
+// shows, not the tall one its toolbar hides, and the static unit stays the
+// fallback for a browser that knows no dvh (task 101).
+func TestThemeCSS_DynamicViewport(t *testing.T) {
+	for _, mode := range []string{"auto", "light", "dark"} {
+		css := buildThemeCSS(mode)
+		if !strings.Contains(css, "height: 100dvh") {
+			t.Errorf("the %q theme lacks the dynamic viewport height: %s", mode, css)
+		}
+		if !strings.Contains(css, "height: 100%") {
+			t.Errorf("the %q theme lost the fallback height: %s", mode, css)
+		}
+	}
+}

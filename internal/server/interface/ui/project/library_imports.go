@@ -182,10 +182,24 @@ func (p *Project) changeImport(libraryID uuid.UUID, savedState int) {
 			for i, b := range impact.BrokenBindings {
 				lines[i] = fmt.Sprintf("• %s: port %q", b.Name, b.PortName)
 			}
-			message := fmt.Sprintf("To %s, these bindings will be removed:\n%s\n\nContinue?", what, strings.Join(lines, "\n"))
-			if !app.Window().Call("confirm", message).Bool() {
-				return
+			p.confirm = uiutil.Confirm{
+				Open:    true,
+				Label:   "Continue",
+				Title:   "Some port bindings will be removed",
+				Message: fmt.Sprintf("To %s, these bindings will be removed:\n%s", what, strings.Join(lines, "\n")),
+				OnConfirm: func(ctx app.Context) {
+					p.confirm = uiutil.Confirm{}
+					p.saveImport(content, libraryID, savedState, p.draftVersion())
+				},
+				OnCancel: func(ctx app.Context) {
+					p.confirm = uiutil.Confirm{}
+					ctx.Update()
+				},
 			}
+			if p.mounted {
+				p.compoCtx.Update()
+			}
+			return
 		}
 		p.saveImport(content, libraryID, savedState, p.draftVersion())
 	}, nil)
@@ -560,7 +574,7 @@ func (p *Project) renderImportSavedStateRow(lib apiv0.LibraryResponse, saved api
 			label, title = "Switch", fmt.Sprintf("Switch the import to saved state %d", saved.Number)
 		}
 		libraryID, savedState := lib.ID, saved.Number
-		control = rowButton(label, "accent", true, title,
+		control = rowButton(label, "ok", true, title,
 			func(ctx app.Context) { p.changeImport(libraryID, savedState) },
 			app.EventScope("import-saved-state/"+libraryID.String()+"/"+number)).
 			Attr("data-import-saved-state-action", number)

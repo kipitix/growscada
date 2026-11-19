@@ -539,7 +539,7 @@ func TestPicker_DeleteNeedsTheName(t *testing.T) {
 	if !strings.Contains(html, `data-picker-danger="1"`) {
 		t.Fatalf("Delete is not set apart from the other actions: %s", html)
 	}
-	if strings.Contains(html, `data-picker-delete-input="1"`) {
+	if strings.Contains(html, `data-delete-input="1"`) {
 		t.Error("the confirmation is open before Delete was pressed")
 	}
 
@@ -547,8 +547,9 @@ func TestPicker_DeleteNeedsTheName(t *testing.T) {
 	f.run()
 
 	html = app.HTMLString(f.p.Render())
-	if !strings.Contains(html, `data-picker-delete-input="1"`) ||
-		!strings.Contains(html, `data-picker-delete-confirm="1"`) {
+	if !strings.Contains(html, `data-delete-input="1"`) ||
+		!strings.Contains(html, `data-delete-confirm="1"`) ||
+		!strings.Contains(html, `data-confirm-dialog="1"`) {
 		t.Fatalf("the confirmation asks for no name: %s", html)
 	}
 

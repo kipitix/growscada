@@ -64,6 +64,7 @@ type Page struct {
 	// The label whose deletion is confirmed (uuid.Nil: none).
 	deletingID  uuid.UUID
 	deleting    bool
+	deleteValue string
 	deleteError string
 
 	onKeyDown app.Func
@@ -219,12 +220,12 @@ func (p *Page) applyColor(ctx app.Context, color string) {
 
 // startDelete asks for the confirmation of the label's removal.
 func (p *Page) startDelete(label apiv0.LabelResponse) {
-	p.deletingID, p.deleteError = label.ID, ""
+	p.deletingID, p.deleteValue, p.deleteError = label.ID, "", ""
 	p.editingID, p.paletteID = uuid.Nil, uuid.Nil
 }
 
 func (p *Page) cancelDelete(ctx app.Context) {
-	p.deletingID, p.deleteError = uuid.Nil, ""
+	p.deletingID, p.deleteValue, p.deleteError = uuid.Nil, "", ""
 	ctx.Update()
 }
 
@@ -233,6 +234,17 @@ func (p *Page) commitDelete(ctx app.Context) {
 		return
 	}
 	labelID := p.deletingID
+	name := ""
+	for _, l := range p.labels {
+		if l.ID == labelID {
+			name = l.Name
+		}
+	}
+	if strings.TrimSpace(p.deleteValue) != name {
+		p.deleteError = "The name does not match"
+		ctx.Update()
+		return
+	}
 	p.deleting, p.deleteError = true, ""
 	uiutil.Call(p.compoCtx, func(c context.Context) (struct{}, error) {
 		return struct{}{}, p.client.DeleteLabel(c, labelID)
@@ -367,6 +379,7 @@ func (p *Page) Render() app.UI {
 				Style("padding", "4px 10px").
 				Body(rows...),
 			p.renderFooter(),
+			p.renderConfirm(),
 		)
 }
 
@@ -405,7 +418,7 @@ func (p *Page) renderRow(l apiv0.LabelResponse) app.UI {
 						p.cancelRename(ctx)
 					}
 				}),
-			uiutil.IconButton(uiutil.IconCheck(), "ghost", !p.editBusy, "Save the name", uiutil.ButtonBar,
+			uiutil.IconButton(uiutil.IconCheck(), "ok", !p.editBusy, "Save the name", uiutil.ButtonBar,
 				func(ctx app.Context, e app.Event) { p.commitRename(ctx) }).
 				Attr("data-label-rename-save", "true"),
 			uiutil.IconButton(uiutil.IconClose(), "ghost", !p.editBusy, "Drop the change", uiutil.ButtonBar,
@@ -439,7 +452,7 @@ func (p *Page) renderRow(l apiv0.LabelResponse) app.UI {
 			func(ctx app.Context, e app.Event) { p.openPalette(l); ctx.Update() },
 			app.EventScope("color/"+l.ID.String())).
 			Attr("data-label-color", "true"),
-		uiutil.Button("Delete", "error", !p.busy(), "Delete the label", uiutil.ButtonRow,
+		uiutil.DeleteIconButton("Delete the label", !p.busy(),
 			func(ctx app.Context, e app.Event) { p.startDelete(l); ctx.Update() },
 			app.EventScope("delete/"+l.ID.String())).
 			Attr("data-label-delete", "true"),
@@ -460,9 +473,6 @@ func (p *Page) renderRow(l apiv0.LabelResponse) app.UI {
 	}
 	if p.paletteID == l.ID {
 		body = append(body, p.renderPalette())
-	}
-	if p.deletingID == l.ID {
-		body = append(body, p.renderDelete(l))
 	}
 	return app.Div().Body(body...)
 }
@@ -518,34 +528,32 @@ func (p *Page) renderPalette() app.UI {
 		)...)
 }
 
-// renderDelete is the confirmation of a delete, naming the label and warning
-// how many saved states lose the mark.
-func (p *Page) renderDelete(l apiv0.LabelResponse) app.UI {
-	return app.Div().
-		Attr("data-label-delete-confirm-panel", "true").
-		Style("padding", "4px 0 10px 20px").
-		Body(
-			app.Div().
-				Attr("data-label-delete-question", "true").
-				Text(fmt.Sprintf("Delete the label %q? It is removed from %d saved states.", l.Name, l.AssignedCount)),
-			app.Div().
-				Style("display", "flex").
-				Style("gap", "6px").
-				Style("margin-top", "8px").
-				Body(
-					uiutil.Button("Delete", "error", !p.deleting, "Delete the label", uiutil.ButtonPage,
-						func(ctx app.Context, e app.Event) { p.commitDelete(ctx) }).
-						Attr("data-label-delete-confirm", "true"),
-					uiutil.Button("Cancel", "", !p.deleting, "Keep the label", uiutil.ButtonPage,
-						func(ctx app.Context, e app.Event) { p.cancelDelete(ctx) }),
-				),
-			func() app.UI {
-				if p.deleteError != "" {
-					return errorLine(p.deleteError)
-				}
-				return app.Div()
-			}(),
-		)
+// renderConfirm is the modal window of a label's removal: the name is typed
+// there, as every deletion of the app asks (task 101).
+func (p *Page) renderConfirm() app.UI {
+	if p.deletingID == uuid.Nil {
+		return app.Div()
+	}
+	var label apiv0.LabelResponse
+	for _, l := range p.labels {
+		if l.ID == p.deletingID {
+			label = l
+		}
+	}
+	return (&uiutil.Confirm{
+		Open:      true,
+		Danger:    true,
+		Label:     "Delete",
+		Title:     fmt.Sprintf("Delete the label %q?", label.Name),
+		Message:   fmt.Sprintf("It is removed from %d saved states.", label.AssignedCount),
+		Name:      label.Name,
+		Value:     p.deleteValue,
+		Error:     p.deleteError,
+		Busy:      p.deleting,
+		OnInput:   func(_ app.Context, value string) { p.deleteValue = value },
+		OnConfirm: p.commitDelete,
+		OnCancel:  p.cancelDelete,
+	}).Render()
 }
 
 // renderFooter is the new-label row: its name, an optional color and Add.
@@ -599,7 +607,7 @@ func (p *Page) renderFooter() app.UI {
 						OnInput(func(ctx app.Context, _ app.Event) {
 							p.newColor = ctx.JSSrc().Get("value").String()
 						}),
-					uiutil.Button("Add", "accent", !p.creating, "Add the label", uiutil.ButtonPage,
+					uiutil.Button("Add", "ok", !p.creating, "Add the label", uiutil.ButtonPage,
 						func(ctx app.Context, e app.Event) { p.create(ctx) }).
 						Attr("data-label-add", "true"),
 				),

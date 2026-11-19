@@ -293,16 +293,39 @@ func TestDeleteScene_RemovesIt(t *testing.T) {
 	}
 }
 
-func TestConfirmDeleteScene_Declined_KeepsTheScene(t *testing.T) {
+func TestDeleteScene_AsksTheNameFirst(t *testing.T) {
 	url, api := newServer(t)
 	sceneID := createScene(t, api, "Main")
 	f := mount(t, url, api)
+	f.p.selectScene(f.p.compoCtx, sceneID)
 
-	f.p.confirmDeleteScene(f.p.compoCtx, sceneID, "Main") // no browser: confirm() is false
+	f.p.confirmDeleteScene(f.p.compoCtx, sceneID, "Main")
 	f.run()
+	html := app.HTMLString(f.p.confirm.Render())
+	for _, want := range []string{`data-delete-input`, `data-delete-confirm`, `data-delete-cancel`, "Main"} {
+		if !contains(html, want) {
+			t.Errorf("the confirmation lacks %q: %s", want, html)
+		}
+	}
 
+	f.p.confirm.Value = "Mian"
+	f.p.commitDeleteScene(f.p.compoCtx)
+	f.run()
 	f.noToasts()
-	f.scene(sceneID)
+	if _, err := api.GetScene(context.Background(), sceneID); err != nil {
+		t.Fatalf("a wrong name deleted the scene: %v", err)
+	}
+	if f.p.confirm.Error == "" {
+		t.Error("a wrong name said nothing")
+	}
+
+	f.p.confirm.Value = "Main"
+	f.p.commitDeleteScene(f.p.compoCtx)
+	f.run()
+	f.noToasts()
+	if _, err := api.GetScene(context.Background(), sceneID); err == nil {
+		t.Error("the scene is still on the server")
+	}
 }
 
 func TestSaveSceneProperties_SavesTheEditor(t *testing.T) {
@@ -742,6 +765,70 @@ func TestDeleteTag_RemovesItAndTheSelection(t *testing.T) {
 	}
 	if len(f.p.tags.List()) != 0 || f.p.selectedTagID != uuid.Nil {
 		t.Errorf("tags %+v, selected %v: want none", f.p.tags.List(), f.p.selectedTagID)
+	}
+}
+
+// TestDeleteTag_AsksTheNameFirst: the trash opens the confirmation of the tag,
+// which carries the field, Delete and Cancel; the name is typed, and a wrong one
+// removes nothing (task 101).
+func TestDeleteTag_AsksTheNameFirst(t *testing.T) {
+	url, api := newServer(t)
+	tagID := createTag(t, api, "pump.speed", "integer")
+	f := mount(t, url, api)
+	f.p.selectedTagID = tagID
+
+	f.p.startDeleteTag(f.p.compoCtx)
+	f.run()
+	html := app.HTMLString(f.p.confirm.Render())
+	for _, want := range []string{`data-delete-input`, `data-delete-confirm`, `data-delete-cancel`, `pump.speed`} {
+		if !contains(html, want) {
+			t.Errorf("the confirmation lacks %q: %s", want, html)
+		}
+	}
+
+	f.p.confirm.Value = "pump.spead"
+	f.p.commitDeleteTag(f.p.compoCtx)
+	f.run()
+	f.noToasts()
+	if _, err := api.GetTag(context.Background(), tagID); err != nil {
+		t.Fatalf("a wrong name deleted the tag: %v", err)
+	}
+	if f.p.confirm.Error == "" {
+		t.Error("a wrong name said nothing")
+	}
+
+	f.p.confirm.Value = "pump.speed"
+	f.p.commitDeleteTag(f.p.compoCtx)
+	f.run()
+	f.noToasts()
+	if _, err := api.GetTag(context.Background(), tagID); err == nil {
+		t.Error("the tag is still on the server")
+	}
+}
+
+// TestDeleteWidget_AsksYesOrNo: the properties panel deletes a Widget after a
+// yes or no, with Delete and Cancel, and asks for no name (task 101).
+func TestDeleteWidget_AsksYesOrNo(t *testing.T) {
+	f, _, ids := selectionFixture(t, 1)
+	f.p.selectOnly(f.p.compoCtx, ids[0])
+	f.p.startDeleteWidget(f.p.compoCtx, ids[0])
+	f.run()
+
+	html := app.HTMLString(f.p.confirm.Render())
+	for _, want := range []string{`data-confirm-dialog="1"`, `data-confirm-ok`, `data-confirm-cancel`, ">Delete<", ">Cancel<"} {
+		if !contains(html, want) {
+			t.Errorf("the confirmation lacks %q: %s", want, html)
+		}
+	}
+	if contains(html, `data-delete-input`) {
+		t.Errorf("the confirmation asks for the widget's name: %s", html)
+	}
+
+	f.p.commitDeleteWidget(f.p.compoCtx)
+	f.run()
+	f.noToasts()
+	if _, ok := f.p.findWidget(ids[0]); ok {
+		t.Error("the widget is still on the server")
 	}
 }
 

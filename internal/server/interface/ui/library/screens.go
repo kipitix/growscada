@@ -47,8 +47,21 @@ func (l *Library) setScreenFieldError(screen typeScreen, text string) {
 	}
 }
 
+// startCodeEdit opens the editor of the code of screen: its pencil or a click
+// on the code itself, as the name and the description open (task 101).
+func (l *Library) startCodeEdit(ctx app.Context, screen typeScreen) {
+	if l.savingField || !l.typeShown() || l.editingCode == screen {
+		return
+	}
+	l.editingCode = screen
+	l.setScreenFieldError(screen, "")
+	ctx.Update()
+}
+
 // commitCodeField writes the code editor of screen — the HTML template or the
-// script — when its text left the server's one.
+// script — when its text left the server's one, and puts the screen back to
+// reading the code the server keeps. A refused write keeps the editor open with
+// the text typed.
 func (l *Library) commitCodeField(ctx app.Context, screen typeScreen) {
 	it, ok := l.findItem(l.selectedID)
 	if !ok || l.savingField {
@@ -58,6 +71,7 @@ func (l *Library) commitCodeField(ctx app.Context, screen typeScreen) {
 	switch screen {
 	case screenHTML:
 		if l.edit.html == it.HtmlTemplate {
+			l.editingCode = ""
 			l.setScreenFieldError(screen, "")
 			ctx.Update()
 			return
@@ -65,6 +79,7 @@ func (l *Library) commitCodeField(ctx app.Context, screen typeScreen) {
 		req.HtmlTemplate = l.edit.html
 	case screenScript:
 		if l.edit.script == it.Script {
+			l.editingCode = ""
 			l.setScreenFieldError(screen, "")
 			ctx.Update()
 			return
@@ -73,7 +88,7 @@ func (l *Library) commitCodeField(ctx app.Context, screen typeScreen) {
 	default:
 		return
 	}
-	l.writeScreen(it.ID, req, screen, nil, nil)
+	l.writeScreen(it.ID, req, screen, func() { l.editingCode = "" }, nil)
 }
 
 // revertCodeField puts the server's text back into the code editor of screen:
@@ -91,6 +106,7 @@ func (l *Library) revertCodeField(ctx app.Context, screen typeScreen) {
 	default:
 		return
 	}
+	l.editingCode = ""
 	l.setScreenFieldError(screen, "")
 	ctx.Update()
 }
@@ -123,6 +139,63 @@ func (l *Library) revertPorts(ctx app.Context) {
 	l.clearPortForm()
 	l.setScreenFieldError(screenInputPorts, "")
 	ctx.Update()
+}
+
+// startAddPort opens the row a new port is typed into: the "+" of the screen
+// (task 101). The row's tick adds the port, its cross drops the row.
+func (l *Library) startAddPort(ctx app.Context) {
+	if l.savingField || !l.typeShown() {
+		return
+	}
+	l.clearPortForm()
+	l.addingPort = true
+	ctx.Update()
+}
+
+// cancelAddPort drops the row a new port was typed into without a request.
+func (l *Library) cancelAddPort(ctx app.Context) {
+	l.clearPortForm()
+	l.setScreenFieldError(screenInputPorts, "")
+	ctx.Update()
+}
+
+// startRemovePort opens the modal confirmation of the port at index: a yes or
+// no, a port being one row of the screen (task 101).
+func (l *Library) startRemovePort(ctx app.Context, index int) {
+	if l.savingField || index < 0 || index >= len(l.edit.ports) {
+		return
+	}
+	p := l.edit.ports[index]
+	l.deletingPort = index
+	l.confirm = uiutil.Confirm{
+		Open:      true,
+		Danger:    true,
+		Label:     "Delete",
+		Title:     `Remove the input port "` + p.Name + `"?`,
+		OnConfirm: l.commitRemovePort,
+		OnCancel:  l.cancelRemovePort,
+	}
+	ctx.Update()
+}
+
+// cancelRemovePort closes the confirmation without a request.
+func (l *Library) cancelRemovePort(ctx app.Context) {
+	l.deletingPort = -1
+	l.confirm = uiutil.Confirm{}
+	ctx.Update()
+}
+
+// commitRemovePort removes the port once Delete is pressed: the confirmation
+// asks no name, a port being one row of the screen.
+func (l *Library) commitRemovePort(ctx app.Context) {
+	if l.deletingPort < 0 || l.deletingPort >= len(l.edit.ports) {
+		l.cancelRemovePort(ctx)
+		return
+	}
+	index := l.deletingPort
+	l.deletingPort = -1
+	l.confirm = uiutil.Confirm{}
+	l.removePort(ctx, index)
 }
 
 // addPort appends the port the add form names and writes the list at once: a
@@ -158,12 +231,17 @@ func (l *Library) addPort(ctx app.Context) {
 		Description: l.newPortDesc,
 		TypeHint:    l.newPortType,
 	})
+	// The row the port was typed into closes at once: the port itself is on the
+	// list already, and two rows for one port would stand there until the answer
+	// (task 101). A refusal opens the row again with its text.
+	l.addingPort = false
 	req := definitionRequest(it, l.draftVersion())
 	req.InputPorts = portsRequest(l.edit.ports)
 	l.writeScreen(it.ID, req, screenInputPorts, func() {
 		l.clearPortForm()
 	}, func() {
 		l.edit.ports = previous
+		l.addingPort = true
 	})
 }
 

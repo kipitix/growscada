@@ -216,6 +216,11 @@ type Project struct {
 	// runs once the drag ends so the canvas does not jump under the cursor.
 	widgetsReloadDeferred bool
 
+	// confirm is the modal window of a confirmation (task 101): a Tag, a
+	// Widget or a Scene going, a saved state loaded over unsaved changes, a
+	// Deploy and an import that drops port bindings.
+	confirm uiutil.Confirm
+
 	// ── Tags page state (task 98) ───────────────────────────────────────────
 	// selectedTagID and creatingTag live while the editor does: leaving the
 	// Tags page for the scenes keeps them. tagsScreen is the pane a phone shows
@@ -230,6 +235,8 @@ type Project struct {
 	creatingTag bool
 	newTagName  string
 	newTagType  string
+	// deletingTagID is the Tag whose confirmation is open (uuid.Nil: none).
+	deletingTagID uuid.UUID
 
 	selectedSceneID uuid.UUID
 	// selectedWidgetIDs is the ordered selection of the Scene's Widgets; the
@@ -240,6 +247,8 @@ type Project struct {
 
 	editingSceneID   uuid.UUID
 	editingSceneName string
+	// deletingSceneID is the Scene whose confirmation is open (uuid.Nil: none).
+	deletingSceneID uuid.UUID
 
 	// ── Scene properties panel editing state ───────────────────────────────
 	sceneEdit sceneEditFields
@@ -327,6 +336,9 @@ type Project struct {
 
 	// ── Properties panel editing state ─────────────────────────────────────
 	widgetEdit widgetEditFields
+	// deletingWidgetID is the Widget whose confirmation is open (uuid.Nil:
+	// none).
+	deletingWidgetID uuid.UUID
 
 	// ── Input simulation (in-memory only, not persisted) ───────────────────
 	// simInputs[widgetID][portName] = test value string
@@ -548,6 +560,7 @@ func (p *Project) Render() app.UI {
 			app.Style().Text(panelCSS),
 			p.renderDeployBar(),
 			p.renderScreen(),
+			p.confirm.Render(),
 		)
 }
 

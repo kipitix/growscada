@@ -136,17 +136,18 @@ func (l *Library) toggleHistory() {
 	l.openHistory()
 }
 
-// Trail names the levels above the library in the navigation line (task 93):
-// the list the mode's editor shows and, over it, the type or the saved states
-// when one of them is open. Every level above the last goes up to that level;
-// the last is the place shown.
+// Trail names the levels above the library in the navigation line (task 93,
+// task 101): the list the mode's editor shows and, over it, the type with the
+// screen shown — Details included, so every screen names its place — and the
+// saved states when they cover the editor. Every level above the last goes up
+// to that level; the last is the place shown.
 func (l *Library) Trail() []string {
 	if l.libraryID == uuid.Nil {
 		return nil
 	}
 	levels := []string{contentName}
-	if it, ok := l.findItem(l.selectedID); ok && l.detailsScreen {
-		levels = append(levels, it.Name)
+	if it, ok := l.findItem(l.selectedID); ok {
+		levels = append(levels, it.Name, screenName(l.screen))
 	}
 	if l.historyScreen {
 		levels = append(levels, "Saved states")
@@ -162,14 +163,21 @@ func (l *Library) CloseTrailTo(level int) {
 	if len(levels) == 0 {
 		return
 	}
-	if level < 0 || level >= len(levels) {
+	if level < 0 || level >= len(levels)-1 {
+		// The last level is the place shown: nothing above it to close.
 		return
 	}
 	if l.historyScreen && level < len(levels)-1 {
 		l.closeHistory()
 	}
-	if l.detailsScreen && level < 1 {
+	if level < 1 {
 		l.closeType()
+		return
+	}
+	// Level 1 is the type: closing to it leaves its details, the screen above
+	// them dropping with the drafts (task 101).
+	if l.screen != screenDetails {
+		l.closeScreen()
 	}
 }
 
@@ -215,29 +223,65 @@ func (l *Library) renameSavedState(ctx app.Context, number int, title string) {
 // renderSaveButton is the panel's list: it opens the saved states of the
 // library, where the Draft sits as the newest state and the form names the next
 // one, and pressing it again returns to the editor (task 91). It stays enabled
-// without changes, since it is also the way to browse them. The floppy belongs
-// to that form's Save.
+// without changes, since it is also the way to browse them. While the saved
+// states are shown it is blue, as the mode's other pages are; a Draft with
+// changes unsaved carries a yellow dot instead of a line of text (task 101).
 func (l *Library) renderSaveButton() app.UI {
 	title := "The saved states of the library"
+	kind := ""
 	if l.historyScreen {
-		title = "Close the saved states"
+		title, kind = "Close the saved states", "accent"
 	}
-	return uiutil.PanelButton(uiutil.IconSavedStates(), l.libraryID != uuid.Nil,
+	button := uiutil.PanelButtonKind(uiutil.IconSavedStates(), kind, l.libraryID != uuid.Nil,
 		title, func(app.Context, app.Event) { l.toggleHistory() },
-		app.EventScope("save"))
+		app.EventScope("save")).
+		Attr("data-history-button", "1")
+	if l.hasUnsavedChanges() {
+		button = button.Attr("data-saved-state-unsaved", "1")
+	}
+	return button
 }
 
-// renderUnsavedIndicator is the yellow mark after Undo and Redo: a Draft with
-// nothing to save shows nothing (task 91).
-func (l *Library) renderUnsavedIndicator() app.UI {
-	if !l.hasUnsavedChanges() {
-		return app.Span().Style("display", "none")
+// renderScreenTabs is the five screens of the type as one row of icon toggles
+// (task 101): the one shown is blue, as the selected row is, and a tab works
+// while the saved states cover the editor — its press closes them first, and
+// none is lit while they cover it, so the saved states and a screen never shine
+// together.
+func (l *Library) renderScreenTabs() app.UI {
+	shown := l.typeShown()
+	tabs := []struct {
+		screen typeScreen
+		icon   app.UI
+		title  string
+	}{
+		{screenDetails, uiutil.IconDetails(), "Details"},
+		{screenHTML, uiutil.IconCode(), "HTML Template"},
+		{screenScript, uiutil.IconScript(), "Script"},
+		{screenInputPorts, uiutil.IconPorts(), "Input Ports"},
+		{screenInputData, uiutil.IconInputData(), "Input Data"},
 	}
-	return app.Span().
-		Attr("data-saved-state-unsaved", "true").
-		Style("font-size", "12px").
-		Style("color", "var(--toast-warn-title)").
-		Text("Unsaved changes")
+	body := make([]app.UI, 0, len(tabs))
+	for _, tab := range tabs {
+		tab := tab
+		active := shown && !l.historyScreen && l.screen == tab.screen
+		kind := ""
+		if active {
+			kind = "accent"
+		}
+		body = append(body, uiutil.IconButton(tab.icon, kind, shown,
+			tab.title, uiutil.ButtonBar,
+			func(ctx app.Context, _ app.Event) { l.openTypeScreen(ctx, tab.screen) },
+			app.EventScope("type-tab/"+string(tab.screen))).
+			Attr("data-type-tab", string(tab.screen)).
+			Attr("aria-pressed", uiutil.BoolAttr(active)))
+	}
+	return app.Div().
+		Attr("data-type-tabs", "1").
+		Style("display", "flex").
+		Style("flex-wrap", "wrap").
+		Style("align-items", "center").
+		Style("gap", "4px").
+		Body(body...)
 }
 
 // renderHistoryScreen is the history of the selected library's saved states

@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -51,6 +52,55 @@ func (p *Project) deleteTag(ctx app.Context) {
 		p.loadTags(ctx)
 		p.loadDraftState(ctx)
 	}, p.rejectedTagEdit)
+}
+
+// startDeleteTag opens the modal confirmation of the selected Tag's removal:
+// the name is typed there, as it is on every page (task 101).
+func (p *Project) startDeleteTag(ctx app.Context) {
+	tag, ok := p.findTag(p.selectedTagID)
+	if p.creatingTag || !ok {
+		return
+	}
+	p.deletingTagID = tag.ID
+	p.confirm = uiutil.Confirm{
+		Open:      true,
+		Danger:    true,
+		Label:     "Delete",
+		Title:     `Delete the tag "` + tag.Name + `"?`,
+		Name:      tag.Name,
+		OnInput:   func(_ app.Context, value string) { p.confirm.Value = value },
+		OnConfirm: p.commitDeleteTag,
+		OnCancel:  p.cancelDeleteTag,
+	}
+	ctx.Update()
+}
+
+// cancelDeleteTag closes the confirmation without a request.
+func (p *Project) cancelDeleteTag(ctx app.Context) {
+	p.deletingTagID = uuid.Nil
+	p.confirm = uiutil.Confirm{}
+	ctx.Update()
+}
+
+// commitDeleteTag removes the Tag once its name is typed: the server is asked
+// only then, and a name that does not match keeps the confirmation open.
+func (p *Project) commitDeleteTag(ctx app.Context) {
+	if p.deletingTagID == uuid.Nil {
+		return
+	}
+	tag, ok := p.findTag(p.deletingTagID)
+	if !ok {
+		p.cancelDeleteTag(ctx)
+		return
+	}
+	if strings.TrimSpace(p.confirm.Value) != tag.Name {
+		p.confirm.Error = "The name does not match"
+		ctx.Update()
+		return
+	}
+	p.deletingTagID = uuid.Nil
+	p.confirm = uiutil.Confirm{}
+	p.deleteTag(ctx)
 }
 
 // rejectedTagEdit is the error handler of a write of a Tag: on a conflict the

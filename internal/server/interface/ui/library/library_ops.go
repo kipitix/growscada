@@ -16,19 +16,35 @@ import (
 // ── Library operations ────────────────────────────────────────────────────────
 
 // loadSavedState makes the saved state number the Draft (task 84), after a
-// confirmation when the Draft holds unsaved changes: the load clears the undo
-// stack, so the change is not one to take back.
+// modal confirmation when the Draft holds unsaved changes: the load clears the
+// undo stack, so the change is not one to take back (task 101).
 func (l *Library) loadSavedState(number int) {
 	lib, ok := l.selectedLibrary()
 	if !ok || l.loadingSavedState != 0 {
 		return
 	}
-	if l.hasUnsavedChanges() && !app.Window().Call("confirm",
-		fmt.Sprintf("Replace the unsaved changes of %s with saved state %d? The Draft becomes what was saved then.",
-			lib.Name, number)).Bool() {
+	if !l.hasUnsavedChanges() {
+		l.doLoadSavedState(l.compoCtx, number)
 		return
 	}
-	l.doLoadSavedState(l.compoCtx, number)
+	l.confirm = uiutil.Confirm{
+		Open:  true,
+		Label: fmt.Sprintf("Load saved state %d", number),
+		Title: fmt.Sprintf("Replace the unsaved changes of %s?", lib.Name),
+		Message: fmt.Sprintf("The Draft becomes what saved state %d holds. The undo stack is cleared, "+
+			"so the change cannot be taken back.", number),
+		OnConfirm: func(ctx app.Context) {
+			l.confirm = uiutil.Confirm{}
+			l.doLoadSavedState(l.compoCtx, number)
+		},
+		OnCancel: func(ctx app.Context) {
+			l.confirm = uiutil.Confirm{}
+			ctx.Update()
+		},
+	}
+	if l.mounted {
+		l.compoCtx.Update()
+	}
 }
 
 // doLoadSavedState performs the reset the confirmation asked for: one

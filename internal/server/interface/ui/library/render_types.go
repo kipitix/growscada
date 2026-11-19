@@ -12,19 +12,46 @@ import (
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 )
 
-// libraryCSS is the layout of the list and the type screen of the Library mode
-// (task 93). It lives here, not in inline styles, because a media query cannot
-// override an inline style: a phone shows the list on the whole screen, its
-// rows are at least 44 px high and the list scrolls under a fixed header. Every
-// rule is scoped by data-widget-type, so the rest of the app is untouched.
+// libraryCSS is the layout of the editor of the Library mode: the list of
+// WidgetTypes, the workspace of the type selected and its preview (task 93,
+// task 101). It lives here, not in inline styles, because a media query cannot
+// override an inline style: on a desktop the three columns stand side by side,
+// on a phone one column at a time, and the list's rows are at least 44 px high.
+// Every rule is scoped by data-widget-type or data-type-page, so the rest of the
+// app is untouched.
 const libraryCSS = `
+[data-type-page] {
+	display: flex;
+	flex-direction: row;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	font-size: 13px;
+}
+/* A Draft with changes its saved states do not hold marks its button with a
+   yellow dot, not with a line of text (task 101). */
+[data-history-button][data-saved-state-unsaved="1"] {
+	position: relative;
+}
+[data-history-button][data-saved-state-unsaved="1"]::after {
+	content: "";
+	position: absolute;
+	top: -2px;
+	right: -2px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #e5a700;
+	border: 1px solid var(--bg-elevated);
+}
 [data-widget-type] {
 	display: flex;
 	flex-direction: column;
-	flex: 1;
+	flex: 0 0 300px;
 	min-height: 0;
-	padding: 8px 16px;
+	padding: 8px 12px;
 	box-sizing: border-box;
+	border-right: 1px solid var(--border);
 	font-size: 13px;
 }
 [data-widget-type] [data-widget-type-header] {
@@ -159,18 +186,9 @@ const libraryCSS = `
 	padding: 0;
 	box-sizing: border-box;
 }
-/* The details of a type and the screens above them (task 95): a workspace and
-   the preview panel beside it, a phone's strip above it instead. */
-[data-type-page] {
-	display: flex;
-	flex-direction: column;
-	flex: 1;
-	min-width: 0;
-	min-height: 0;
-	padding: 8px 16px;
-	box-sizing: border-box;
-	font-size: 13px;
-}
+/* The workspace of the type selected and the screens above its details
+   (task 95, task 101): the middle column of the editor, the preview panel
+   beside it, a phone's strip above it instead. */
 [data-type-split] {
 	display: flex;
 	flex-direction: row;
@@ -179,7 +197,19 @@ const libraryCSS = `
 	min-height: 0;
 	overflow: hidden;
 	gap: 8px;
-	width: 100%;
+	padding: 8px 16px;
+	box-sizing: border-box;
+}
+[data-type-empty] {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 1;
+	min-width: 0;
+	padding: 16px;
+	text-align: center;
+	color: var(--text-muted);
+	font-size: 13px;
 }
 [data-type-preview-divider] {
 	width: 5px;
@@ -231,6 +261,7 @@ const libraryCSS = `
 }
 [data-type-port-row] {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
 	padding: 4px 0;
@@ -256,15 +287,8 @@ const libraryCSS = `
 [data-type-port-row] select[data-type-port-field="type"] {
 	flex-shrink: 0;
 }
-[data-type-port-add] {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 6px;
-	margin-top: 8px;
-}
-[data-type-port-add] input[data-type-port-new],
-[data-type-port-add] select {
+[data-type-port-row] input[data-type-port-new],
+[data-type-port-row] select[data-type-port-new] {
 	box-sizing: border-box;
 	padding: 3px 6px;
 	font-size: 12px;
@@ -273,21 +297,19 @@ const libraryCSS = `
 	background: var(--input-bg);
 	color: var(--text);
 }
-[data-type-port-add] input[data-type-port-new] {
+[data-type-port-row] input[data-type-port-new="name"] {
+	width: 150px;
+	flex-shrink: 0;
+}
+[data-type-port-row] input[data-type-port-new="description"] {
 	flex: 1;
 	min-width: 120px;
 }
-[data-type-port-row] [data-type-port-remove] {
-	width: 28px;
-	height: 28px;
+[data-type-port-row] select[data-type-port-new="type"] {
 	flex-shrink: 0;
-	padding: 0;
-	box-sizing: border-box;
-	opacity: 0.55;
 }
-[data-type-port-row] [data-type-port-remove]:hover,
-[data-type-port-row] [data-type-port-remove]:focus-visible {
-	opacity: 1;
+[data-type-port-row] [data-type-port-remove] {
+	flex-shrink: 0;
 }
 [data-library-type-description-row] {
 	display: flex;
@@ -335,15 +357,6 @@ const libraryCSS = `
 	color: var(--text);
 	font-size: 13px;
 }
-[data-type-entries] {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin-top: 16px;
-}
-[data-type-entries] button {
-	min-height: 36px;
-}
 [data-type-danger] {
 	margin-top: auto;
 	padding-top: 16px;
@@ -370,7 +383,23 @@ const libraryCSS = `
 	font-size: 13px;
 }
 @media (max-width: 720px) {
+	/* One column at a time (task 101): the list, or the workspace of the type
+	   it opened. The empty note is a desktop's: a phone shows the list. */
+	[data-type-page] {
+		flex-direction: column;
+	}
+	[data-type-page][data-type-open="1"] [data-widget-type] {
+		display: none;
+	}
+	[data-type-page][data-type-open="0"] [data-type-split] {
+		display: none;
+	}
+	[data-type-empty] {
+		display: none;
+	}
 	[data-widget-type] {
+		flex: 1;
+		border-right: none;
 		padding: 4px 8px;
 	}
 	[data-widget-type] [data-widget-type-create] {
@@ -396,8 +425,28 @@ const libraryCSS = `
 		width: 44px;
 		height: 44px;
 	}
+	/* A phone scrolls the workspace as one column (task 101): the preview strip
+	   goes by with the page, so the fields and the danger block at the bottom
+	   are all reachable, instead of a tiny pane scrolling inside a fixed row. */
 	[data-type-split] {
 		flex-direction: column;
+		padding: 4px 8px;
+		overflow-y: auto !important;
+	}
+	[data-type-screen] {
+		flex: none !important;
+		min-height: auto !important;
+	}
+	[data-type-details] {
+		flex: none !important;
+		overflow-y: visible !important;
+	}
+	[data-type-workspace] {
+		flex: none !important;
+	}
+	[data-type-code] {
+		height: 45vh;
+		flex: none !important;
 	}
 	[data-type-preview-divider] {
 		display: none;
@@ -425,28 +474,25 @@ const libraryCSS = `
 	}
 	/* The description takes a line of its own when the name and the type
 	   leave no room for it: shrinking to a sliver is no field to type in. */
-	[data-type-port-row] input[data-type-port-field="description"] {
+	[data-type-port-row] input[data-type-port-field="description"],
+	[data-type-port-row] input[data-type-port-new="description"] {
 		min-width: 120px;
 	}
 	[data-type-port-row] input[data-type-port-field="name"],
 	[data-type-port-row] input[data-type-port-field="description"],
+	[data-type-port-row] input[data-type-port-new],
 	[data-type-port-row] select,
-	[data-type-port-add] input[data-type-port-new],
-	[data-type-port-add] select,
-	[data-type-port-add] button,
 	[data-type-port-row] [data-type-port-remove] {
 		min-height: 44px;
 	}
 	[data-type-preview-body] {
 		width: 100%;
 	}
-	[data-type-entries] button {
-		min-height: 44px;
-	}
 	[data-type-name-input],
 	[data-type-description-input],
 	[data-type-size-row] input,
-	[data-type-danger] button,
+	[data-type-delete],
+	[data-type-delete-cancel],
 	[data-type-delete-confirm-panel] button {
 		min-height: 44px;
 	}
@@ -471,17 +517,30 @@ const libraryCSS = `
 // working when the person opens another library or returns from a type.
 const typeListID = "list"
 
-// renderTypesPage is the list of the selected library's WidgetTypes: the first
-// screen of the library's editor, the whole screen on a phone and one readable
-// panel on a desktop (task 93). Its details pane is not beside it: one type is
-// a screen of its own (renderTypePage).
-func (l *Library) renderTypesPage() app.UI {
+// renderEditorPage is the editor of the library: the list of its WidgetTypes,
+// the workspace of the type selected and the preview of that type (task 93,
+// task 101). A desktop screen shows the three side by side, a phone one column
+// at a time.
+func (l *Library) renderEditorPage() app.UI {
+	open := l.typeShown()
+	return app.Div().
+		Attr("data-type-page", "1").
+		Attr("data-type-open", uiutil.FlagAttr(open)).
+		Body(
+			app.Style().Text(draglist.CSS("widget-type")+libraryCSS),
+			l.renderTypesColumn(),
+			l.renderTypeWorkspace(open),
+		)
+}
+
+// renderTypesColumn is the list of the selected library's WidgetTypes, the left
+// column of the editor: its header and its scrolling rows.
+func (l *Library) renderTypesColumn() app.UI {
 	return app.Div().
 		Attr("data-widget-type", typeListID).
 		Attr("data-widget-type-library", l.libraryID.String()).
 		Attr("data-dragging", uiutil.FlagAttr(l.draggingType)).
 		Body(
-			app.Style().Text(draglist.CSS("widget-type")+libraryCSS),
 			l.renderTypesHeader(),
 			app.Div().
 				Attr("data-widget-type-rows", "true").
@@ -494,6 +553,18 @@ func (l *Library) renderTypesPage() app.UI {
 		)
 }
 
+// renderTypeWorkspace is the middle column: the details of the type selected
+// with the screens above them, or the quiet note of a desktop screen without a
+// type. A phone shows the list alone until a type is opened (task 101).
+func (l *Library) renderTypeWorkspace(open bool) app.UI {
+	if open {
+		return l.renderTypePage()
+	}
+	return app.Div().
+		Attr("data-type-empty", "1").
+		Text("Select a Widget type to see its details.")
+}
+
 // renderTypesHeader is the list's header: what it lists and Create.
 func (l *Library) renderTypesHeader() app.UI {
 	return app.Div().
@@ -503,7 +574,7 @@ func (l *Library) renderTypesHeader() app.UI {
 				Attr("data-widget-type-title", "true").
 				Text(contentName),
 			app.Div().Style("flex", "1"),
-			uiutil.IconButton(uiutil.IconPlus(), "accent", l.libraryID != uuid.Nil,
+			uiutil.IconButton(uiutil.IconPlus(), "ok", l.libraryID != uuid.Nil,
 				"Create a Widget type", uiutil.ButtonPage,
 				func(ctx app.Context, _ app.Event) { l.createItem(ctx) }).
 				Attr("data-widget-type-create", "1"),

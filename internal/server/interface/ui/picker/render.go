@@ -26,6 +26,7 @@ func (p *Picker) Render() app.UI {
 			app.Style().Text(draglist.CSS("picker")+pickerCSS),
 			p.renderListPane(),
 			p.renderDetailsPane(),
+			p.renderConfirm(),
 		)
 }
 
@@ -71,7 +72,7 @@ func (p *Picker) renderListPane() app.UI {
 						Style("text-overflow", "ellipsis").
 						Text(p.source.Title()),
 					app.Div().Style("flex", "1"),
-					uiutil.IconButton(iconPlus(), "accent", !p.busy(),
+					uiutil.IconButton(iconPlus(), "ok", !p.busy(),
 						"Create a new "+p.source.Singular(), uiutil.ButtonPage,
 						func(ctx app.Context, _ app.Event) { p.startCreate(ctx) }).
 						Attr("data-picker-create", "1").
@@ -483,74 +484,45 @@ func (p *Picker) renderDanger(item Item) app.UI {
 			Attr("data-picker-danger-line", "1").
 			Text("Delete this " + p.source.Singular()),
 	}
-	// The button gives way to the confirmation: pressing it again would wipe
-	// the name being typed (task 82).
-	if p.deleting {
-		body = append(body, p.renderDeleteConfirm(item))
-	} else {
-		body = append(body, uiutil.IconButton(iconTrash(), "error", !p.busy(),
-			"Delete the "+p.source.Singular(), uiutil.ButtonPage,
-			func(ctx app.Context, _ app.Event) {
-				if p.busy() {
-					return
-				}
-				p.startDelete(ctx)
-			}, app.EventScope("delete/"+id.String())).
-			Attr("data-picker-action", "1").
-			Attr("data-picker-delete", "1"))
-	}
+	body = append(body, uiutil.IconButton(iconTrash(), "error", !p.busy(),
+		"Delete the "+p.source.Singular(), uiutil.ButtonPage,
+		func(ctx app.Context, _ app.Event) {
+			if p.busy() {
+				return
+			}
+			p.startDelete(ctx)
+		}, app.EventScope("delete/"+id.String())).
+		Attr("data-picker-action", "1").
+		Attr("data-picker-delete", "1"))
 	return app.Div().
 		Attr("data-picker-danger", "1").
 		Body(body...)
 }
 
-// renderDeleteConfirm asks for the name of the entity being deleted: the
-// button that follows removes it for good, so it is typed, never clicked by
-// accident (task 82).
-func (p *Picker) renderDeleteConfirm(item Item) app.UI {
-	return app.Div().
-		Attr("data-picker-delete-confirm-panel", "1").
-		Body(
-			app.Div().
-				Attr("data-picker-delete-question", "1").
-				Text(p.source.DeleteQuestion(item.Name)),
-			app.Div().
-				Attr("data-picker-delete-hint", "1").
-				Text(`Type "`+item.Name+`" to confirm:`),
-			app.Input().
-				Attr("data-picker-delete-input", "1").
-				Attr("id", "picker-"+p.source.Singular()+"-delete-name").
-				Attr("name", "delete-name").
-				Type("text").
-				Value(p.deleteValue).
-				Placeholder(item.Name).
-				AutoFocus(true).
-				OnInput(func(ctx app.Context, _ app.Event) {
-					p.deleteValue = ctx.JSSrc().Get("value").String()
-				}).
-				OnKeyDown(func(ctx app.Context, e app.Event) {
-					switch e.Get("key").String() {
-					case "Enter":
-						p.commitDelete(ctx)
-					case "Escape":
-						p.cancelDelete(ctx)
-					}
-				}),
-			p.renderErrorLine(p.deleteError),
-			app.Div().
-				Style("display", "flex").
-				Style("gap", "6px").
-				Style("margin-top", "10px").
-				Body(
-					uiutil.Button("Delete", "error", !p.busy(),
-						"Delete the "+p.source.Singular()+" for good", uiutil.ButtonPage,
-						func(ctx app.Context, _ app.Event) { p.commitDelete(ctx) }).
-						Attr("data-picker-delete-confirm", "1"),
-					uiutil.Button("Cancel", "", true,
-						"Keep the "+p.source.Singular(), uiutil.ButtonPage,
-						func(ctx app.Context, _ app.Event) { p.cancelDelete(ctx) }),
-				),
-		)
+// renderConfirm is the modal window that asks for the entity's name before it
+// is deleted: the name is typed there, and nothing is sent until it matches
+// (task 82, task 101).
+func (p *Picker) renderConfirm() app.UI {
+	if !p.deleting {
+		return app.Div()
+	}
+	item, ok := p.find(p.selected)
+	if !ok {
+		return app.Div()
+	}
+	return (&uiutil.Confirm{
+		Open:      true,
+		Danger:    true,
+		Label:     "Delete",
+		Title:     p.source.DeleteQuestion(item.Name),
+		Name:      item.Name,
+		Value:     p.deleteValue,
+		Error:     p.deleteError,
+		Busy:      p.busy(),
+		OnInput:   func(_ app.Context, value string) { p.deleteValue = value },
+		OnConfirm: p.commitDelete,
+		OnCancel:  p.cancelDelete,
+	}).Render()
 }
 
 // renderHint is the quiet text of a details pane with nothing to show.
@@ -569,7 +541,7 @@ func (p *Picker) renderFirstCreate() app.UI {
 		p.renderHint("No "+p.source.Plural()+" yet."),
 		app.Div().
 			Style("margin-top", "10px").
-			Body(uiutil.IconButton(iconPlus(), "accent", !p.busy(),
+			Body(uiutil.IconButton(iconPlus(), "ok", !p.busy(),
 				"Create the first "+p.source.Singular(), uiutil.ButtonPage,
 				func(ctx app.Context, _ app.Event) { p.startCreate(ctx) }).
 				Attr("data-picker-action", "1")),
@@ -623,7 +595,7 @@ func (p *Picker) renderCreate() app.UI {
 			Style("gap", "6px").
 			Style("margin-top", "12px").
 			Body(
-				uiutil.Button("Create", "accent", !p.createBusy, "Create the "+p.source.Singular(), uiutil.ButtonPage,
+				uiutil.Button("Create", "ok", !p.createBusy, "Create the "+p.source.Singular(), uiutil.ButtonPage,
 					func(ctx app.Context, _ app.Event) { p.commitCreate(ctx) }),
 				cancel,
 			),

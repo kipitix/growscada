@@ -219,7 +219,7 @@ func (s *Screen) renderDraftRow() app.UI {
 					s.save(ctx)
 				}
 			}),
-		uiutil.IconButton(uiutil.IconSave(), "accent", s.canSave(), saveTitle,
+		uiutil.IconButton(uiutil.IconSave(), "ok", s.canSave(), saveTitle,
 			uiutil.ButtonRow, func(ctx app.Context, e app.Event) { s.save(ctx) }).
 			Attr("data-save-confirm", "true"),
 	}
@@ -288,8 +288,9 @@ func (s *Screen) renderRow(row Row) app.UI {
 		)
 }
 
-// renderName is the saved state's name, or its editor: a field with a tick that
-// saves and a cross that drops the change.
+// renderName is the saved state's name, or its editor: a field with a tick
+// that saves and a cross that drops the change. A click on the name opens the
+// editor and its blur saves it, as the name of a WidgetType does (task 101).
 func (s *Screen) renderName(row Row) app.UI {
 	number := strconv.Itoa(row.Number)
 	if s.renaming == row.Number {
@@ -307,23 +308,30 @@ func (s *Screen) renderName(row Row) app.UI {
 					Style("padding", "2px 4px").
 					OnInput(func(ctx app.Context, e app.Event) {
 						s.renameText = ctx.JSSrc().Get("value").String()
-					}),
-				uiutil.PanelButton(uiutil.IconCheck(), true, "Save the name",
-					func(ctx app.Context, e app.Event) {
-						title := strings.TrimSpace(s.renameText)
-						if title == "" {
-							return
-						}
-						if s.OnRename != nil {
-							s.OnRename(ctx, row.Number, title)
-						}
-						s.renaming, s.renameText = 0, ""
-					}, app.EventScope("rename-ok/"+number)),
-				uiutil.PanelButton(uiutil.IconClose(), true, "Drop the new name",
-					func(ctx app.Context, e app.Event) {
-						s.renaming, s.renameText = 0, ""
+					}).
+					OnBlur(func(ctx app.Context, e app.Event) {
+						s.commitRename(ctx, row)
 						ctx.Update()
-					}, app.EventScope("rename-cancel/"+number)),
+					}),
+				app.Div().
+					Style("display", "flex").
+					Style("align-items", "center").
+					Style("gap", "4px").
+					OnMouseDown(func(ctx app.Context, e app.Event) { e.PreventDefault() }).
+					Body(
+						uiutil.PanelButtonKind(uiutil.IconCheck(), "ok", true, "Save the name",
+							func(ctx app.Context, e app.Event) {
+								s.commitRename(ctx, row)
+								ctx.Update()
+							},
+							app.EventScope("rename-ok/"+number)),
+						uiutil.PanelButton(uiutil.IconClose(), true, "Drop the new name",
+							func(ctx app.Context, e app.Event) {
+								s.cancelRename()
+								ctx.Update()
+							},
+							app.EventScope("rename-cancel/"+number)),
+					),
 			)
 	}
 	return app.Div().
@@ -334,13 +342,46 @@ func (s *Screen) renderName(row Row) app.UI {
 			app.Span().
 				Attr("data-saved-state-title", number).
 				Style("font-size", "13px").
-				Text(row.Title),
-			uiutil.PanelButton(uiutil.IconPencil(), true, "Rename the saved state",
-				func(ctx app.Context, e app.Event) {
-					s.renaming, s.renameText = row.Number, row.Title
+				Style("cursor", "text").
+				Title("Click to rename").
+				Text(row.Title).
+				OnClick(func(ctx app.Context, e app.Event) {
+					s.startRename(row)
 					ctx.Update()
 				}, app.EventScope("rename/"+number)),
+			uiutil.PanelQuietButton(uiutil.IconPencil(), true, "Rename the saved state",
+				func(ctx app.Context, e app.Event) {
+					s.startRename(row)
+					ctx.Update()
+				}, app.EventScope("rename-pencil/"+number)),
 		)
+}
+
+// startRename opens the name of the row for editing; cancelRename drops it.
+// They keep the screen's own state, and their handlers ask for the redraw.
+func (s *Screen) startRename(row Row) {
+	s.renaming, s.renameText = row.Number, row.Title
+}
+
+func (s *Screen) cancelRename() {
+	s.renaming, s.renameText = 0, ""
+}
+
+// commitRename saves the name the row's editor holds: its blur and its tick.
+// An emptied name and the name the saved state already holds send nothing.
+func (s *Screen) commitRename(ctx app.Context, row Row) {
+	if s.renaming != row.Number {
+		return
+	}
+	title := strings.TrimSpace(s.renameText)
+	if title == "" || title == row.Title {
+		s.cancelRename()
+		return
+	}
+	if s.OnRename != nil {
+		s.OnRename(ctx, row.Number, title)
+	}
+	s.renaming, s.renameText = 0, ""
 }
 
 // renderLabels is the saved state's marks: one colored chip per label and the

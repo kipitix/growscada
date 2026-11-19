@@ -69,6 +69,49 @@ func (p *Project) createWidget(ctx app.Context, typeID uuid.UUID, x, y float64) 
 // response states the Draft's new Version; one that does not (a body the
 // client could not read) leaves it unknown, so the known one, now stale, is
 // forgotten and the Scenes are reread.
+// startDeleteWidget opens the modal confirmation of a Widget's removal: a yes
+// or no, since a Widget is one element of the Scene and the trash is beside it
+// (task 101).
+func (p *Project) startDeleteWidget(ctx app.Context, widgetID uuid.UUID) {
+	w, ok := p.findWidget(widgetID)
+	if !ok {
+		return
+	}
+	p.deletingWidgetID = w.ID
+	p.confirm = uiutil.Confirm{
+		Open:      true,
+		Danger:    true,
+		Label:     "Delete",
+		Title:     `Delete the widget "` + w.Name + `"?`,
+		OnConfirm: p.commitDeleteWidget,
+		OnCancel:  p.cancelDeleteWidget,
+	}
+	ctx.Update()
+}
+
+// cancelDeleteWidget closes the confirmation without a request.
+func (p *Project) cancelDeleteWidget(ctx app.Context) {
+	p.deletingWidgetID = uuid.Nil
+	p.confirm = uiutil.Confirm{}
+	ctx.Update()
+}
+
+// commitDeleteWidget removes the Widget once Delete is pressed: the confirmation
+// asks no name, a Widget being one element of the Scene.
+func (p *Project) commitDeleteWidget(ctx app.Context) {
+	if p.deletingWidgetID == uuid.Nil {
+		return
+	}
+	if _, ok := p.findWidget(p.deletingWidgetID); !ok {
+		p.cancelDeleteWidget(ctx)
+		return
+	}
+	widgetID := p.deletingWidgetID
+	p.deletingWidgetID = uuid.Nil
+	p.confirm = uiutil.Confirm{}
+	p.deleteWidget(ctx, widgetID)
+}
+
 func (p *Project) deleteWidget(ctx app.Context, widgetID uuid.UUID) {
 	if p.waitMoves(ctx, func(ctx app.Context) { p.deleteWidget(ctx, widgetID) }) {
 		return

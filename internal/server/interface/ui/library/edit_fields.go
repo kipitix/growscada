@@ -71,6 +71,8 @@ func (l *Library) clearPortForm() {
 	l.newPortName = ""
 	l.newPortDesc = ""
 	l.newPortType = ""
+	l.addingPort = false
+	l.deletingPort = -1
 }
 
 // mergeSelected updates each editor field that still holds the old server value.

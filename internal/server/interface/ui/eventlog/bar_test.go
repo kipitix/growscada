@@ -94,3 +94,35 @@ func TestForProject(t *testing.T) {
 		}
 	}
 }
+
+// TestRenderEntry_OneLineNeverOverlaps: the text of an entry is cut with an
+// ellipsis, never wrapped: the row is exactly 22 px tall, so a message longer
+// than a phone's width cannot grow over the row below (task 101).
+func TestRenderEntry_OneLineNeverOverlaps(t *testing.T) {
+	b := &Bar{}
+	html := app.HTMLString(b.renderEntry(logEntry{
+		Time:     "12:00:00",
+		Category: allCategories[0],
+		Text:     strings.Repeat("a long message of the server ", 20),
+	}))
+	for _, want := range []string{
+		"height:22px",
+		"overflow:hidden",
+		"text-overflow:ellipsis",
+		"white-space:nowrap",
+		"min-width:0",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the entry lacks %q: %s", want, html)
+		}
+	}
+}
+
+// TestRenderFilters_WrapOnAPhone: the category pills wrap instead of running
+// under the panel's edge on a narrow screen (task 101).
+func TestRenderFilters_WrapOnAPhone(t *testing.T) {
+	b := &Bar{filters: map[category]bool{}}
+	if html := app.HTMLString(b.renderFilters()); !strings.Contains(html, "flex-wrap:wrap") {
+		t.Errorf("the filters do not wrap: %s", html)
+	}
+}

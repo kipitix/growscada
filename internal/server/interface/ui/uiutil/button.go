@@ -42,6 +42,10 @@ func Button(text, kind string, enabled bool, title string, layout ButtonLayout, 
 func IconButton(icon app.UI, kind string, enabled bool, title string, layout ButtonLayout, onClick func(app.Context, app.Event), options ...app.EventOption) app.HTMLButton {
 	return button(kind, enabled, title, layout, icon, onClick, options...).
 		Attr("aria-label", title).
+		// data-gs-icon gives every square action the one size of the app (task
+		// 101): the theme's rule states it, so the size does not drift between
+		// the panel, a field and a page.
+		Attr("data-gs-icon", "1").
 		Style("display", "inline-flex").
 		Style("align-items", "center").
 		Style("justify-content", "center").
@@ -123,14 +127,28 @@ func BarDivider() app.UI {
 		Style("background", "var(--border)")
 }
 
-// PanelButton is an icon action of a mode's panel (task 84): a 28 px square
+// PanelButton is an icon action of a mode's panel (task 84): a 30 px square
 // whose icon is the whole face and whose title is its accessible name, so the
-// panel of the Library and the Project reads the same in both modes.
+// panel of the Library and the Project reads the same in both modes. The size
+// is the one every action of the app shares (task 101).
 func PanelButton(icon app.UI, enabled bool, title string, onClick func(app.Context, app.Event), options ...app.EventOption) app.HTMLButton {
-	return IconButton(icon, "", enabled, title, ButtonBar, onClick, options...).
-		Style("width", "28px").
-		Style("height", "28px").
+	return PanelButtonKind(icon, "", enabled, title, onClick, options...)
+}
+
+// PanelButtonKind is PanelButton in another palette: "accent" marks the page or
+// the screen the mode is on, "ghost" is a quiet mark beside a field and "ok"
+// one that applies a change (task 101).
+func PanelButtonKind(icon app.UI, kind string, enabled bool, title string, onClick func(app.Context, app.Event), options ...app.EventOption) app.HTMLButton {
+	return IconButton(icon, kind, enabled, title, ButtonBar, onClick, options...).
+		Style("width", "30px").
+		Style("height", "30px").
 		Style("flex-shrink", "0")
+}
+
+// PanelQuietButton is a panel action without a frame or a colour: the pencil of
+// a field edited in place and the cross that drops the change (task 101).
+func PanelQuietButton(icon app.UI, enabled bool, title string, onClick func(app.Context, app.Event), options ...app.EventOption) app.HTMLButton {
+	return PanelButtonKind(icon, "ghost", enabled, title, onClick, options...)
 }
 
 // button renders one action around the content it shows.
@@ -138,24 +156,31 @@ func button(kind string, enabled bool, title string, layout ButtonLayout, conten
 	border, bg, fg := buttonColors(kind)
 	b := app.Button().
 		Title(title).
+		Attr("data-gs-button", "1").
 		Style("border", "1px solid "+border).
 		Style("border-radius", "4px").
 		Style("background", bg).
 		Style("color", fg).
+		Style("box-sizing", "border-box").
 		Body(content)
 	dimmed := "0.5"
+	// One metric for every action of the app (task 101): the same height and
+	// type size in a panel, a dialog and a row, so a row of buttons reads as
+	// one instrument. The layout only says where the button sits and how wide
+	// it may grow.
+	b = b.Style("min-height", "30px").Style("font-size", "12px").Style("line-height", "1.2")
 	switch layout {
 	case ButtonBar:
-		b = b.Style("padding", "2px 9px").Style("font-size", "12px")
+		b = b.Style("padding", "2px 8px")
 		dimmed = "0.4"
 	case ButtonSmall:
-		b = b.Style("flex", "1").Style("padding", "4px 0").Style("font-size", "13px")
+		b = b.Style("flex", "1").Style("padding", "2px 8px")
 		dimmed = "0.4"
 	case ButtonRow:
-		b = b.Style("padding", "1px 7px").Style("font-size", "11px")
+		b = b.Style("padding", "2px 8px")
 		dimmed = "0.4"
 	default:
-		b = b.Style("padding", "3px 10px").Style("font-size", "12px")
+		b = b.Style("padding", "2px 10px")
 	}
 	if !enabled {
 		return b.Style("opacity", dimmed).Style("cursor", "default").Disabled(true)
@@ -164,12 +189,17 @@ func button(kind string, enabled bool, title string, layout ButtonLayout, conten
 }
 
 // buttonColors is the palette of a button: its border, background and text.
-// kind "accent", "error" or anything else for the neutral one.
+// accent is the blue of the place shown and of the way forward, ok the green of
+// an action that adds, saves or applies a change, error the red of a
+// destructive one, ghost a quiet mark and anything else the neutral button of
+// the way back and of Cancel (ADR 0027).
 func buttonColors(kind string) (border, bg, fg string) {
 	border, bg, fg = "var(--border-input)", "var(--bg-hover)", "var(--text)"
 	switch kind {
 	case "accent":
 		border, bg, fg = "var(--accent-border)", "var(--accent-bg)", "var(--accent)"
+	case "ok":
+		border, bg, fg = "var(--ok-border)", "var(--ok-bg)", "var(--ok)"
 	case "error":
 		border, bg, fg = "var(--error-border)", "var(--error-bg)", "var(--error)"
 	case "ghost":

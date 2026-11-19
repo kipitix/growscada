@@ -1,0 +1,106 @@
+# The UI reads as one instrument
+
+The modes have grown one screen at a time, and each screen brought its own
+metrics: a panel button was 28 px and a dialog's 30–34 px, the pencil of a field
+was grey in one place and framed in another, the way forward was the accent blue
+while the way back was dark as the text, and an action that adds something was
+the same blue as the page it sits on. A person learns the app once per screen
+instead of once per app. This ADR fixes the conventions the UI follows from now
+on; it changes no API, no contract and no domain rule (ADR 0011, ADR 0024).
+
+The decision is dated 2026-11-17 (task 101).
+
+## Decision
+
+- **One editor page, one place for its parts.** The Library's editor shows the
+  list of WidgetTypes, the workspace of the selected type and its preview on one
+  page: the list on the left (a fixed column), the details of the selected type
+  or the screen it opened in the middle, the preview on the right. A phone shows
+  one column at a time — the list, then the workspace — and the way back returns
+  to the list. On a phone the workspace scrolls as one column: the preview strip
+  goes by with the fields, so the bottom of a screen is always reachable. A
+  selected row always has its details beside it: there is no "selected but
+  nothing shown" state.
+- **The screens of a type are icon tabs, and tabs are levels of the navigation
+  line.** One row of icon toggles sits in the panel after a divider: Details,
+  HTML Template, Script, Input Ports, Input Data, each with its name as the hover
+  and accessible text. The screen shown lights its tab with the accent blue, the
+  screen is named in the navigation line above the type — `Details` included, so
+  every screen names its place — and a tab pressed while the saved states cover
+  the editor closes them first. The saved states and a screen never shine
+  together: while the history covers the editor no tab is lit, and its own
+  button alone is.
+- **One palette of actions, wherever a button sits.**
+  - **Green** (`--ok`, `--ok-bg`, `--ok-border`) — an action that adds, saves or
+    applies a change: Create, Add, Save, Import/Switch, the tick of a field.
+  - **Blue** (`--accent`) — the place shown and the way forward: the tab and the
+    page the mode is on, `Open`, `Deploy`.
+  - **The default button** — the way back and the cross that drops a change: the
+    panel's arrow, Cancel, ✕; never the pale ghost, which belongs to the pencil
+    of an edit alone.
+  - **Red** (`--error`) — a destructive action: Delete, which is the danger block
+    below the fields of a page — a line, a trash icon, and the confirmation that
+    asks for the name typed exactly, as the selection page's is.
+  - **Ghost** — a quiet mark beside a field: the pencil of an edit.
+- **One metric for buttons.** Every action has the same size — 30 px and a
+  12 px type on a desktop screen, 44 px on a phone — in a panel, in a dialog and
+  in a row, and a square icon is exactly that square. The theme states the size
+  with `!important`, so no screen can keep a metric of its own; a layout only
+  says where the button sits and whether it may grow.
+- **An addition opens a row.** The green square "+" of a screen's head opens
+  the row a new entry is typed into; its green tick adds it and its neutral
+  cross drops the row without a request; the row closes as soon as the tick sends
+  the entry, a refusal of the server opening it again with the text kept. The rows already there end in the red
+  trash that asks for their name before they go, so adding and removing a row
+  never share one pair of buttons.
+- **A confirmation is a modal window, and every deletion asks for the name.**
+  An action that must be confirmed dims the page behind a dark backdrop and
+  shows a centered window: the question, the longer explanation, and the
+  Confirm and Cancel buttons. No confirmation uses the browser's `confirm()` and
+  none is a panel pushed into the page. A destructive one adds the instruction
+  to type the entity's name and its field for a whole entity — a Library and a
+  Project of the selection pages, a WidgetType, a Label, a Tag and a Scene — and
+  a name that does not match sends nothing and keeps the window open. An element
+  of a page, a Widget of a Scene or an input port of a type, is one row of it:
+  its window asks a yes or no, still with the Delete and Cancel buttons.
+  The loads and the Deploy that replace something confirmed the same way, and a
+  forward action's Confirm is blue, a change's green, a deletion's red.
+- **A field is edited in place.** A click on the name, the description, the code
+  or a saved state's title opens the editor at once (the pencil opens it too);
+  the blur applies the change, the green tick applies it as well, the grey cross
+  or `Esc` drops it. A field left as the server has it sends nothing and no
+  screen has an Apply button.
+- **Code is read until it is edited.** The HTML template and the script show
+  their text in a read-only block with the pencil; the pencil or a click on the
+  block opens the editor, whose blur, `Ctrl`/`Cmd+Enter` or tick writes it.
+- **Unsaved changes are a dot, not a sentence.** The saved-states button of the
+  panel carries a yellow dot while the Draft has changes its saved states do not
+  hold; no line of text repeats it.
+- **The panel's order is fixed.** Left to right: the way back, `Undo`, `Redo`,
+  the saved states, a divider, then the screens of the entity — the icon tabs of
+  the Library and the pages of the Project. A panel button that shows a page is
+  blue while that page is shown.
+- **The app fills the viewport the phone shows.** The root, `html` and `body`
+  take the dynamic viewport height (`100dvh`) with the static `100vh` as the
+  fallback, so a mobile browser's address bar or toolbar never hides the bottom
+  of the app — the events bar included — whatever the person's browser draws.
+- **The navigation line never paints over its neighbours.** It takes the width
+  left between the burger and the theme toggle and each step truncates with an
+  ellipsis on a desktop screen; a phone wraps the chain onto a second line
+  instead, so no level of the place shown loses its name. The theme toggle and
+  the burger keep their size.
+- **The conventions are UI rules, not domain rules.** They add no Version, no
+  event, no DraftChange and no setting: a palette and a metric state nothing a
+  ProjectFile, a saved state or a Deployment carries (ADR 0011, ADR 0016).
+
+## Consequences
+
+- A new mode or screen follows the palette and the metric without asking; a
+  review says "green for a change, blue for where you are" instead of arguing
+  about a colour.
+- The colors live in the theme (`root.go`: `--ok` in both themes) and the
+  palette in `uiutil.buttonColors`; a screen does not paint its own action.
+- The Library's editor and the Project's pages read alike: tabs that light the
+  place shown, a panel that does not move, a preview beside the work.
+- The UI keeps no dark-only or light-only action: green and blue are chosen to
+  be legible in both themes.

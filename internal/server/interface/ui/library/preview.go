@@ -119,13 +119,12 @@ func (p *previewPane) Render() app.UI {
 // ── The panel ────────────────────────────────────────────────────────────────
 
 // renderTypeSplit is the workspace of a screen beside its preview (task 95,
-// task 96): the two panes of a desktop screen, and on a phone the strip above
-// the workspace. Every screen of the type draws its content through it, so the
-// preview is one panel and not one per screen.
+// task 96, task 101): the middle and the right column of a desktop editor, and
+// on a phone the strip above the workspace. Every screen of the type draws its
+// content through it, so the preview is one panel and not one per screen.
 func (l *Library) renderTypeSplit(content app.UI) app.UI {
 	return app.Div().
-		Attr("data-type-page", "true").
-		Attr("data-type-split", "true").
+		Attr("data-type-split", "1").
 		OnMouseMove(func(ctx app.Context, e app.Event) {
 			if !l.preview.resizing {
 				return
@@ -148,7 +147,7 @@ func (l *Library) renderTypeSplit(content app.UI) app.UI {
 		OnMouseUp(func(ctx app.Context, _ app.Event) {
 			l.endPreviewResize(ctx)
 		}).
-		Body(app.Style().Text(libraryCSS), content, l.renderPreviewDivider(), l.renderPreviewPanel())
+		Body(content, l.renderPreviewDivider(), l.renderPreviewPanel())
 }
 
 // renderPreviewDivider is the border a desktop drag resizes the preview by.
@@ -195,7 +194,8 @@ func (l *Library) renderPreviewPanel() app.UI {
 					uiutil.Button(chevron, "", true,
 						"Fold the preview", uiutil.ButtonPage,
 						func(ctx app.Context, _ app.Event) { l.togglePreview(ctx) }).
-						Attr("data-type-preview-toggle", "1"),
+						Attr("data-type-preview-toggle", "1").
+						Attr("data-gs-icon", "1"),
 				),
 			app.Div().
 				Attr("data-type-preview-body", "1").

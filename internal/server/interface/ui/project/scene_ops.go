@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -48,19 +49,29 @@ func (p *Project) createScene(ctx app.Context) {
 	}, func(ctx app.Context, err error) { p.rejectedDraftWrite(ctx, err, p.loadScenes) })
 }
 
-// confirmDeleteScene fetches the scene's widget count so the confirmation
-// dialog can warn the user how much they are about to delete along with the
-// scene, then deletes it if they confirm.
+// confirmDeleteScene reads the scene's widget count and opens its confirmation:
+// the question names the scene and warns how much goes with it, and the name is
+// typed there, as it is on every page (task 101).
 func (p *Project) confirmDeleteScene(ctx app.Context, sceneID uuid.UUID, sceneName string) {
 	confirm := func(ctx app.Context, widgetCount int) {
-		message := fmt.Sprintf("Delete scene %q?", sceneName)
+		title := fmt.Sprintf(`Delete the scene "%s"?`, sceneName)
+		message := "The scene and everything on it go for good."
 		if widgetCount > 0 {
-			message = fmt.Sprintf("Scene %q contains %d widget(s). Delete the scene and all of its widgets?", sceneName, widgetCount)
+			message = fmt.Sprintf("The scene holds %d widget(s); they go with it.", widgetCount)
 		}
-		if !app.Window().Call("confirm", message).Bool() {
-			return
+		p.deletingSceneID = sceneID
+		p.confirm = uiutil.Confirm{
+			Open:      true,
+			Danger:    true,
+			Label:     "Delete",
+			Title:     title,
+			Message:   message,
+			Name:      sceneName,
+			OnInput:   func(_ app.Context, value string) { p.confirm.Value = value },
+			OnConfirm: p.commitDeleteScene,
+			OnCancel:  p.cancelDeleteScene,
 		}
-		p.deleteScene(ctx, sceneID)
+		ctx.Update()
 	}
 	callContent(p, func(c context.Context, content *apiclient.ProjectClient) ([]apiv0.WidgetResponse, error) {
 		return content.ListWidgets(c, sceneID)
@@ -69,6 +80,35 @@ func (p *Project) confirmDeleteScene(ctx app.Context, sceneID uuid.UUID, sceneNa
 	}, func(ctx app.Context, err error) {
 		confirm(ctx, -1) // unknown
 	})
+}
+
+// cancelDeleteScene closes the confirmation without a request.
+func (p *Project) cancelDeleteScene(ctx app.Context) {
+	p.deletingSceneID = uuid.Nil
+	p.confirm = uiutil.Confirm{}
+	ctx.Update()
+}
+
+// commitDeleteScene removes the scene once its name is typed: the server is
+// asked only then, and a name that does not match keeps the confirmation open.
+func (p *Project) commitDeleteScene(ctx app.Context) {
+	if p.deletingSceneID == uuid.Nil {
+		return
+	}
+	sc, ok := p.findScene(p.deletingSceneID)
+	if !ok {
+		p.cancelDeleteScene(ctx)
+		return
+	}
+	if strings.TrimSpace(p.confirm.Value) != sc.Name {
+		p.confirm.Error = "The name does not match"
+		ctx.Update()
+		return
+	}
+	sceneID := p.deletingSceneID
+	p.deletingSceneID = uuid.Nil
+	p.confirm = uiutil.Confirm{}
+	p.deleteScene(ctx, sceneID)
 }
 
 func (p *Project) deleteScene(ctx app.Context, sceneID uuid.UUID) {

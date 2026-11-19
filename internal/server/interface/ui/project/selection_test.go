@@ -179,7 +179,7 @@ func TestPropertiesPanel_SeveralSelectedShowsTheSummary(t *testing.T) {
 	if !contains(html, "2 widgets selected") {
 		t.Errorf("the summary is missing: %s", html)
 	}
-	for _, unwanted := range []string{"Delete Widget", "Position (px)", "Port Bindings"} {
+	for _, unwanted := range []string{`data-widget-danger`, "Position (px)", "Port Bindings"} {
 		if contains(html, unwanted) {
 			t.Errorf("a group selection shows %q: %s", unwanted, html)
 		}
@@ -189,7 +189,7 @@ func TestPropertiesPanel_SeveralSelectedShowsTheSummary(t *testing.T) {
 	}
 
 	f.p.selectOnly(f.p.compoCtx, ids[0])
-	if !contains(app.HTMLString(f.p.renderPropertiesPanel()), "Delete Widget") {
+	if !contains(app.HTMLString(f.p.renderPropertiesPanel()), `data-widget-danger="1"`) {
 		t.Error("the single selection has no editors")
 	}
 }
@@ -199,7 +199,7 @@ func TestPropertiesPanel_NoSelectionShowsTheScene(t *testing.T) {
 	f.p.clearWidgetSelection(f.p.compoCtx)
 
 	html := app.HTMLString(f.p.renderPropertiesPanel())
-	if contains(html, "Delete Widget") {
+	if contains(html, `data-widget-danger`) {
 		t.Errorf("no selection shows widget editors: %s", html)
 	}
 	if !contains(html, "Background HTML") {

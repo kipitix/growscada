@@ -258,7 +258,7 @@ func TestDiscard_AnotherTabsDiscardClearsTheIndicator(t *testing.T) {
 	if f.l.hasUnsavedChanges() {
 		t.Errorf("the indicator stays after another tab's Discard")
 	}
-	if html := app.HTMLString(f.l.renderUnsavedIndicator()); strings.Contains(html, "data-saved-state-unsaved") {
+	if html := app.HTMLString(f.l.renderSaveButton()); strings.Contains(html, "data-saved-state-unsaved") {
 		t.Errorf("the header still marks unsaved changes: %s", html)
 	}
 }

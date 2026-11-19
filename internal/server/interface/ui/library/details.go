@@ -35,6 +35,25 @@ const (
 	screenInputData  typeScreen = "input_data"
 )
 
+// screenName is the name of a screen of the type in the navigation line and on
+// its tab (task 101): the details are the type's own level, named as well, so
+// the chain reads the same on every screen.
+func screenName(screen typeScreen) string {
+	switch screen {
+	case screenDetails:
+		return "Details"
+	case screenHTML:
+		return "HTML Template"
+	case screenScript:
+		return "Script"
+	case screenInputPorts:
+		return "Input Ports"
+	case screenInputData:
+		return "Input Data"
+	}
+	return ""
+}
+
 // previewState is the live preview panel's own state: its width on a desktop
 // screen, whether a phone shows its strip collapsed, and the drag of the
 // border between the workspace and the panel.
@@ -48,17 +67,32 @@ type previewState struct {
 
 // ── Screens ──────────────────────────────────────────────────────────────────
 
-// enterScreen opens the screen of the open type. The screens add no step to
-// the navigation chain (task 96), so the trail above stays the type's own.
+// enterScreen opens the screen of the type shown, dropping the drafts of the
+// screen left. The screen is a level of the navigation line above the type
+// (task 101).
 func (l *Library) enterScreen(ctx app.Context, screen typeScreen) {
-	if l.selectedID == uuid.Nil {
+	if !l.typeShown() || l.screen == screen {
 		return
 	}
 	l.resetTypeEdits()
 	l.screen = screen
+	l.onScreen()
 	if l.mounted {
 		ctx.Update()
 	}
+}
+
+// openTypeScreen is the press of a tab (task 101): the saved states close if
+// they cover the editor, and the screen opens with the list and the preview
+// still beside it.
+func (l *Library) openTypeScreen(ctx app.Context, screen typeScreen) {
+	if !l.typeShown() {
+		return
+	}
+	if l.historyScreen {
+		l.closeHistory()
+	}
+	l.enterScreen(ctx, screen)
 }
 
 // closeScreen returns from a screen to the details: the panel's arrow when it
@@ -69,21 +103,22 @@ func (l *Library) closeScreen() {
 	}
 	l.screen = screenDetails
 	l.resetTypeEdits()
+	l.onScreen()
 	if l.mounted {
 		l.compoCtx.Update()
 	}
 }
 
 // resetTypeEdits drops the drafts of the type shown: an open field, its
-// refusal, the delete confirmation and the refusals of the screens. They belong
-// to the screen and the type they were opened on, never to the one shown next
-// (task 82, task 95, task 97).
+// refusal and the refusals of the screens. They belong to the screen and the
+// type they were opened on, never to the one shown next (task 82, task 95, task
+// 97).
 func (l *Library) resetTypeEdits() {
 	l.editingID, l.editingName, l.nameError = uuid.Nil, "", ""
 	l.descEditing, l.descValue, l.descError = false, "", ""
 	l.sizeError = ""
 	l.htmlError, l.scriptError, l.portsError = "", "", ""
-	l.deleting, l.deleteValue, l.deleteError = false, "", ""
+	l.editingCode = ""
 }
 
 // ── The name ─────────────────────────────────────────────────────────────────
@@ -92,7 +127,6 @@ func (l *Library) resetTypeEdits() {
 func (l *Library) startEditing(id uuid.UUID, currentName string) {
 	l.editingID, l.editingName, l.nameError = id, currentName, ""
 	l.descEditing, l.descValue, l.descError = false, "", ""
-	l.deleting, l.deleteValue, l.deleteError = false, "", ""
 }
 
 // commitEdit writes the name field: Enter or a blur. An unchanged name is no
@@ -148,7 +182,6 @@ func (l *Library) startDescriptionEdit(ctx app.Context) {
 	}
 	l.editingID, l.editingName, l.nameError = uuid.Nil, "", ""
 	l.descEditing, l.descValue, l.descError = true, it.Description, ""
-	l.deleting, l.deleteValue, l.deleteError = false, "", ""
 	ctx.Update()
 }
 
@@ -240,21 +273,33 @@ func (l *Library) revertSize(ctx app.Context) {
 
 // ── Delete ───────────────────────────────────────────────────────────────────
 
-// startDelete opens the delete confirmation of the open type: its name is
-// typed exactly, so a slip removes nothing (task 82, task 95).
+// startDelete opens the modal confirmation of the open type: its name is typed
+// exactly, so a slip removes nothing (task 82, task 95, task 101).
 func (l *Library) startDelete(ctx app.Context) {
-	if l.selectedID == uuid.Nil || l.savingField {
+	it, ok := l.findItem(l.selectedID)
+	if !ok || l.savingField {
 		return
 	}
 	l.editingID, l.editingName, l.nameError = uuid.Nil, "", ""
 	l.descEditing, l.descValue, l.descError = false, "", ""
-	l.deleting, l.deleteValue, l.deleteError = true, "", ""
+	l.deletingTypeID = it.ID
+	l.confirm = uiutil.Confirm{
+		Open:      true,
+		Danger:    true,
+		Label:     "Delete",
+		Title:     `Delete the Widget type "` + it.Name + `"?`,
+		Name:      it.Name,
+		OnInput:   func(_ app.Context, value string) { l.confirm.Value = value },
+		OnConfirm: l.commitDelete,
+		OnCancel:  l.cancelDelete,
+	}
 	ctx.Update()
 }
 
 // cancelDelete closes the confirmation without a request.
 func (l *Library) cancelDelete(ctx app.Context) {
-	l.deleting, l.deleteValue, l.deleteError = false, "", ""
+	l.deletingTypeID = uuid.Nil
+	l.confirm = uiutil.Confirm{}
 	ctx.Update()
 }
 
@@ -262,20 +307,21 @@ func (l *Library) cancelDelete(ctx app.Context) {
 // only then. A name that does not match keeps the confirmation open with the
 // text (task 95).
 func (l *Library) commitDelete(ctx app.Context) {
-	if !l.deleting || l.savingField {
+	if !l.confirm.Open || l.savingField {
 		return
 	}
-	it, ok := l.findItem(l.selectedID)
+	it, ok := l.findItem(l.deletingTypeID)
 	if !ok {
 		l.cancelDelete(ctx)
 		return
 	}
-	if strings.TrimSpace(l.deleteValue) != it.Name {
-		l.deleteError = "The name does not match"
+	if strings.TrimSpace(l.confirm.Value) != it.Name {
+		l.confirm.Error = "The name does not match"
 		ctx.Update()
 		return
 	}
-	l.deleting, l.deleteValue, l.deleteError = false, "", ""
+	l.deletingTypeID = uuid.Nil
+	l.confirm = uiutil.Confirm{}
 	l.deleteItem(ctx)
 }
 

@@ -94,17 +94,11 @@ func (p *Project) renderSceneTabs() app.UI {
 						OnDblClick(func(ctx app.Context, e app.Event) {
 							p.startEditingScene(sc.ID, sc.Name)
 						}, app.EventScope(scope)),
-					app.Span().
-						Style("cursor", "pointer").
-						Style("font-size", "14px").
-						Style("line-height", "1").
-						Style("color", "var(--text-muted)").
-						Style("padding", "0 1px").
-						Text("×").
-						OnClick(func(ctx app.Context, e app.Event) {
+					uiutil.DeleteIconButton("Delete the scene", true,
+						func(ctx app.Context, e app.Event) {
 							e.Call("stopPropagation")
 							p.confirmDeleteScene(ctx, sc.ID, sc.Name)
-						}, app.EventScope(scope)),
+						}, app.EventScope(scope+"/delete")),
 				)
 		}
 

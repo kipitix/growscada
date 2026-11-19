@@ -580,7 +580,12 @@ func (r *Root) renderNavigation() app.UI {
 	body := make([]app.UI, 0, len(steps)*2)
 	for i, step := range steps {
 		if i > 0 {
-			body = append(body, app.Span().Style("color", "var(--text-muted)").Text(middleDot))
+			// The separators never shrink: a shrunken dot would glue two steps
+			// into one word on a phone (task 101).
+			body = append(body, app.Span().
+				Style("color", "var(--text-muted)").
+				Style("flex-shrink", "0").
+				Text(middleDot))
 		}
 		body = append(body, r.renderNavigationStep(step))
 	}
@@ -592,7 +597,9 @@ func (r *Root) renderNavigation() app.UI {
 		Title(text).
 		Style("display", "flex").
 		Style("align-items", "center").
+		Style("flex", "1 1 auto").
 		Style("min-width", "0").
+		Style("white-space", "nowrap").
 		// A chain longer than the row — the Library's four levels on a phone —
 		// is cut here, not left to paint over the theme toggle (task 93).
 		Style("overflow", "hidden").
@@ -613,7 +620,11 @@ func (r *Root) renderNavigationStep(step navStep) app.UI {
 		Style("font-size", "13px").
 		Style("font-weight", "600").
 		// A long chain shrinks instead of overflowing its row; the place shown
-		// gives its text away first, so the levels above keep their names.
+		// gives its text away first, so the levels above keep their names, and
+		// every step ends in an ellipsis rather than in a cut letter.
+		Style("display", "inline-flex").
+		Style("align-items", "center").
+		Style("overflow", "hidden").
 		Style("flex-shrink", "1").
 		Style("min-width", "0").
 		Style("user-select", "none")
@@ -625,6 +636,8 @@ func (r *Root) renderNavigationStep(step navStep) app.UI {
 		b = b.Style("cursor", "pointer").OnClick(step.onClick)
 	}
 	return b.Body(app.Span().
+		Style("display", "block").
+		Style("min-width", "0").
 		Style("overflow", "hidden").
 		Style("text-overflow", "ellipsis").
 		Style("white-space", "nowrap").

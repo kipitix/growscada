@@ -192,7 +192,7 @@ func TestPage_DeleteAsksFirst(t *testing.T) {
 
 	f.d.startDelete(row)
 	html := f.html()
-	if !strings.Contains(html, `data-label-delete-confirm-panel`) {
+	if !strings.Contains(html, `data-confirm-dialog`) {
 		t.Fatalf("the confirmation is not open: %s", html)
 	}
 	if !strings.Contains(html, "Ready") || !strings.Contains(html, "0 saved states") {
@@ -202,6 +202,23 @@ func TestPage_DeleteAsksFirst(t *testing.T) {
 		t.Fatalf("the label is gone before the confirmation")
 	}
 
+	// The name is typed, as on every page: a wrong one deletes nothing.
+	f.d.deleteValue = "Reade"
+	f.d.commitDelete(f.d.compoCtx)
+	f.e.ConsumeAll()
+	if f.d.deleteError == "" {
+		t.Fatalf("a wrong name said nothing")
+	}
+	stored := false
+	for _, l := range f.labels() {
+		if l.ID == row.ID {
+			stored = true
+		}
+	}
+	if !stored {
+		t.Fatal("a wrong name deleted the label")
+	}
+	f.d.deleteValue = "Ready"
 	f.d.commitDelete(f.d.compoCtx)
 	f.e.ConsumeAll()
 	for _, l := range f.labels() {

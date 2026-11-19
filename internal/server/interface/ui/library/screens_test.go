@@ -32,10 +32,37 @@ func TestScreens_FieldsCarryTickAndCrossAndNoApplyButton(t *testing.T) {
 		if strings.Contains(html, ">Apply<") {
 			t.Errorf("the %q screen has an Apply button", screen)
 		}
-		if screen != screenInputData {
-			if !strings.Contains(html, `data-type-edit-ok="1"`) || !strings.Contains(html, `data-type-edit-cancel="1"`) {
-				t.Errorf("the %q screen's field has no tick and cross: %s", screen, html)
+		switch screen {
+		case screenHTML, screenScript:
+			// The code is read in place: its pencil opens the editor, which
+			// then carries the tick and the cross (task 101).
+			if !strings.Contains(html, `data-type-code-edit="`+string(screen)+`"`) {
+				t.Errorf("the %q screen has no pencil to edit its code", screen)
 			}
+			if strings.Contains(html, `data-type-edit-ok="1"`) {
+				t.Errorf("the %q screen opens its editor before the pencil is pressed", screen)
+			}
+			f.l.startCodeEdit(f.l.compoCtx, screen)
+			html = app.HTMLString(f.l.Render())
+			if !strings.Contains(html, `data-type-edit-ok="1"`) || !strings.Contains(html, `data-type-edit-cancel="1"`) {
+				t.Errorf("the %q editor has no tick and cross: %s", screen, html)
+			}
+		case screenInputPorts:
+			// The head has the "+" alone: the tick and the cross belong to the
+			// row a new port is typed into (task 101).
+			if strings.Contains(html, `data-type-edit-ok="1"`) {
+				t.Errorf("the ports screen keeps the head's tick: %s", html)
+			}
+			if !strings.Contains(html, `data-type-port-add-open="1"`) {
+				t.Errorf("the ports screen has no way to add a port: %s", html)
+			}
+			f.l.startAddPort(f.l.compoCtx)
+			html = app.HTMLString(f.l.Render())
+			if !strings.Contains(html, `data-type-port-add-button="1"`) ||
+				!strings.Contains(html, `data-type-port-add-cancel="1"`) {
+				t.Errorf("the new port's row has no tick and cross: %s", html)
+			}
+			f.l.cancelAddPort(f.l.compoCtx)
 		}
 	}
 }
@@ -222,9 +249,9 @@ func TestScreens_UndoStopsTheWholeFieldAndKeepsTheScreen(t *testing.T) {
 	if got := f.l.edit.html; got != "<div></div>" {
 		t.Errorf("the editor after the undo holds %q, want the server's template", got)
 	}
-	if f.l.screen != screenHTML || f.l.selectedID != id || !f.l.detailsScreen {
-		t.Errorf("the undo left screen %q of type %v (open: %v), want the same screen",
-			f.l.screen, f.l.selectedID, f.l.detailsScreen)
+	if f.l.screen != screenHTML || f.l.selectedID != id || !f.l.typeShown() {
+		t.Errorf("the undo left screen %q of type %v (shown: %v), want the same screen",
+			f.l.screen, f.l.selectedID, f.l.typeShown())
 	}
 
 	f.l.redoDraftChange(f.l.compoCtx)
@@ -461,5 +488,102 @@ func TestScreens_HeaderStaysOnEveryScreen(t *testing.T) {
 				t.Errorf("the %q screen's header lacks %q", screen, want)
 			}
 		}
+	}
+}
+
+// TestScreens_CodeIsReadUntilItsPencil: the template and the script are read in
+// place — no textarea, no tick — until their pencil or the code itself opens the
+// editor, and a blur of unchanged text puts the screen back to reading (task
+// 101).
+func TestScreens_CodeIsReadUntilItsPencil(t *testing.T) {
+	f, _ := selected(t)
+	f.l.enterScreen(f.l.compoCtx, screenHTML)
+	f.run()
+
+	html := app.HTMLString(f.l.Render())
+	if !strings.Contains(html, `data-type-code-read="html"`) || strings.Contains(html, `id="html-template"`) {
+		t.Fatalf("the template is not read in place: %s", html)
+	}
+	if strings.Contains(html, `data-type-edit-ok="1"`) {
+		t.Fatal("the tick stands before the editor is opened")
+	}
+
+	f.l.startCodeEdit(f.l.compoCtx, screenHTML)
+	f.run()
+	html = app.HTMLString(f.l.Render())
+	if !strings.Contains(html, `id="html-template"`) || !strings.Contains(html, `data-type-edit-ok="1"`) {
+		t.Fatalf("the pencil did not open the editor: %s", html)
+	}
+
+	f.l.commitCodeField(f.l.compoCtx, screenHTML)
+	f.run()
+	f.noToasts()
+	if f.l.editingCode != "" {
+		t.Errorf("an unchanged template left the editor open (%q)", f.l.editingCode)
+	}
+	if html = app.HTMLString(f.l.Render()); !strings.Contains(html, `data-type-code-read="html"`) {
+		t.Errorf("the screen does not read the template again: %s", html)
+	}
+}
+
+// TestScreens_PortsAreAddedFromThePlusAndRemovedByTheTrash: the head carries
+// the "+" alone, which opens the row a port is typed into — its tick adds it,
+// its cross drops the row — and a declared port ends in the red trash whose
+// confirmation is a yes or no (task 101).
+func TestScreens_PortsAreAddedFromThePlusAndRemovedByTheTrash(t *testing.T) {
+	f, id := selected(t) // one port: value (integer)
+	f.l.enterScreen(f.l.compoCtx, screenInputPorts)
+	f.run()
+
+	html := app.HTMLString(f.l.Render())
+	for _, want := range []string{`data-type-port-add-open="1"`, `data-type-port-remove="1"`, `data-icon="trash"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the ports screen lacks %q: %s", want, html)
+		}
+	}
+	if strings.Contains(html, `data-type-port-draft`) {
+		t.Fatalf("the new port's row is open before the + is pressed: %s", html)
+	}
+
+	f.l.startAddPort(f.l.compoCtx)
+	f.run()
+	html = app.HTMLString(f.l.Render())
+	if !strings.Contains(html, `data-type-port-draft="1"`) || !strings.Contains(html, `type-new-port-name`) {
+		t.Fatalf("the + did not open the new port's row: %s", html)
+	}
+
+	f.l.newPortName, f.l.newPortType, f.l.newPortDesc = "on", "boolean", "The switch"
+	f.l.addPort(f.l.compoCtx)
+	// The row closes at once: while the write flies there is no second row for
+	// the port the list already holds (task 101).
+	if f.l.addingPort {
+		t.Error("the row of the port stays open while the write flies")
+	}
+	f.run()
+	f.noToasts()
+	if got := f.widgetType(id).InputPorts; len(got) != 2 || got[1].Name != "on" || got[1].TypeHint != "boolean" {
+		t.Fatalf("the server's ports: %+v", got)
+	}
+	if f.l.addingPort {
+		t.Error("the row of the added port stays open")
+	}
+
+	f.l.startRemovePort(f.l.compoCtx, 0)
+	f.run()
+	html = app.HTMLString(f.l.Render())
+	for _, want := range []string{`data-confirm-dialog="1"`, `data-confirm-ok`, `data-confirm-cancel`, "value", ">Delete<", ">Cancel<"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the confirmation lacks %q: %s", want, html)
+		}
+	}
+	if strings.Contains(html, `data-delete-input`) {
+		t.Errorf("removing a port asks for its name: %s", html)
+	}
+
+	f.l.commitRemovePort(f.l.compoCtx)
+	f.run()
+	f.noToasts()
+	if got := f.widgetType(id).InputPorts; len(got) != 1 || got[0].Name != "on" {
+		t.Fatalf("the server's ports after the removal: %+v", got)
 	}
 }

@@ -158,7 +158,7 @@ func (p *Page) Render() app.UI {
 										p.save(ctx)
 									}
 								}),
-							uiutil.Button("Save", "accent", true, "Save the user name", uiutil.ButtonPage,
+							uiutil.Button("Save", "ok", true, "Save the user name", uiutil.ButtonPage,
 								func(ctx app.Context, e app.Event) { p.save(ctx) }).
 								Attr("data-username-save", "true"),
 						),

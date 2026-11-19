@@ -1,6 +1,8 @@
 package library
 
 import (
+	"strings"
+
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
@@ -168,12 +170,12 @@ func setDOMValue(fieldID, value string) {
 	}
 }
 
-// renderCodeField is the code editor of the HTML Template or the Script screen:
-// a monospaced textarea filling the workspace, the tick and the cross of the
-// field in its head, and the server's refusal under it. The blur of the field
-// writes it, Esc puts the server's text back, and Ctrl/Cmd+Enter writes it
-// without leaving the field, so a plain Enter stays a line break (task 96,
-// task 97).
+// renderCodeField is the code of the HTML Template or the Script screen: read
+// in place until its pencil — or the code itself — opens the editor, then a
+// monospaced textarea with the tick that applies the text and the cross that
+// drops it (task 96, task 97, task 101). The blur of the field writes it, Esc
+// puts the server's text back and leaves the editor, and Ctrl/Cmd+Enter writes
+// it without leaving the field, so a plain Enter stays a line break.
 //
 // The field carries the screen it edits in the scope of its handlers: go-app
 // tells handlers apart by the code of their function, so the two screens, whose
@@ -181,6 +183,91 @@ func setDOMValue(fieldID, value string) {
 // without it (task 97).
 func (l *Library) renderCodeField(title, id string, screen typeScreen, value string, set func(string), commit, revert func(app.Context), refusal string) app.UI {
 	scope := app.EventScope("type-code/" + string(screen))
+	editing := l.editingCode == screen
+	head := []app.UI{
+		app.H3().Style("margin", "0").Text(title),
+		app.Div().Style("flex", "1"),
+	}
+	var field app.UI
+	if editing {
+		head = append(head, l.renderFieldActions("type-code/"+string(screen), "Apply the "+title, commit, revert))
+		field = app.Div().
+			Style("flex", "1").
+			Style("min-height", "0").
+			Style("display", "flex").
+			Style("flex-direction", "column").
+			Body(
+				app.Textarea().
+					ID(id).
+					Attr("data-type-code", string(screen)).
+					Attr("aria-label", title).
+					Attr("spellcheck", "false").
+					Style("flex", "1").
+					Style("resize", "none").
+					Style("font-family", "monospace").
+					Style("font-size", "13px").
+					Style("line-height", "1.4").
+					Style("background", "var(--input-bg)").
+					Style("color", "var(--text)").
+					Style("border", "1px solid var(--border-input)").
+					Style("border-radius", "3px").
+					Style("padding", "6px 8px").
+					Style("box-sizing", "border-box").
+					AutoFocus(true).
+					Text(value).
+					OnInput(func(ctx app.Context, _ app.Event) {
+						set(ctx.JSSrc().Get("value").String())
+						ctx.Update()
+					}, scope).
+					OnBlur(func(ctx app.Context, _ app.Event) {
+						commit(ctx)
+					}, scope).
+					OnKeyDown(func(ctx app.Context, e app.Event) {
+						key := e.Get("key").String()
+						apply := (e.Get("ctrlKey").Bool() || e.Get("metaKey").Bool())
+						switch {
+						case key == "Escape":
+							e.PreventDefault()
+							revert(ctx)
+						case key == "Enter" && apply:
+							e.PreventDefault()
+							commit(ctx)
+						}
+					}, scope),
+				&valueSync{FieldID: id, Value: value},
+			)
+	} else {
+		head = append(head, uiutil.PanelQuietButton(uiutil.IconPencil(), true,
+			"Edit the "+title+" code",
+			func(ctx app.Context, _ app.Event) { l.startCodeEdit(ctx, screen) },
+			app.EventScope("edit-code/"+string(screen))).
+			Attr("data-type-code-edit", string(screen)))
+		text := value
+		if strings.TrimSpace(text) == "" {
+			text = "Empty. Click to edit."
+		}
+		field = app.Div().
+			Attr("data-type-code-read", string(screen)).
+			Attr("title", "Click to edit").
+			Style("flex", "1").
+			Style("min-height", "0").
+			Style("overflow", "auto").
+			Style("box-sizing", "border-box").
+			Style("padding", "6px 8px").
+			Style("border", "1px solid var(--border)").
+			Style("border-radius", "3px").
+			Style("background", "var(--surface)").
+			Style("cursor", "text").
+			Body(app.Pre().
+				Style("margin", "0").
+				Style("font-family", "monospace").
+				Style("font-size", "13px").
+				Style("line-height", "1.4").
+				Style("white-space", "pre-wrap").
+				Text(text)).
+			OnClick(func(ctx app.Context, _ app.Event) { l.startCodeEdit(ctx, screen) },
+				app.EventScope("read-code/"+string(screen)))
+	}
 	return app.Div().
 		Attr("data-type-workspace", string(screen)).
 		Style("display", "flex").
@@ -191,70 +278,21 @@ func (l *Library) renderCodeField(title, id string, screen typeScreen, value str
 		Body(
 			app.Div().
 				Attr("data-type-field-head", "1").
-				Body(
-					app.H3().Style("margin", "0").Text(title),
-					app.Div().Style("flex", "1"),
-					l.renderFieldActions("type-code/"+string(screen), "Apply the "+title, commit, revert),
-				),
-			app.Div().
-				Style("flex", "1").
-				Style("min-height", "0").
-				Style("display", "flex").
-				Style("flex-direction", "column").
-				Body(
-					app.Textarea().
-						ID(id).
-						Attr("data-type-code", string(screen)).
-						Attr("aria-label", title).
-						Attr("spellcheck", "false").
-						Style("flex", "1").
-						Style("resize", "none").
-						Style("font-family", "monospace").
-						Style("font-size", "13px").
-						Style("line-height", "1.4").
-						Style("background", "var(--input-bg)").
-						Style("color", "var(--text)").
-						Style("border", "1px solid var(--border-input)").
-						Style("border-radius", "3px").
-						Style("padding", "6px 8px").
-						Style("box-sizing", "border-box").
-						Text(value).
-						OnInput(func(ctx app.Context, _ app.Event) {
-							set(ctx.JSSrc().Get("value").String())
-							ctx.Update()
-						}, scope).
-						OnBlur(func(ctx app.Context, _ app.Event) {
-							commit(ctx)
-						}, scope).
-						OnKeyDown(func(ctx app.Context, e app.Event) {
-							key := e.Get("key").String()
-							apply := (e.Get("ctrlKey").Bool() || e.Get("metaKey").Bool())
-							switch {
-							case key == "Escape":
-								e.PreventDefault()
-								revert(ctx)
-							case key == "Enter" && apply:
-								e.PreventDefault()
-								commit(ctx)
-							}
-						}, scope),
-					&valueSync{FieldID: id, Value: value},
-				),
+				Body(head...),
+			field,
 			l.renderTypeError(refusal),
 		)
 }
 
 // renderPortRow is one declared port, edited in place: its name, its type and
-// its description, and the cross that removes it. Each field writes the whole
-// list on its blur, Enter or change, and the typing before it reaches the
-// preview, as every field of a screen does (task 96, task 97).
+// its description, each writing the whole list on its blur, Enter or change,
+// and the red trash that asks for the port's name before it goes (task 96,
+// task 97, task 101).
 func (l *Library) renderPortRow(index int) app.UI {
 	p := l.edit.ports[index]
 	nameID := "port-name-" + itoa(index)
 	descID := "port-description-" + itoa(index)
-	// One element is the row: the CSS lays its fields out in a line, so a
-	// wrapper around them would leave the cross of the row under them.
-	return app.Div().
+	row := app.Div().
 		Attr("data-type-port-row", itoa(index)).
 		Attr("data-type-port", p.Name).
 		Body(
@@ -304,17 +342,17 @@ func (l *Library) renderPortRow(index int) app.UI {
 						l.revertPorts(ctx)
 					}
 				}),
-			// The cross keeps the field from blurring: a write in flight would
+			// The button keeps the field from blurring: a write in flight would
 			// take the removal for a second one and drop it.
 			app.Div().
 				OnMouseDown(func(ctx app.Context, e app.Event) { e.PreventDefault() }).
-				Body(uiutil.IconButton(uiutil.IconClose(), "ghost", !l.savingField,
-					"Remove this input port", uiutil.ButtonRow,
-					func(ctx app.Context, _ app.Event) { l.removePort(ctx, index) }).
+				Body(uiutil.DeleteIconButton("Remove this input port", !l.savingField,
+					func(ctx app.Context, _ app.Event) { l.startRemovePort(ctx, index) }).
 					Attr("data-type-port-remove", "1")),
 			&valueSync{FieldID: nameID, Value: p.Name},
 			&valueSync{FieldID: descID, Value: p.Description},
 		)
+	return row
 }
 
 // renderPortTypeSelect is the type hint of a port: a select whose change
@@ -335,58 +373,6 @@ func (l *Library) renderPortTypeSelect(id, current string, set func(string)) app
 			l.commitPorts(ctx)
 		}).
 		Body(portTypeOptions(current)...)
-}
-
-// renderAddPortForm is the form that appends a port: its button writes the list
-// at once, and a name refused here sends nothing (task 96, task 97).
-func (l *Library) renderAddPortForm() app.UI {
-	disabled := l.selectedID == uuid.Nil || l.savingField
-	return app.Div().
-		Attr("data-type-port-add", "1").
-		Body(
-			app.Input().
-				Attr("data-type-port-new", "name").
-				Attr("id", "type-new-port-name").
-				Attr("name", "new_port_name").
-				Attr("aria-label", "New port name").
-				Type("text").
-				Placeholder("Port name (JS identifier)").
-				Value(l.newPortName).
-				Disabled(disabled).
-				OnInput(func(ctx app.Context, _ app.Event) {
-					l.newPortName = ctx.JSSrc().Get("value").String()
-				}).
-				OnKeyDown(func(ctx app.Context, e app.Event) {
-					if e.Get("key").String() == "Enter" {
-						l.addPort(ctx)
-					}
-				}),
-			app.Input().
-				Attr("data-type-port-new", "description").
-				Attr("aria-label", "New port description").
-				Type("text").
-				Placeholder("Description (optional)").
-				Value(l.newPortDesc).
-				Disabled(disabled).
-				OnInput(func(ctx app.Context, _ app.Event) {
-					l.newPortDesc = ctx.JSSrc().Get("value").String()
-				}).
-				OnKeyDown(func(ctx app.Context, e app.Event) {
-					if e.Get("key").String() == "Enter" {
-						l.addPort(ctx)
-					}
-				}),
-			l.renderPortTypeSelectNew(),
-			&selectSync{FieldID: "type-new-port-type", Value: l.newPortType},
-			// The button keeps a field from blurring first: the blur's write
-			// would leave the add waiting behind it and drop it.
-			app.Div().
-				OnMouseDown(func(ctx app.Context, e app.Event) { e.PreventDefault() }).
-				Body(uiutil.Button("+ Add Port", "", !disabled, "Add the input port above", uiutil.ButtonPage,
-					func(ctx app.Context, _ app.Event) { l.addPort(ctx) }).
-					Attr("data-type-port-add-button", "1")),
-			&valueSync{FieldID: "type-new-port-name", Value: l.newPortName},
-		)
 }
 
 // renderPortTypeSelectNew is the type hint of the port the form adds: its

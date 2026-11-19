@@ -231,3 +231,40 @@ func TestScreen_Reset(t *testing.T) {
 		t.Errorf("the screen kept its own state: %d %q %d", s.renaming, s.renameText, s.labelMenu)
 	}
 }
+
+// TestScreen_RenameByClickAndBlur: a click on the name opens its editor, its
+// blur saves the name, and the pencil beside the name is a quiet mark (task
+// 101).
+func TestScreen_RenameByClickAndBlur(t *testing.T) {
+	renamed := 0
+	s := New()
+	s.Loaded = true
+	s.Rows = []Row{{Number: 1, Title: "First save", Author: "Ada", SavedAt: at(12, 10)}}
+	s.OnRename = func(ctx app.Context, number int, title string) { renamed = number }
+
+	html := app.HTMLString(s.Render())
+	if !strings.Contains(html, `title="Click to rename"`) {
+		t.Errorf("the name does not say it opens on a click: %s", html)
+	}
+	if !strings.Contains(html, `aria-label="Rename the saved state"`) ||
+		!strings.Contains(html, "var(--text-muted)") {
+		t.Errorf("the pencil of the name is not the quiet mark: %s", html)
+	}
+
+	s.startRename(s.Rows[0])
+	if s.renaming != 1 || s.renameText != "First save" {
+		t.Fatalf("the click left renaming %d %q", s.renaming, s.renameText)
+	}
+	s.renameText = "Renamed"
+	s.commitRename(app.Context{}, s.Rows[0])
+	if renamed != 1 || s.renaming != 0 {
+		t.Errorf("the blur sent %d renames and left renaming %d", renamed, s.renaming)
+	}
+
+	s.startRename(s.Rows[0])
+	s.renameText = "First save"
+	s.commitRename(app.Context{}, s.Rows[0])
+	if renamed != 1 {
+		t.Errorf("an unchanged name sent a rename (%d)", renamed)
+	}
+}

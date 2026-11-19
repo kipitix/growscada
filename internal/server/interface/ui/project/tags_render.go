@@ -58,21 +58,19 @@ func (p *Project) renderTagListColumn() app.UI {
 func (p *Project) renderTagListButtons() app.UI {
 	deleteDisabled := p.selectedTagID == uuid.Nil || p.creatingTag
 
-	deleteBtn := uiutil.Button("Delete", "error", !deleteDisabled, "", uiutil.ButtonSmall,
-		func(ctx app.Context, e app.Event) {
-			if !app.Window().Call("confirm", "Are you sure you want to delete?").Bool() {
-				return
-			}
-			p.deleteTag(ctx)
-		})
+	deleteBtn := uiutil.DeleteIconButton("Delete the tag", !deleteDisabled,
+		func(ctx app.Context, e app.Event) { p.startDeleteTag(ctx) },
+		app.EventScope("tag-delete"))
 
-	createBtn := uiutil.Button("Create", "accent", !p.creatingTag, "", uiutil.ButtonSmall,
+	createBtn := uiutil.Button("Create", "ok", !p.creatingTag, "", uiutil.ButtonSmall,
 		func(ctx app.Context, e app.Event) {
 			p.startTagCreation(ctx)
 		})
 
 	return app.Div().
 		Style("display", "flex").
+		Style("flex-wrap", "wrap").
+		Style("align-items", "center").
 		Style("gap", "4px").
 		Style("margin-bottom", "4px").
 		Body(createBtn, deleteBtn)

@@ -767,18 +767,11 @@ func (p *Project) renderWidgetProperties(w apiv0.WidgetResponse) app.UI {
 
 	// ── Delete ────────────────────────────────────────────────────────────
 	deleteBtn := app.Div().
+		Attr("data-widget-danger", "1").
 		Style("padding-top", "4px").
-		Body(
-			uiutil.Button("Delete Widget", "error", true, "Delete the selected Widget from the Scene",
-				uiutil.ButtonSmall,
-				func(ctx app.Context, e app.Event) {
-					if !app.Window().Call("confirm", "Are you sure you want to delete this widget?").Bool() {
-						return
-					}
-					p.deleteWidget(ctx, wid)
-				}, app.EventScope(scope)).
-				Style("width", "100%"),
-		)
+		Body(uiutil.DeleteIconButton("Delete the selected Widget from the Scene", true,
+			func(ctx app.Context, e app.Event) { p.startDeleteWidget(ctx, wid) },
+			app.EventScope(scope+"/delete")))
 
 	return app.Div().Body(
 		nameSection,

@@ -64,16 +64,20 @@ func (l *Library) renderInputDataScreen() app.UI {
 	return l.renderTypeSplit(l.renderScreenBody(l.renderInputDataWorkspace()))
 }
 
-// renderPortsWorkspace draws the ports of the type and the add form: the tick
-// and the cross in the head apply or drop the edits of the list, a port is
-// added and removed with a button of its own, and the server's refusal sits
-// under the form (task 96, task 97).
+// renderPortsWorkspace draws the ports of the type: one row per declared port,
+// the row a new one is typed into while the "+" of the head is open, and the
+// server's refusal under them. A declared row writes the whole list on the blur
+// of its fields and ends in the red trash that asks for the port's name before
+// it goes (task 96, task 97, task 101).
 func (l *Library) renderPortsWorkspace() app.UI {
-	rows := make([]app.UI, 0, len(l.edit.ports))
+	rows := make([]app.UI, 0, len(l.edit.ports)+1)
 	for i := range l.edit.ports {
 		rows = append(rows, l.renderPortRow(i))
 	}
-	emptyNote := app.If(len(l.edit.ports) == 0, func() app.UI {
+	if l.addingPort {
+		rows = append(rows, l.renderPortDraftRow())
+	}
+	emptyNote := app.If(len(l.edit.ports) == 0 && !l.addingPort, func() app.UI {
 		return app.Div().
 			Style("font-size", "12px").
 			Style("color", "var(--text-muted)").
@@ -93,7 +97,10 @@ func (l *Library) renderPortsWorkspace() app.UI {
 				Body(
 					app.H3().Style("margin", "0").Text("Input Ports"),
 					app.Div().Style("flex", "1"),
-					l.renderFieldActions("type-ports", "Apply the input ports", l.commitPorts, l.revertPorts),
+					uiutil.IconButton(uiutil.IconPlus(), "ok", !l.savingField && !l.addingPort,
+						"Add an input port", uiutil.ButtonPage,
+						func(ctx app.Context, _ app.Event) { l.startAddPort(ctx) }).
+						Attr("data-type-port-add-open", "1"),
 				),
 			app.Div().
 				Attr("data-type-ports", "1").
@@ -101,8 +108,83 @@ func (l *Library) renderPortsWorkspace() app.UI {
 				Style("min-height", "0").
 				Style("overflow-y", "auto").
 				Body(append([]app.UI{emptyNote}, rows...)...),
-			l.renderAddPortForm(),
 			l.renderTypeError(l.portsError),
+		)
+}
+
+// renderPortDraftRow is the row a new port is typed into: its name, its type
+// and its description, with the green tick that adds it and the cross that
+// drops the row (task 101). It writes nothing until the tick or Enter asks for
+// it.
+func (l *Library) renderPortDraftRow() app.UI {
+	return app.Div().
+		Attr("data-type-port-draft", "1").
+		Body(
+			app.Div().
+				Attr("data-type-port-row", "new").
+				Body(
+					app.Input().
+						Attr("data-type-port-new", "name").
+						Attr("id", "type-new-port-name").
+						Attr("name", "new_port_name").
+						Attr("aria-label", "New port name").
+						Type("text").
+						Placeholder("Port name (JS identifier)").
+						Value(l.newPortName).
+						AutoFocus(true).
+						Disabled(l.savingField).
+						OnInput(func(ctx app.Context, _ app.Event) {
+							l.newPortName = ctx.JSSrc().Get("value").String()
+						}).
+						OnKeyDown(func(ctx app.Context, e app.Event) {
+							switch e.Get("key").String() {
+							case "Enter":
+								l.addPort(ctx)
+							case "Escape":
+								l.cancelAddPort(ctx)
+							}
+						}),
+					l.renderPortTypeSelectNew(),
+					&selectSync{FieldID: "type-new-port-type", Value: l.newPortType},
+					app.Input().
+						Attr("data-type-port-new", "description").
+						Attr("id", "type-new-port-description").
+						Attr("aria-label", "New port description").
+						Type("text").
+						Placeholder("Description (optional)").
+						Value(l.newPortDesc).
+						Disabled(l.savingField).
+						OnInput(func(ctx app.Context, _ app.Event) {
+							l.newPortDesc = ctx.JSSrc().Get("value").String()
+						}).
+						OnKeyDown(func(ctx app.Context, e app.Event) {
+							switch e.Get("key").String() {
+							case "Enter":
+								l.addPort(ctx)
+							case "Escape":
+								l.cancelAddPort(ctx)
+							}
+						}),
+					// The buttons keep a field from blurring first: the blur's
+					// write would take the add waiting behind it and drop it.
+					app.Div().
+						Style("display", "flex").
+						Style("align-items", "center").
+						Style("gap", "2px").
+						OnMouseDown(func(ctx app.Context, e app.Event) { e.PreventDefault() }).
+						Body(
+							uiutil.IconButton(uiutil.IconCheck(), "ok", !l.savingField,
+								"Add the input port", uiutil.ButtonRow,
+								func(ctx app.Context, _ app.Event) { l.addPort(ctx) }).
+								Attr("data-type-port-add-button", "1"),
+							uiutil.IconButton(uiutil.IconClose(), "", !l.savingField,
+								"Cancel the input port", uiutil.ButtonRow,
+								func(ctx app.Context, _ app.Event) { l.cancelAddPort(ctx) }).
+								Attr("data-type-port-add-cancel", "1"),
+						),
+					&valueSync{FieldID: "type-new-port-name", Value: l.newPortName},
+					&valueSync{FieldID: "type-new-port-description", Value: l.newPortDesc},
+				),
 		)
 }
 

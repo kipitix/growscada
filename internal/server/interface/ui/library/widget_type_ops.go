@@ -58,10 +58,9 @@ func (l *Library) createItem(ctx app.Context) {
 		l.loadList(ctx)
 		l.loadDraftState(ctx)
 		l.loadDraftChanges(ctx)
-		// The new type opens at once on its details with its name field in
+		// The new type opens at once in the workspace with its name field in
 		// editing, so the person names it where the type is shown (task 93,
-		// task 95).
-		l.detailsScreen = true
+		// task 95, task 101).
 		l.screen = screenDetails
 		l.startEditing(created.ID, req.Name)
 		uiutil.StoreID(ctx, selectedIDKey, created.ID)
@@ -86,10 +85,7 @@ func (l *Library) deleteItem(ctx app.Context) {
 		l.savingField = false
 		if l.selectedID == deletedID {
 			l.clearSelection()
-			if l.detailsScreen {
-				l.detailsScreen = false
-				l.onScreen()
-			}
+			l.onScreen()
 		}
 		l.loadList(ctx)
 		l.loadDraftState(ctx)

@@ -22,15 +22,15 @@ func openDetails(t *testing.T, f *fixture, id uuid.UUID) {
 	t.Helper()
 	f.l.openType(f.l.compoCtx, id)
 	f.run()
-	if !f.l.detailsScreen || f.l.screen != screenDetails {
-		t.Fatalf("the type page: details %v, screen %q", f.l.detailsScreen, f.l.screen)
+	if !f.l.typeShown() || f.l.screen != screenDetails {
+		t.Fatalf("the type workspace: shown %v, screen %q", f.l.typeShown(), f.l.screen)
 	}
 }
 
 // TestDetails_ShowsTheTypeAsAHub: the details carry the name, the description,
-// the script language, the size, the preview and the four entries with their
-// briefs, and no Apply button: every field applies on its own (task 95,
-// task 96).
+// the script language, the size, the preview and Delete, and no Apply button:
+// every field applies on its own. The ways into the screens are the tabs of the
+// panel, so the details name none of them (task 95, task 96, task 101).
 func TestDetails_ShowsTheTypeAsAHub(t *testing.T) {
 	url, api := newServer(t)
 	id := createTypeWithDescription(t, api, "Gauge", "Shows a dial")
@@ -46,10 +46,6 @@ func TestDetails_ShowsTheTypeAsAHub(t *testing.T) {
 		`data-type-language="1"`, "javascript",
 		`data-type-size="width"`, `data-type-size="height"`,
 		`data-type-preview="1"`, `data-type-preview-divider="1"`, `data-type-preview-body="1"`,
-		`data-type-entry="html"`, `data-type-entry="script"`,
-		`data-type-entry="ports"`, `data-type-entry="input_data"`,
-		"HTML Template · 1 line", "Script ·",
-		"Input Ports · 0", "Input Data · 0 values",
 		`data-type-delete="1"`,
 	} {
 		if !strings.Contains(html, want) {
@@ -63,7 +59,7 @@ func TestDetails_ShowsTheTypeAsAHub(t *testing.T) {
 	if !strings.Contains(html, `data-type-screen="details"`) {
 		t.Errorf("the details name no screen: %s", html)
 	}
-	for _, unwanted := range []string{`data-type-screen="html"`, `id="html-template"`, `id="script-editor"`} {
+	for _, unwanted := range []string{`data-type-entry`, "HTML Template · ", "Input Ports · 0"} {
 		if strings.Contains(html, unwanted) {
 			t.Errorf("the details show %q", unwanted)
 		}
@@ -249,23 +245,23 @@ func TestDetails_DeleteAsksTheNameAndReturnsToTheList(t *testing.T) {
 
 	f.l.startDelete(f.l.compoCtx)
 	html := app.HTMLString(f.l.Render())
-	for _, want := range []string{`data-type-delete-confirm-panel="1"`, `data-type-delete-input="1"`, "to confirm:"} {
+	for _, want := range []string{`data-delete-confirm-panel="1"`, `data-delete-input="1"`, "to confirm:"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("the confirmation lacks %q: %s", want, html)
 		}
 	}
 
-	f.l.deleteValue = "Gaug"
+	f.l.confirm.Value = "Gaug"
 	f.l.commitDelete(f.l.compoCtx)
 	f.run()
 	if f.widgetType(id).Name != "Gauge" {
 		t.Fatal("a name that does not match deleted the type")
 	}
-	if !f.l.deleting || f.l.deleteError == "" {
-		t.Errorf("the refusal left deleting %v, error %q", f.l.deleting, f.l.deleteError)
+	if !f.l.confirm.Open || f.l.confirm.Error == "" {
+		t.Errorf("the refusal left deleting %v, error %q", f.l.confirm.Open, f.l.confirm.Error)
 	}
 
-	f.l.deleteValue = "Gauge"
+	f.l.confirm.Value = "Gauge"
 	f.l.commitDelete(f.l.compoCtx)
 	f.run()
 
@@ -273,8 +269,8 @@ func TestDetails_DeleteAsksTheNameAndReturnsToTheList(t *testing.T) {
 	if _, err := f.api.GetWidgetType(context.Background(), id); err == nil {
 		t.Error("the type is still on the server")
 	}
-	if f.l.detailsScreen || f.l.selectedID != uuid.Nil {
-		t.Errorf("after the delete: details %v, selected %v; want the list", f.l.detailsScreen, f.l.selectedID)
+	if f.l.typeShown() || f.l.selectedID != uuid.Nil {
+		t.Errorf("after the delete: shown %v, selected %v; want the list", f.l.typeShown(), f.l.selectedID)
 	}
 	if got := f.l.Trail(); len(got) != 1 || got[0] != contentName {
 		t.Errorf("the trail after the delete: %v", got)
@@ -283,8 +279,9 @@ func TestDetails_DeleteAsksTheNameAndReturnsToTheList(t *testing.T) {
 
 // TestScreens_EntriesOpenTheirScreenAndBackReturnsToTheDetails: each of the
 // four entries opens the screen it names, the screen shows its editor and the
-// preview and no details, the trail keeps the type alone, and the panel's arrow
-// and CloseTrailTo come back to the details (task 95, task 96).
+// preview and no details, the trail names the screen over the type, and the
+// panel's arrow and CloseTrailTo come back to the details (task 95, task 96,
+// task 101).
 func TestScreens_EntriesOpenTheirScreenAndBackReturnsToTheDetails(t *testing.T) {
 	url, api := newServer(t)
 	id := createTypeWithDescription(t, api, "Gauge", "")
@@ -295,9 +292,9 @@ func TestScreens_EntriesOpenTheirScreenAndBackReturnsToTheDetails(t *testing.T) 
 		screen typeScreen
 		marker string
 	}{
-		{screenHTML, `id="html-template"`},
-		{screenScript, `id="script-editor"`},
-		{screenInputPorts, "Port name (JS identifier)"}, // the add-port form's field
+		{screenHTML, `data-type-code-read="html"`},
+		{screenScript, `data-type-code-read="script"`},
+		{screenInputPorts, `data-type-port-add-open="1"`}, // the "+" that opens a port
 		{screenInputData, `data-type-screen="input_data"`},
 	}
 	for _, s := range screens {
@@ -317,11 +314,14 @@ func TestScreens_EntriesOpenTheirScreenAndBackReturnsToTheDetails(t *testing.T) 
 		if !strings.Contains(html, `data-type-preview="1"`) {
 			t.Errorf("the %q screen has no preview", s.screen)
 		}
+		if !strings.Contains(html, `role="listbox"`) {
+			t.Errorf("the %q screen hides the list beside it", s.screen)
+		}
 		if strings.Contains(html, `data-type-details="1"`) {
 			t.Errorf("the details are drawn beside the %q screen", s.screen)
 		}
-		if got := f.l.Trail(); len(got) != 2 || got[1] != "Gauge" {
-			t.Errorf("the trail on the %q screen: %v; the screens add no step", s.screen, got)
+		if got := f.l.Trail(); len(got) != 3 || got[1] != "Gauge" || got[2] != screenName(s.screen) {
+			t.Errorf("the trail on the %q screen: %v; want the type and the screen", s.screen, got)
 		}
 		if title := "Back to the details"; !strings.Contains(html, title) {
 			t.Errorf("the %q screen's arrow does not go back to the details: %s", s.screen, html)
@@ -360,5 +360,43 @@ func TestScreens_ATypeAlwaysOpensOnItsDetails(t *testing.T) {
 	f.run()
 	if f.l.screen != screenDetails {
 		t.Errorf("the type opened on %q, want its details", f.l.screen)
+	}
+}
+
+// TestDetails_DeleteIsTheDangerBlockAtTheBottom: Delete is the danger block
+// below every field, a trash icon as the picker's, and the confirmation asks
+// for the type's name under it (task 95, task 101).
+func TestDetails_DeleteIsTheDangerBlockAtTheBottom(t *testing.T) {
+	url, api := newServer(t)
+	id := createTypeWithDescription(t, api, "Gauge", "Shows a dial")
+	f := mount(t, url, api)
+	f.run()
+	openDetails(t, f, id)
+
+	html := app.HTMLString(f.l.Render())
+	dangerAt := strings.Index(html, `data-type-danger="1"`)
+	sizeAt := strings.Index(html, `data-type-size-row`)
+	if dangerAt < 0 || sizeAt < 0 || dangerAt < sizeAt {
+		t.Errorf("Delete is not the block below the fields (danger %d, size %d): %s", dangerAt, sizeAt, html)
+	}
+	for _, want := range []string{
+		"Delete this Widget type", `data-type-delete="1"`,
+		`data-icon="trash"`, `aria-label="Delete the Widget type"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the danger block lacks %q: %s", want, html)
+		}
+	}
+	if strings.Contains(html, ">Delete<") {
+		t.Errorf("Delete still carries its word instead of the icon: %s", html)
+	}
+
+	f.l.startDelete(f.l.compoCtx)
+	f.run()
+	html = app.HTMLString(f.l.Render())
+	for _, want := range []string{`data-delete-input`, `data-delete-confirm`, `data-delete-question`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the confirmation lacks %q: %s", want, html)
+		}
 	}
 }

@@ -17,11 +17,12 @@ import (
 
 // ── The list of WidgetTypes (task 93) ─────────────────────────────────────────
 //
-// The list is the content of the library's editor: a page of rows, one per
+// The list is the left column of the library's editor: a page of rows, one per
 // WidgetType of the selected library's Draft, in the person's own order
-// (ADR 0024). A row selects; opening it shows the type on its own screen above
-// the list. Creating a type sends the request at once and opens the type with
-// its name field in editing, so the list holds no draft row and no form.
+// (ADR 0024). The selected row is the type shown in the workspace beside it —
+// a click, an arrow key and a created type all open it there (task 101).
+// Creating a type sends the request at once and opens the type with its name
+// field in editing, so the list holds no draft row and no form.
 
 // contentName is what the mode's content is called in the navigation line
 // (task 93): the root of the trail above the library.
@@ -71,15 +72,22 @@ func (l *Library) shownTypes() []apiv0.WidgetTypeResponse {
 	return append(shown, rest...)
 }
 
-// openType shows the WidgetType id on its own page: a row's click or Enter, a
-// created type (task 93) and the way back from a screen landed on. A type
-// always opens on its details, whatever screen was left open before (task 95).
+// typeShown reports whether the workspace beside the list shows a type: the
+// list holds the selected one (task 101).
+func (l *Library) typeShown() bool {
+	_, ok := l.findItem(l.selectedID)
+	return ok
+}
+
+// openType shows the WidgetType id in the workspace beside the list: a row's
+// click or Enter, a created type (task 93) and the way back from a screen landed
+// on. A type always opens on its details, whatever screen was left open before
+// (task 95).
 func (l *Library) openType(ctx app.Context, id uuid.UUID) {
 	if _, ok := l.findItem(id); !ok {
 		return
 	}
 	l.selectItem(id)
-	l.detailsScreen = true
 	l.screen = screenDetails
 	l.resetTypeEdits()
 	uiutil.StoreID(ctx, selectedIDKey, id)
@@ -89,39 +97,45 @@ func (l *Library) openType(ctx app.Context, id uuid.UUID) {
 	}
 }
 
-// closeType returns from the type to the list: the panel's arrow, the trail's
-// step and the Open of the page all land here (task 93). The screen it was on
-// is forgotten with its drafts: the next open shows the details (task 95).
+// closeType empties the workspace and leaves the list unselected: the panel's
+// arrow, the trail's step and the Open of the page all land here (task 93,
+// task 101). The screen it was on is forgotten with its drafts (task 95).
 func (l *Library) closeType() {
-	if !l.detailsScreen {
+	if l.selectedID == uuid.Nil {
 		return
 	}
-	l.detailsScreen = false
-	l.screen = screenDetails
-	l.resetTypeEdits()
+	l.clearSelection()
+	uiutil.StoreID(l.compoCtx, selectedIDKey, uuid.Nil)
 	l.onScreen()
 	if l.mounted {
 		l.compoCtx.Update()
 	}
 }
 
-// selectType marks the WidgetType id as the list's selection, without opening
-// it: the arrow keys step through the rows this way (task 93).
+// selectType opens the WidgetType id in the workspace, as the arrow keys step
+// through the rows (task 93, task 101): a step shows the type it lands on.
 func (l *Library) selectType(ctx app.Context, id uuid.UUID) {
+	if id == l.selectedID {
+		return
+	}
+	if _, ok := l.findItem(id); !ok {
+		return
+	}
 	l.selectItem(id)
+	l.screen = screenDetails
 	uiutil.StoreID(ctx, selectedIDKey, id)
+	l.onScreen()
 	ctx.Update()
 }
 
-// clickType is a click on a row: the first click selects the type, a click on
-// the selected one opens it, so a phone — where a double click is not
-// available — reaches the type by tapping it twice (task 93).
+// clickType is a click on a row: it opens the type in the workspace, and a
+// click on the type already open puts it back on its details (task 93,
+// task 101).
 func (l *Library) clickType(ctx app.Context, id uuid.UUID) {
-	if id == l.selectedID {
-		l.openType(ctx, id)
+	if id == l.selectedID && l.screen == screenDetails {
 		return
 	}
-	l.selectType(ctx, id)
+	l.openType(ctx, id)
 }
 
 // stepTypeSelection moves the selection through the shown list, clamped at its

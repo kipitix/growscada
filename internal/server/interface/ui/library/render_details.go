@@ -1,7 +1,6 @@
 package library
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -18,11 +17,21 @@ import (
 // Delete below a line of its own. Every field applies on its own blur; there
 // is no Apply button (task 96).
 
-// renderTypeDetails draws the details of the open WidgetType.
+// renderTypeDetails draws the details of the open WidgetType: the name with the
+// Delete beside it — always at the top, never below a scroll —, then the
+// description, the language, the size and the entries into the screens (task
+// 95, task 101).
 func (l *Library) renderTypeDetails() app.UI {
 	it, ok := l.findItem(l.selectedID)
 	if !ok {
 		return app.Div()
+	}
+	body := []app.UI{
+		l.renderTypeName(),
+		l.renderTypeDescription(it),
+		l.renderTypeLanguage(it),
+		l.renderTypeSize(it),
+		l.renderTypeDanger(it),
 	}
 	return l.renderTypeSplit(l.renderScreenBody(
 		app.Div().
@@ -32,14 +41,7 @@ func (l *Library) renderTypeDetails() app.UI {
 			Style("flex", "1").
 			Style("min-height", "0").
 			Style("overflow-y", "auto").
-			Body(
-				l.renderTypeName(),
-				l.renderTypeDescription(it),
-				l.renderTypeLanguage(it),
-				l.renderTypeSize(it),
-				l.renderTypeEntries(),
-				l.renderTypeDanger(it),
-			),
+			Body(body...),
 	))
 }
 
@@ -85,8 +87,9 @@ func (l *Library) renderTypeDescription(it apiv0.WidgetTypeResponse) app.UI {
 			Style("white-space", "pre-wrap").
 			Style("word-break", "break-word").
 			Text(text).
-			Title("Double-click to edit").
-			OnDblClick(func(ctx app.Context, _ app.Event) {
+			Title("Click to edit").
+			Style("cursor", "text").
+			OnClick(func(ctx app.Context, _ app.Event) {
 				l.startDescriptionEdit(ctx)
 			}, app.EventScope("edit-description/"+it.ID.String()))
 	}
@@ -132,7 +135,7 @@ func (l *Library) renderFieldActions(scope, saveTitle string, onOK, onCancel fun
 			e.PreventDefault()
 		}).
 		Body(
-			uiutil.IconButton(uiutil.IconCheck(), "", !l.savingField,
+			uiutil.IconButton(uiutil.IconCheck(), "ok", !l.savingField,
 				saveTitle, uiutil.ButtonPage,
 				func(ctx app.Context, _ app.Event) { onOK(ctx) }, app.EventScope(scope)).
 				Attr("data-type-edit-ok", "1").
@@ -222,103 +225,27 @@ func (l *Library) renderTypeSize(it apiv0.WidgetTypeResponse) app.UI {
 		)
 }
 
-// renderTypeEntries is the four ways into the screens of the definition, each
-// saying what it holds in brief: the lines of the template and the script, the
-// ports, the values of Input Data (task 95).
-func (l *Library) renderTypeEntries() app.UI {
-	entries := []struct {
-		screen typeScreen
-		label  string
-		brief  string
-	}{
-		{screenHTML, "HTML Template", linesLabel(l.edit.html)},
-		{screenScript, "Script", linesLabel(l.edit.script)},
-		{screenInputPorts, "Input Ports", strconv.Itoa(len(l.edit.ports))},
-		{screenInputData, "Input Data", valuesLabel(l.selectedInputValues())},
-	}
-	rows := make([]app.UI, 0, len(entries))
-	for _, entry := range entries {
-		e := entry
-		rows = append(rows, uiutil.Button(e.label+" · "+e.brief, "", !l.savingField,
-			"Open "+e.label, uiutil.ButtonPage,
-			func(ctx app.Context, _ app.Event) { l.enterScreen(ctx, e.screen) }).
-			Attr("data-type-entry", string(e.screen)))
-	}
-	return app.Div().
-		Attr("data-type-entries", "1").
-		Body(rows...)
-}
-
-// renderTypeDanger is Delete, set apart by a line of its own and below them
-// all: removing the type is not one more button of the definition (task 82,
-// task 95).
+// renderTypeDanger is Delete, set apart from the fields by a line and below
+// them all, as the picker's danger block is (task 82, task 95, task 101): a
+// trash icon, and the confirmation that asks for the type's name under it.
 func (l *Library) renderTypeDanger(it apiv0.WidgetTypeResponse) app.UI {
 	body := []app.UI{
 		app.Div().
 			Attr("data-type-danger-line", "1").
 			Text("Delete this Widget type"),
 	}
-	if l.deleting {
-		body = append(body, l.renderDeleteConfirm(it))
-	} else {
-		body = append(body, uiutil.Button("Delete", "error",
-			!l.savingField, "Delete the Widget type", uiutil.ButtonPage,
-			func(ctx app.Context, _ app.Event) { l.startDelete(ctx) }).
-			Attr("data-type-delete", "1"))
-	}
+	body = append(body, uiutil.DeleteIconButton("Delete the Widget type", !l.savingField,
+		func(ctx app.Context, _ app.Event) { l.startDelete(ctx) }).
+		Attr("data-type-delete", "1"))
 	return app.Div().
 		Attr("data-type-danger", "1").
 		Body(body...)
 }
 
-// renderDeleteConfirm asks for the name of the type being deleted: the button
-// that follows removes it for good, so it is typed, never clicked by accident
-// (task 82, task 95).
-func (l *Library) renderDeleteConfirm(it apiv0.WidgetTypeResponse) app.UI {
-	return app.Div().
-		Attr("data-type-delete-confirm-panel", "1").
-		Body(
-			app.Div().
-				Attr("data-type-delete-question", "1").
-				Text(`Delete the Widget type "`+it.Name+`"?`),
-			app.Div().
-				Attr("data-type-delete-hint", "1").
-				Text(`Type "`+it.Name+`" to confirm:`),
-			app.Input().
-				Attr("data-type-delete-input", "1").
-				Attr("id", "widget-type-delete-name").
-				Attr("name", "delete-name").
-				Type("text").
-				Value(l.deleteValue).
-				Placeholder(it.Name).
-				AutoFocus(true).
-				OnInput(func(ctx app.Context, _ app.Event) {
-					l.deleteValue = ctx.JSSrc().Get("value").String()
-				}).
-				OnKeyDown(func(ctx app.Context, e app.Event) {
-					switch e.Get("key").String() {
-					case "Enter":
-						l.commitDelete(ctx)
-					case "Escape":
-						l.cancelDelete(ctx)
-					}
-				}),
-			l.renderTypeError(l.deleteError),
-			app.Div().
-				Style("display", "flex").
-				Style("gap", "6px").
-				Style("margin-top", "8px").
-				Body(
-					uiutil.Button("Delete", "error", !l.savingField,
-						"Delete the Widget type for good", uiutil.ButtonPage,
-						func(ctx app.Context, _ app.Event) { l.commitDelete(ctx) }).
-						Attr("data-type-delete-confirm", "1"),
-					uiutil.Button("Cancel", "", true,
-						"Keep the Widget type", uiutil.ButtonPage,
-						func(ctx app.Context, _ app.Event) { l.cancelDelete(ctx) }),
-				),
-		)
-}
+// renderConfirm draws the modal confirmation of the library: the removal of the
+// type or of a port, or the load of a saved state over unsaved changes (task
+// 101).
+func (l *Library) renderConfirm() app.UI { return l.confirm.Render() }
 
 // renderTypeError is the server's refusal of a field, shown under it with the
 // text typed kept (task 95).
@@ -336,32 +263,4 @@ func (l *Library) renderTypeError(text string) app.UI {
 		Style("background", "var(--error-bg)").
 		Style("color", "var(--error)").
 		Text(text)
-}
-
-// linesLabel says how many lines a template or a script holds, in the brief of
-// its entry button.
-func linesLabel(text string) string {
-	if strings.TrimSpace(text) == "" {
-		return "empty"
-	}
-	lines := strings.Count(strings.TrimRight(text, "\n"), "\n") + 1
-	if lines == 1 {
-		return "1 line"
-	}
-	return strconv.Itoa(lines) + " lines"
-}
-
-// valuesLabel says how many Input Data values the ports hold, in the brief of
-// its entry button: the ones the person entered, not the ports.
-func valuesLabel(values map[string]string) string {
-	filled := 0
-	for _, v := range values {
-		if strings.TrimSpace(v) != "" {
-			filled++
-		}
-	}
-	if filled == 1 {
-		return "1 value"
-	}
-	return strconv.Itoa(filled) + " values"
 }

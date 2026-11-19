@@ -215,18 +215,31 @@ func (p *Project) isRunningSavedState(number int) bool {
 		*p.deployment.SavedStateNumber == number
 }
 
-// deploySavedState makes saved state number the running Deployment, after the
-// browser's confirmation. Success reloads the window and the Deployment; the
-// server's refusal (nothing to deploy, a saved state gone) is a toast.
+// deploySavedState makes saved state number the running Deployment, after a
+// modal confirmation (task 101). Success reloads the window and the Deployment;
+// the server's refusal (nothing to deploy, a saved state gone) is a toast.
 func (p *Project) deploySavedState(ctx app.Context, number int) {
 	if p.content == nil || p.deploying || p.loadingSavedState != 0 {
 		return
 	}
-	message := fmt.Sprintf("Make saved state %d the running one? Operation switches to it.", number)
-	if !app.Window().Call("confirm", message).Bool() {
-		return
+	p.confirm = uiutil.Confirm{
+		Open:    true,
+		Forward: true,
+		Label:   "Deploy",
+		Title:   fmt.Sprintf("Make saved state %d the running one?", number),
+		Message: "Operation switches to it.",
+		OnConfirm: func(ctx app.Context) {
+			p.confirm = uiutil.Confirm{}
+			p.doDeploySavedState(p.compoCtx, number)
+		},
+		OnCancel: func(ctx app.Context) {
+			p.confirm = uiutil.Confirm{}
+			ctx.Update()
+		},
 	}
-	p.doDeploySavedState(ctx, number)
+	if p.mounted {
+		p.compoCtx.Update()
+	}
 }
 
 // doDeploySavedState performs the Deploy the confirmation asked for.
@@ -482,9 +495,9 @@ func (p *Project) renderDeployRow(saved apiv0.SavedStateResponse) app.UI {
 		)
 }
 
-// loadSavedState makes the saved state number the Draft (task 84), after the
-// browser's confirmation when the Draft holds unsaved changes: the load clears
-// the undo stack, so the change is not one to take back.
+// loadSavedState makes the saved state number the Draft (task 84), after a
+// modal confirmation when the Draft holds unsaved changes: the load clears the
+// undo stack, so the change is not one to take back (task 101).
 func (p *Project) loadSavedState(ctx app.Context, number int) {
 	if p.content == nil || p.deploying || p.loadingSavedState != 0 {
 		return
@@ -492,12 +505,27 @@ func (p *Project) loadSavedState(ctx app.Context, number int) {
 	if p.waitMoves(ctx, func(ctx app.Context) { p.loadSavedState(ctx, number) }) {
 		return
 	}
-	if p.hasUnsavedChanges() && !app.Window().Call("confirm",
-		fmt.Sprintf("Replace the unsaved changes of this project with saved state %d? The Draft becomes what was saved then.",
-			number)).Bool() {
+	if !p.hasUnsavedChanges() {
+		p.doLoadSavedState(ctx, number)
 		return
 	}
-	p.doLoadSavedState(ctx, number)
+	p.confirm = uiutil.Confirm{
+		Open:    true,
+		Label:   fmt.Sprintf("Load saved state %d", number),
+		Title:   "Replace the unsaved changes of this project?",
+		Message: fmt.Sprintf("The Draft becomes what saved state %d holds. The undo stack is cleared, so the change cannot be taken back.", number),
+		OnConfirm: func(ctx app.Context) {
+			p.confirm = uiutil.Confirm{}
+			p.doLoadSavedState(p.compoCtx, number)
+		},
+		OnCancel: func(ctx app.Context) {
+			p.confirm = uiutil.Confirm{}
+			ctx.Update()
+		},
+	}
+	if p.mounted {
+		p.compoCtx.Update()
+	}
 }
 
 // doLoadSavedState performs the reset the confirmation asked for: one

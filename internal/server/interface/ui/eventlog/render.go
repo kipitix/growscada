@@ -86,6 +86,7 @@ func (b *Bar) renderFilters() app.UI {
 	}
 	return app.Div().
 		Style("display", "flex").
+		Style("flex-wrap", "wrap").
 		Style("gap", "6px").
 		Style("padding", "6px 12px").
 		Style("border-bottom", "1px solid var(--border-subtle)").
@@ -141,6 +142,10 @@ func (b *Bar) renderEntries() app.UI {
 	return app.Div().Body(visible...)
 }
 
+// renderEntry draws one line of the list: its time and its text, one row high.
+// The text never wraps: the row is exactly entryRowHeightPx tall, so a message
+// longer than a phone's width is cut with an ellipsis instead of growing over
+// the row below (task 101).
 func (b *Bar) renderEntry(entry logEntry) app.UI {
 	return app.Div().
 		Style("box-sizing", "border-box").
@@ -151,6 +156,7 @@ func (b *Bar) renderEntry(entry logEntry) app.UI {
 		Style("padding", "0 12px").
 		Style("font-size", "12px").
 		Style("border-bottom", "1px solid var(--border-subtle)").
+		Style("overflow", "hidden").
 		Body(
 			app.Span().
 				Style("color", "var(--text-3)").
@@ -159,6 +165,11 @@ func (b *Bar) renderEntry(entry logEntry) app.UI {
 				Text(entry.Time),
 			app.Span().
 				Style("color", "var(--text)").
+				Style("flex", "1").
+				Style("min-width", "0").
+				Style("overflow", "hidden").
+				Style("text-overflow", "ellipsis").
+				Style("white-space", "nowrap").
 				Text(entry.Text),
 		)
 }

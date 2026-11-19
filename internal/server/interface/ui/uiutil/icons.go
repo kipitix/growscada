@@ -27,6 +27,12 @@ const (
 	iconMenuSVG        = `<svg data-icon="menu" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></svg>`
 	iconPlusSVG        = `<svg data-icon="plus" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`
 	iconGripSVG        = `<svg data-icon="grip" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01"/></svg>`
+	iconTrashSVG       = `<svg data-icon="trash" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/></svg>`
+	iconDetailsSVG     = `<svg data-icon="details" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 8h.01"/></svg>`
+	iconCodeSVG        = `<svg data-icon="code" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l-6-6 6-6"/><path d="M15 6l6 6-6 6"/></svg>`
+	iconScriptSVG      = `<svg data-icon="script" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M7.5 9.5l3 2.5-3 2.5"/><path d="M13 15h4"/></svg>`
+	iconPortsSVG       = `<svg data-icon="ports" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M3 12h6"/><path d="M15 12h6"/></svg>`
+	iconInputDataSVG   = `<svg data-icon="input-data" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v10H3z"/><path d="M7 11h.01M11 11h.01M15 11h.01M7 14h.01M11 14h.01M15 14h.01"/></svg>`
 )
 
 // IconBack is the way back to a mode's selection page.
@@ -80,3 +86,15 @@ func IconGrip() app.UI { return app.Raw(iconGripSVG) }
 
 // IconMenu opens the main menu (task 89).
 func IconMenu() app.UI { return app.Raw(iconMenuSVG) }
+
+// IconTrash deletes an entity: the danger block of a page, as the picker's is
+// (task 101).
+func IconTrash() app.UI { return app.Raw(iconTrashSVG) }
+
+// The icons of the screens of a WidgetType (task 101): the tabs of the editor
+// name them by picture, with the name as the hover and accessible text.
+func IconDetails() app.UI   { return app.Raw(iconDetailsSVG) }
+func IconCode() app.UI      { return app.Raw(iconCodeSVG) }
+func IconScript() app.UI    { return app.Raw(iconScriptSVG) }
+func IconPorts() app.UI     { return app.Raw(iconPortsSVG) }
+func IconInputData() app.UI { return app.Raw(iconInputDataSVG) }

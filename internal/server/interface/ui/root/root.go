@@ -693,6 +693,9 @@ func lightVars() string {
 		--error: #cc0000;
 		--error-bg: #fff5f5;
 		--error-border: #e0b0b0;
+		--ok: #1a7f37;
+		--ok-bg: #eefbf2;
+		--ok-border: #a5d6b6;
 		--input-bg: #ffffff;
 		--widget-bg: rgba(240,240,240,0.85);
 		--widget-sel-bg: rgba(235,245,255,0.92);
@@ -733,6 +736,9 @@ func darkVars() string {
 		--error: #ff6868;
 		--error-bg: #2a1818;
 		--error-border: #7a3838;
+		--ok: #56d98a;
+		--ok-bg: #14251a;
+		--ok-border: #2f6b45;
 		--input-bg: #262626;
 		--widget-bg: rgba(36,36,36,0.92);
 		--widget-sel-bg: rgba(18,38,64,0.95);
@@ -758,6 +764,10 @@ html, body {
 	margin: 0;
 	padding: 0;
 	height: 100%;
+	/* A phone's visible viewport is not 100vh while its toolbar is shown: the
+	   dynamic unit follows it, and the static one stays the fallback (task
+	   101). */
+	height: 100dvh;
 	overflow: hidden;
 }
 input, select, textarea, button {
@@ -766,6 +776,39 @@ input, select, textarea, button {
 }
 button {
 	background-color: var(--bg-hover);
+}
+/* One size for every action (task 101; ADR 0027): the theme states it with
+   !important, so a panel, a field and a dialog cannot each keep a metric of
+   their own, and a phone grows them to a touch target. */
+button[data-gs-button] {
+	min-height: 30px;
+	font-size: 12px;
+}
+button[data-gs-icon] {
+	width: 30px !important;
+	height: 30px !important;
+	padding: 0 !important;
+}
+@media (max-width: 720px) {
+	button[data-gs-button] {
+		min-height: 44px !important;
+	}
+	button[data-gs-icon] {
+		width: 44px !important;
+		height: 44px !important;
+	}
+}
+/* A phone wraps the navigation line instead of cutting the names of the levels
+   (task 101): the chain stays readable and every step still goes up. */
+@media (max-width: 720px) {
+	[data-navigation] {
+		flex-wrap: wrap !important;
+		overflow: visible !important;
+		row-gap: 2px;
+	}
+	[data-navigation] [data-nav-step] {
+		flex-shrink: 0 !important;
+	}
 }`
 
 	switch mode {
@@ -786,7 +829,12 @@ func (r *Root) Render() app.UI {
 	return app.Div().
 		Style("display", "flex").
 		Style("flex-direction", "column").
+		// The dynamic viewport, with the static one as the fallback: a mobile
+		// browser's toolbar changes the visible height, and 100vh alone is the
+		// tall viewport — the bottom of the app would sit under the toolbar
+		// (task 101).
 		Style("height", "100vh").
+		Style("height", "100dvh").
 		Style("font-family", "sans-serif").
 		Style("background", "var(--bg)").
 		Style("color", "var(--text)").
@@ -827,7 +875,6 @@ func (r *Root) renderHeader() app.UI {
 		Body(
 			r.renderMenuButton(),
 			r.renderNavigation(),
-			app.Div().Style("flex", "1"),
 			r.renderThemeToggle(),
 			r.renderMenuPanel(),
 		)
@@ -936,8 +983,11 @@ func (r *Root) renderThemeToggle() app.UI {
 
 	return app.Button().
 		Title(title).
+		Attr("data-gs-button", "1").
+		Attr("data-gs-icon", "1").
 		Style("margin", "0 10px").
 		Style("padding", "4px 7px").
+		Style("flex-shrink", "0").
 		Style("font-size", "15px").
 		Style("line-height", "1").
 		Style("cursor", "pointer").
