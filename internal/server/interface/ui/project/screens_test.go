@@ -14,7 +14,8 @@ import (
 
 // TestScreens_ImportsAndTagsToggleTheScenes: the panel's Imports and Tags
 // buttons open the pages above the scenes and, pressed again, return to them;
-// the active page is marked and the palette is widget types alone (task 98).
+// the page shown is lit and the palette is widget types alone (task 98, task
+// 101).
 func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
 	f := startProject(t)
 	f.run()
@@ -39,7 +40,7 @@ func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
 		`data-imports-page`,
 		"Imported libraries",
 		"Import libraries…",
-		`aria-current="page"`,
+		` aria-pressed`,
 		`aria-label="Close the Imports page"`,
 		`aria-label="Back to the scenes"`,
 	} {
@@ -366,4 +367,88 @@ func screenOf(html string) string {
 		return rest[:j]
 	}
 	return rest
+}
+
+// TestPanel_OrderAndThePageShown: the panel reads back, the Draft's stack, the
+// saved states, then Imports, Scenes and Tags, then the rest; it carries one
+// Deployments button, and the page the mode is on — or the saved states — is
+// the one lit, as the Library's screen tabs are (task 101).
+func TestPanel_OrderAndThePageShown(t *testing.T) {
+	f := startProject(t)
+	f.p.OnBack = func() {} // Root wires the way back to the selection page
+	f.run()
+
+	html := app.HTMLString(f.p.renderDeployBar())
+	last := -1
+	for _, want := range []string{
+		"data-panel-back",
+		"data-draft-changes-bar",
+		`aria-label="The saved states of the project"`,
+		`aria-label="The libraries the project imports"`,
+		`aria-label="The scenes of the project"`,
+		`aria-label="The Tags of the project"`,
+		"data-panel-right",
+	} {
+		i := strings.Index(html, want)
+		if i < 0 {
+			t.Fatalf("the panel lacks %q: %s", want, html)
+		}
+		if i < last {
+			t.Errorf("%q stands before the action above it: %s", want, html)
+		}
+		last = i
+	}
+	if strings.Contains(html, `data-icon="deploy"`) {
+		t.Errorf("the panel has two deployment buttons: %s", html)
+	}
+	if got := strings.Count(html, `data-icon="layers"`); got != 1 {
+		t.Errorf("the panel has %d Deployments buttons, want 1: %s", got, html)
+	}
+
+	// One page is lit at a time, and the hover text says which one.
+	if got := strings.Count(html, "background:var(--accent-bg)"); got != 1 {
+		t.Errorf("the panel lights %d buttons while the scenes are shown, want 1: %s", got, html)
+	}
+
+	f.p.toggleImports(f.p.compoCtx)
+	f.run()
+	html = app.HTMLString(f.p.renderDeployBar())
+	if got := strings.Count(html, "background:var(--accent-bg)"); got != 1 {
+		t.Errorf("the panel lights %d buttons on the Imports page, want 1: %s", got, html)
+	}
+	if !strings.Contains(html, `aria-label="Close the Imports page"`) ||
+		!strings.Contains(html, `aria-label="The scenes of the project"`) {
+		t.Errorf("the Imports page is not the one lit: %s", html)
+	}
+
+	// The Scenes button is the way back from a page, and pressing it on the
+	// scenes closes nothing.
+	f.p.toggleScenes(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenScenes {
+		t.Fatalf("the Scenes button left the mode on %q", f.p.screen)
+	}
+	html = app.HTMLString(f.p.renderDeployBar())
+	if got := strings.Count(html, "background:var(--accent-bg)"); got != 1 {
+		t.Errorf("the panel lights %d buttons after the way back, want 1: %s", got, html)
+	}
+
+	// The saved states and a page never shine together: with the history open
+	// no page is lit and the saved-states button is.
+	f.p.openHistory(f.p.compoCtx)
+	f.run()
+	html = app.HTMLString(f.p.renderDeployBar())
+	if got := strings.Count(html, "background:var(--accent-bg)"); got != 1 {
+		t.Errorf("the panel lights %d buttons with the history open, want the saved states alone: %s", got, html)
+	}
+	for _, want := range []string{
+		`aria-label="Close the saved states"`,
+		`aria-label="The scenes of the project"`,
+		`aria-label="The libraries the project imports"`,
+		`aria-label="The Tags of the project"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the panel lacks %q with the history open: %s", want, html)
+		}
+	}
 }

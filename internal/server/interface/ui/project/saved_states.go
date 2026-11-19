@@ -173,18 +173,27 @@ func (p *Project) renameSavedState(ctx app.Context, number int, title string) {
 	}, nil)
 }
 
-// renderSaveButton is the panel's list: it opens the saved states of the
+// renderSavedStatesButton is the panel's list: it opens the saved states of the
 // project, where the Draft sits as the newest state and the form names the next
 // one, and pressing it again returns to the content (task 91). It stays enabled
-// without changes, since it is also the way to browse them. The floppy belongs
-// to that form's Save.
-func (p *Project) renderSaveButton() app.UI {
+// without changes, since it is also the way to browse them. It is lit while the
+// history is shown, as the pages beside it are lit by theirs, and the yellow
+// dot of unsaved changes hangs on it alone (task 101). The floppy belongs to
+// that form's Save.
+func (p *Project) renderSavedStatesButton() app.UI {
+	active := p.screen == screenSavedStates
 	title := "The saved states of the project"
-	if p.screen == screenSavedStates {
+	if active {
 		title = "Close the saved states"
 	}
-	return p.panelButton("saved-states", uiutil.IconSavedStates(), title,
-		true, func(ctx app.Context) { p.toggleHistory(ctx) })
+	kind := ""
+	if active {
+		kind = "accent"
+	}
+	return uiutil.PanelButtonKind(uiutil.IconSavedStates(), kind, true, title,
+		func(ctx app.Context, e app.Event) { p.toggleHistory(ctx) },
+		app.EventScope("saved-states")).
+		Attr("aria-pressed", uiutil.BoolAttr(active))
 }
 
 // renderUnsavedIndicator is the yellow mark after Undo and Redo: a Draft with

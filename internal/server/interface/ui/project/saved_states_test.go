@@ -209,7 +209,7 @@ func TestSaveSavedState_ShortcutsWaitForTheDialogs(t *testing.T) {
 	if f.p.keyActionAllowed() {
 		t.Errorf("a shortcut acts behind the History screen")
 	}
-	f.p.screen, f.p.deployDialog = screenScenes, true
+	f.p.screen, f.p.deploymentsDialog = screenScenes, true
 	if f.p.keyActionAllowed() {
 		t.Errorf("a shortcut acts behind the Deploy window")
 	}

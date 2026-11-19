@@ -22,7 +22,8 @@ const (
 	iconCheckSVG       = `<svg data-icon="check" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>`
 	iconCloseSVG       = `<svg data-icon="close" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`
 	iconPencilSVG      = `<svg data-icon="pencil" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>`
-	iconImportSVG      = `<svg data-icon="import" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/><path d="M12 3v11"/><path d="M7.5 9.5L12 14l4.5-4.5"/></svg>`
+	iconImportSVG      = `<svg data-icon="import" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9"/><path d="M3 12h8"/><path d="M8 9l3 3-3 3"/></svg>`
+	iconScenesSVG      = `<svg data-icon="scenes" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7 8h4v3H7z"/><path d="M14 8h3v3h-3z"/><path d="M7 14h10v2H7z"/></svg>`
 	iconTagsSVG        = `<svg data-icon="tags" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3L8 21"/><path d="M16 3l-2 18"/></svg>`
 	iconMenuSVG        = `<svg data-icon="menu" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></svg>`
 	iconPlusSVG        = `<svg data-icon="plus" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`
@@ -74,6 +75,10 @@ func IconPencil() app.UI { return app.Raw(iconPencilSVG) }
 
 // IconImport opens the Imports page of a Project (task 98).
 func IconImport() app.UI { return app.Raw(iconImportSVG) }
+
+// IconScenes returns to the scenes of a Project, the screen its other pages
+// stand beside (task 101).
+func IconScenes() app.UI { return app.Raw(iconScenesSVG) }
 
 // IconTags opens the Tags page of a Project (task 98).
 func IconTags() app.UI { return app.Raw(iconTagsSVG) }

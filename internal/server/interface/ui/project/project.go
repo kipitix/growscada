@@ -169,12 +169,11 @@ type Project struct {
 	librariesLoaded bool
 
 	// ── Deploy (task 85_5; ADR 0021, ADR 0025) ─────────────────────────────
-	// deployDialog is true while the window is shown; deploySavedStates is the
-	// saved states it lists, newest first — all of them, or the ones the label
-	// deployLabel marks (uuid.Nil: all labels) — and deploySavedStatesLoaded is
-	// false until its first answer. A Deploy makes a saved state the running
-	// Deployment (task 85_4).
-	deployDialog              bool
+	// deploySavedStates is the saved states the deployments window lists,
+	// newest first — all of them, or the ones the label deployLabel marks
+	// (uuid.Nil: all labels) — and deploySavedStatesLoaded is false until its
+	// first answer. A Deploy makes a saved state the running Deployment (task
+	// 85_4, task 101).
 	deploySavedStates         []apiv0.SavedStateResponse
 	deploySavedStatesLoaded   bool
 	deploySavedStatesReloader uiutil.Reloader
@@ -466,7 +465,6 @@ func (p *Project) SetProject(id uuid.UUID) {
 	p.deploySavedStates, p.deploySavedStatesLoaded, p.deployLabel = nil, false, uuid.Nil
 	p.importDialog, p.importLibraryID, p.importLabel = false, uuid.Nil, uuid.Nil
 	p.importSavedStates, p.importSavedStatesLoaded = nil, false
-	p.deployDialog = false
 	p.draftVersions.Forget()
 	p.tagVersions.Forget()
 	clear(p.staleScenes)
@@ -557,7 +555,7 @@ func (p *Project) Render() app.UI {
 		Style("min-height", "0").
 		Style("overflow", "hidden").
 		Body(
-			app.Style().Text(panelCSS),
+			app.Style().Text(panelCSS+deploymentsDialogCSS),
 			p.renderDeployBar(),
 			p.renderScreen(),
 			p.confirm.Render(),
@@ -580,6 +578,17 @@ func (p *Project) renderScreen() app.UI {
 }
 
 // ── Screens above the scenes (task 98) ──────────────────────────────────────
+
+// toggleScenes returns to the scenes, the screen the mode opens on: the button
+// that stands between the Imports and the Tags closes the page it is on and
+// shows nothing else (task 101).
+func (p *Project) toggleScenes(ctx app.Context) {
+	if p.screen == screenScenes {
+		return
+	}
+	p.enterScreen(screenScenes)
+	ctx.Update()
+}
 
 // toggleImports opens the Imports page, or returns to the scenes when it is
 // the screen shown: the panel's button is both ways.

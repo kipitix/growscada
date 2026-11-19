@@ -76,10 +76,22 @@ The decision is dated 2026-11-17 (task 101).
 - **Unsaved changes are a dot, not a sentence.** The saved-states button of the
   panel carries a yellow dot while the Draft has changes its saved states do not
   hold; no line of text repeats it.
-- **The panel's order is fixed.** Left to right: the way back, `Undo`, `Redo`,
-  the saved states, a divider, then the screens of the entity — the icon tabs of
-  the Library and the pages of the Project. A panel button that shows a page is
-  blue while that page is shown.
+- **The panel's order is fixed.** Left to right: the way back, `Undo` and
+  `Redo` with the mark of unsaved changes, a divider, the saved states, a
+  divider, then the screens the mode shows above its content — the five icon
+  tabs of a WidgetType in the Library, and the Project's `Imports`, `Scenes` and
+  `Tags` — and then the mode's other actions. A button that shows a page or a
+  screen is blue while it is shown, as a tab is; the saved states and the pages
+  never shine together. `Scenes` is the way back from any page it stands beside,
+  so a page that was opened by mistake is one press from the content.
+- **One icon, one action.** A panel icon says what its button does and nothing
+  else: the Imports page is an arrow entering a container, never the arrow into
+  a tray that reads as a download, and `Scenes` is a frame with its widgets.
+- **One window per question.** The Project's `Deployments` button opens a single
+  window holding both the history of Deployments and the saved states a Deploy
+  chooses from. A Deploy and the record of Deploys are two halves of one
+  question — what the project runs, and what it could run — and two buttons of
+  one header read as two different places.
 - **The app fills the viewport the phone shows.** The root, `html` and `body`
   take the dynamic viewport height (`100dvh`) with the static `100vh` as the
   fallback, so a mobile browser's address bar or toolbar never hides the bottom

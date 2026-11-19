@@ -50,7 +50,10 @@ func TestDeploymentsDialog_ListsTheDeploymentsAndMarksTheRunningOne(t *testing.T
 	f.run()
 	f.noToasts()
 	html := app.HTMLString(f.p.Render())
-	for _, want := range []string{`data-deployment-row="1"`, `data-deployment-row="2"`, "Deployed", `data-deployment-current`, "Saved state #2"} {
+	for _, want := range []string{`data-deployment-row="1"`, `data-deployment-row="2"`, "Deployed",
+		`data-deployment-current`, "Saved state #2",
+		// The same window holds the saved states a Deploy chooses from (task 101).
+		"Deploy a saved state", `data-deploy-saved-states`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("the list does not show %s: %s", want, html)
 		}

@@ -80,7 +80,7 @@ func TestDeployWindow_DeploysASavedStateAndMovesTheMark(t *testing.T) {
 		t.Fatalf("save saved state: %v", err)
 	}
 
-	f.p.openDeployDialog(f.p.compoCtx)
+	f.p.openDeploymentsDialog(f.p.compoCtx)
 	f.run()
 	f.p.loadDeploy(f.p.compoCtx)
 	f.run()
@@ -117,7 +117,7 @@ func TestDeployWindow_DeploymentWithoutSavedState(t *testing.T) {
 	f.p.deployment = apiv0.DeploymentResponse{Number: 4, DeployedAt: "2026-11-04T10:00:00Z"}
 	f.p.deploySavedStates = []apiv0.SavedStateResponse{{Number: 1, Title: "First"}}
 	f.p.deploySavedStatesLoaded = true
-	f.p.deployDialog = true
+	f.p.deploymentsDialog = true
 
 	html := app.HTMLString(f.p.Render())
 	if !strings.Contains(html, "Running Deployment 4 (no saved state)") {
@@ -138,7 +138,7 @@ func TestDeploySavedState_ServerRefusalIsAToast(t *testing.T) {
 	f := startProject(t)
 	deployDraft(t, f.api)
 	f.p.loadDeploy(f.p.compoCtx)
-	f.p.openDeployDialog(f.p.compoCtx)
+	f.p.openDeploymentsDialog(f.p.compoCtx)
 	f.run()
 
 	f.p.doDeploySavedState(f.p.compoCtx, 1)
@@ -151,8 +151,9 @@ func TestDeploySavedState_ServerRefusalIsAToast(t *testing.T) {
 
 // TestLoadSavedState_ResetsToTheLastSavedState: a saved state becomes the
 // Draft, unsaved changes and all, and the indicator turns off when it is the
-// last one; the panel carries the icons of Save, Undo, Redo and History, and
-// the two removed resets are gone (task 72_6; task 84; ADR 0021).
+// last one; the panel carries the icons of the saved states, Undo, Redo and the
+// deployments, and the two removed resets are gone (task 72_6; task 84; ADR
+// 0021; task 101).
 func TestLoadSavedState_ResetsToTheLastSavedState(t *testing.T) {
 	f := startProject(t)
 	f.run()
@@ -171,10 +172,15 @@ func TestLoadSavedState_ResetsToTheLastSavedState(t *testing.T) {
 		t.Fatal("the change after the saved state is not unsaved")
 	}
 	html := app.HTMLString(f.p.Render())
-	for _, icon := range []string{"saved-states", "undo", "redo", "deploy"} {
+	for _, icon := range []string{"saved-states", "undo", "redo", "layers"} {
 		if !strings.Contains(html, `data-icon="`+icon+`"`) {
 			t.Errorf("the panel has no %s action: %s", icon, html)
 		}
+	}
+	// The Deploy window is the Deployments one: the panel has no second button
+	// for it (task 101).
+	if strings.Contains(html, `data-icon="deploy"`) {
+		t.Errorf("the panel still has a Deploy button of its own: %s", html)
 	}
 	if strings.Contains(html, "Discard changes") || strings.Contains(html, "Revert to deployed") {
 		t.Errorf("the panel still offers the removed resets: %s", html)
@@ -342,7 +348,7 @@ func TestDeployWindow_UnknownDeployment(t *testing.T) {
 		t.Errorf("the bar does not say the running Deployment is unknown: %s", html)
 	}
 
-	f.p.openDeployDialog(f.p.compoCtx)
+	f.p.openDeploymentsDialog(f.p.compoCtx)
 	f.run()
 	f.e.TakeToasts()
 	html := app.HTMLString(f.p.Render())

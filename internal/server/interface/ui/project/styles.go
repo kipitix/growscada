@@ -6,10 +6,9 @@ package project
 // inline. Each block is scoped by a data attribute of the markup it lays out, so
 // it reaches nothing else, and each is drawn with the markup it belongs to.
 
-// panelCSS is the panel of the project (task 98): on a phone the two groups of
-// actions fold onto two rows — the left one keeps to the first with the gaps
-// tighter, the right one follows below —, so every icon stays reachable as it
-// does in the Library's header.
+// panelCSS is the panel of the project (task 98, task 101): its actions wrap as
+// one flow, so on a phone the right group follows the pages without a row of its
+// own and every icon stays reachable, as it does in the Library's header.
 const panelCSS = `
 [data-deploy-bar] {
 	display: flex;
@@ -39,6 +38,42 @@ const panelCSS = `
 	[data-deploy-bar] [data-panel-left],
 	[data-deploy-bar] [data-panel-right] {
 		gap: 6px;
+	}
+	/* The right actions continue the flow instead of asking for a row: the
+	   pages and the Deployments fill the width, two rows on a phone. */
+	[data-deploy-bar] [data-panel-right] {
+		margin-left: 0;
+	}
+}
+`
+
+// deploymentsDialogCSS is the project's deployments window (task 101): one
+// window holding the history of Deployments and the saved states a Deploy
+// chooses from. A desktop screen opens it under the panel's button; a phone
+// takes it edge to edge, since 620 px would run past the screen.
+const deploymentsDialogCSS = `
+[data-deployments-dialog] {
+	position: absolute;
+	top: 48px;
+	right: 16px;
+	z-index: 20;
+	width: 620px;
+	max-height: 78vh;
+	overflow-y: auto;
+	box-sizing: border-box;
+	padding: 14px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--bg);
+	box-shadow: var(--toast-shadow);
+	font-size: 13px;
+}
+@media (max-width: 720px) {
+	[data-deployments-dialog] {
+		left: 8px;
+		right: 8px;
+		width: auto;
+		max-height: 70vh;
 	}
 }
 `

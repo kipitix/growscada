@@ -68,11 +68,13 @@ func TestDeployWindow_ListsTheSavedStates(t *testing.T) {
 	saveState(t, f.api, "First save")
 	saveState(t, f.api, "Second save")
 
-	f.p.openDeployDialog(f.p.compoCtx)
+	f.p.openDeploymentsDialog(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 	html := app.HTMLString(f.p.Render())
 	for _, want := range []string{
+		"Deployments",
+		`data-deployments-history`,
 		"Deploy a saved state",
 		`data-saved-state-deploy-row="2"`,
 		`data-saved-state-deploy-row="1"`,
@@ -97,15 +99,20 @@ func TestDeployWindow_ListsTheSavedStates(t *testing.T) {
 func TestDeployWindow_EmptySaysWhatToDoFirst(t *testing.T) {
 	f := startProject(t)
 	f.run()
-	f.p.openDeployDialog(f.p.compoCtx)
+	f.p.openDeploymentsDialog(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 	html := app.HTMLString(f.p.Render())
 	if !strings.Contains(html, "Nothing saved yet. Save the Draft first: a saved state is what gets deployed.") {
 		t.Errorf("the empty window does not say what to do first: %s", html)
 	}
-	if !strings.Contains(html, "Save the Draft first: only a saved state is deployed") {
-		t.Errorf("the Deploy button does not say what to do first: %s", html)
+	// One button opens the history and the saved states to deploy from, so the
+	// panel carries no second Deploy action (task 101).
+	if strings.Contains(html, `data-icon="deploy"`) {
+		t.Errorf("the panel has a Deploy button beside the Deployments one: %s", html)
+	}
+	if !strings.Contains(html, `data-deploy-saved-states`) {
+		t.Errorf("the window does not hold the saved states to deploy: %s", html)
 	}
 }
 
@@ -127,7 +134,7 @@ func TestDeployWindow_FilterByLabel(t *testing.T) {
 		t.Fatalf("assign label: %v", err)
 	}
 
-	f.p.openDeployDialog(f.p.compoCtx)
+	f.p.openDeploymentsDialog(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 	html := app.HTMLString(f.p.Render())
@@ -185,7 +192,7 @@ func TestDeployWindow_DeletedLabelResetsTheFilter(t *testing.T) {
 		t.Fatalf("assign label: %v", err)
 	}
 
-	f.p.openDeployDialog(f.p.compoCtx)
+	f.p.openDeploymentsDialog(f.p.compoCtx)
 	f.run()
 	f.p.setDeployLabel(f.p.compoCtx, label.ID)
 	f.run()
@@ -215,7 +222,7 @@ func TestDeployWindow_NoLabelsHint(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	saveState(t, f.api, "First save")
-	f.p.openDeployDialog(f.p.compoCtx)
+	f.p.openDeploymentsDialog(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 	f.p.historyLabels = nil
@@ -238,7 +245,7 @@ func TestDeployWindow_LabelsOnTheirWay(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	f.p.historyLabels, f.p.historyLabelsLoaded = nil, false
-	f.p.deployDialog = true
+	f.p.deploymentsDialog = true
 
 	html := app.HTMLString(f.p.Render())
 	for _, unwant := range []string{`data-deploy-filter`, `data-deploy-no-labels`} {
@@ -293,7 +300,7 @@ func TestDeployWindow_UnknownDeploymentMarksNoRow(t *testing.T) {
 	f.p.deploySavedStates = []apiv0.SavedStateResponse{{Number: first, Title: "First"}}
 	f.p.deploySavedStatesLoaded = true
 	f.p.historyLabelsLoaded = true
-	f.p.deployDialog = true
+	f.p.deploymentsDialog = true
 
 	html := app.HTMLString(f.p.Render())
 	if strings.Contains(html, `data-saved-state-running="1"`) {
@@ -342,7 +349,7 @@ func TestDeployWindow_ProjectFileDownload(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	saved := saveState(t, f.api, "First save")
-	f.p.openDeployDialog(f.p.compoCtx)
+	f.p.openDeploymentsDialog(f.p.compoCtx)
 	f.run()
 
 	f.p.downloadSavedStateProjectFile(f.p.compoCtx, saved.Number)
@@ -357,7 +364,7 @@ func TestDeployWindow_DeploymentCreatedMovesTheMark(t *testing.T) {
 	f.run()
 	saveState(t, f.api, "First save")
 	second := saveState(t, f.api, "Second save")
-	f.p.openDeployDialog(f.p.compoCtx)
+	f.p.openDeploymentsDialog(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 
