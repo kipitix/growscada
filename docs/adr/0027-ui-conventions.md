@@ -20,7 +20,12 @@ The decision is dated 2026-11-17 (task 101).
   to the list. On a phone the workspace scrolls as one column: the preview strip
   goes by with the fields, so the bottom of a screen is always reachable. A
   selected row always has its details beside it: there is no "selected but
-  nothing shown" state.
+  nothing shown" state. The Project's scenes screen follows the same shape: the
+  Scenes are the list on the left — the rows of a list, not a row of tabs over
+  the canvas —, the canvas of the selected Scene is the middle, and the right
+  column holds two halves of one workspace, the palette of WidgetTypes above the
+  properties of what is selected, so placing a Widget and editing it never move
+  the column.
 - **The screens of a type are icon tabs, and tabs are levels of the navigation
   line.** One row of icon toggles sits in the panel after a divider: Details,
   HTML Template, Script, Input Ports, Input Data, each with its name as the hover
@@ -74,11 +79,13 @@ The decision is dated 2026-11-17 (task 101).
   their text in a read-only block with the pencil; the pencil or a click on the
   block opens the editor, whose blur, `Ctrl`/`Cmd+Enter` or tick writes it.
 - **Unsaved changes are a dot, not a sentence.** The saved-states button of the
-  panel carries a yellow dot while the Draft has changes its saved states do not
-  hold; no line of text repeats it.
+  panel — of the Library and of the Project alike — carries a yellow dot while
+  the Draft has changes its saved states do not hold; no line of text repeats
+  it. The theme draws the mark once, on the button's data attribute, so both
+  modes show the same dot.
 - **The panel's order is fixed.** Left to right: the way back, `Undo` and
-  `Redo` with the mark of unsaved changes, a divider, the saved states, a
-  divider, then the screens the mode shows above its content — the five icon
+  `Redo`, a divider, the saved states — its button carrying the yellow dot of
+  unsaved changes —, a divider, then the screens the mode shows above its content — the five icon
   tabs of a WidgetType in the Library, and the Project's `Imports`, `Scenes` and
   `Tags` — and then the mode's other actions. A button that shows a page or a
   screen is blue while it is shown, as a tab is; the saved states and the pages
@@ -87,11 +94,16 @@ The decision is dated 2026-11-17 (task 101).
 - **One icon, one action.** A panel icon says what its button does and nothing
   else: the Imports page is an arrow entering a container, never the arrow into
   a tray that reads as a download, and `Scenes` is a frame with its widgets.
-- **One window per question.** The Project's `Deployments` button opens a single
-  window holding both the history of Deployments and the saved states a Deploy
-  chooses from. A Deploy and the record of Deploys are two halves of one
+- **One page per question.** The Project's `Deployments` button opens a single
+  page holding both the history of Deployments and the saved states a Deploy
+  chooses from: a Deploy and the record of Deploys are two halves of one
   question — what the project runs, and what it could run — and two buttons of
-  one header read as two different places.
+  one header read as two different places. `Project file` is a page too. A page
+  is a screen of the mode, not a window over the canvas: it takes the canvas's
+  place, its button is lit while it is shown, the navigation line names it
+  (`Project · Main · Deployments`) and the panel's arrow returns to the scenes.
+  A page that holds a picked file drops it on the way back, so nothing opens
+  behind another page.
 - **The app fills the viewport the phone shows.** The root, `html` and `body`
   take the dynamic viewport height (`100dvh`) with the static `100vh` as the
   fallback, so a mobile browser's address bar or toolbar never hides the bottom

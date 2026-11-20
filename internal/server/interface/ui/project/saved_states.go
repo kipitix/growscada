@@ -178,8 +178,8 @@ func (p *Project) renameSavedState(ctx app.Context, number int, title string) {
 // one, and pressing it again returns to the content (task 91). It stays enabled
 // without changes, since it is also the way to browse them. It is lit while the
 // history is shown, as the pages beside it are lit by theirs, and the yellow
-// dot of unsaved changes hangs on it alone (task 101). The floppy belongs to
-// that form's Save.
+// dot of unsaved changes hangs on this button alone — no line of text repeats
+// it, as in the Library (task 101). The floppy belongs to that form's Save.
 func (p *Project) renderSavedStatesButton() app.UI {
 	active := p.screen == screenSavedStates
 	title := "The saved states of the project"
@@ -190,23 +190,15 @@ func (p *Project) renderSavedStatesButton() app.UI {
 	if active {
 		kind = "accent"
 	}
-	return uiutil.PanelButtonKind(uiutil.IconSavedStates(), kind, true, title,
+	button := uiutil.PanelButtonKind(uiutil.IconSavedStates(), kind, true, title,
 		func(ctx app.Context, e app.Event) { p.toggleHistory(ctx) },
 		app.EventScope("saved-states")).
-		Attr("aria-pressed", uiutil.BoolAttr(active))
-}
-
-// renderUnsavedIndicator is the yellow mark after Undo and Redo: a Draft with
-// nothing to save shows nothing (task 91).
-func (p *Project) renderUnsavedIndicator() app.UI {
-	if !p.hasUnsavedChanges() {
-		return app.Span().Style("display", "none")
+		Attr("aria-pressed", uiutil.BoolAttr(active)).
+		Attr("data-history-button", "1")
+	if p.hasUnsavedChanges() {
+		button = button.Attr("data-saved-state-unsaved", "1")
 	}
-	return app.Span().
-		Attr("data-saved-state-unsaved", "true").
-		Style("font-size", "12px").
-		Style("color", "var(--toast-warn-title)").
-		Text("Unsaved changes")
+	return button
 }
 
 // renderHistoryScreen is the history of the project's saved states (task 84):

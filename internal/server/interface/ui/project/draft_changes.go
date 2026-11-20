@@ -334,8 +334,7 @@ func (p *Project) applyKeyAction(ctx app.Context, action uiutil.KeyAction) {
 // the dialog shows, and one behind the history screen would change the Draft
 // the Save form is about to fix as a saved state.
 func (p *Project) keyActionAllowed() bool {
-	return !p.deploymentsDialog && !p.projectFileDialog &&
-		p.screen != screenSavedStates
+	return p.screen != screenSavedStates
 }
 
 // shown reports whether the Project mode is the one displayed. Root keeps every

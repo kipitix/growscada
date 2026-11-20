@@ -29,7 +29,7 @@ func TestDeploymentsDialog_EmptyBeforeTheFirstDeploy(t *testing.T) {
 	f.noToasts()
 
 	html := app.HTMLString(f.p.Render())
-	if !strings.Contains(html, `data-deployments-dialog`) {
+	if !strings.Contains(html, `data-deployments-page`) {
 		t.Fatalf("the Deployments dialog is not open: %s", html)
 	}
 	if !strings.Contains(html, "has not been deployed yet") {

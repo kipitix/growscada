@@ -37,10 +37,10 @@ func (p *Project) renderPropertiesPanel() app.UI {
 	}
 
 	return app.Div().
+		Attr("data-properties-panel", "true").
 		Style("display", "flex").
 		Style("flex-direction", "column").
-		Style("width", fmt.Sprintf("%dpx", p.propertiesWidth)).
-		Style("flex-shrink", "0").
+		Style("flex", "1 1 55%").
 		Style("min-height", "0").
 		Style("overflow-y", "auto").
 		Style("padding", "12px 10px").

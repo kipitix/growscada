@@ -10,10 +10,12 @@ import (
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 )
 
-// ── Left panel: Widget Types ───────────────────────────────────────────────────
+// ── Right column, above: Widget Types ─────────────────────────────────────────
 //
-// The palette is the widget types alone (task 98): the imports moved to their
-// own page of the mode, so the column takes the whole height.
+// The palette is the widget types alone (task 98, task 101): it takes the upper
+// half of the right column, the properties of the selection the lower one, so
+// the person drags a type onto the canvas and edits what they placed without
+// leaving the screen.
 
 func (p *Project) renderWidgetTypePanel() app.UI {
 	bg := uiutil.IframeBgColor()
@@ -46,7 +48,9 @@ func (p *Project) renderWidgetTypePanel() app.UI {
 		// Scale the thumbnail to fit inside the sidebar panel.
 		// The iframe renders at the widget's native size and is shrunk via CSS
 		// transform; the outer container is sized to the scaled dimensions.
-		thumbW := p.widgetTypeWidth - 16
+		// The column's width, less its padding and the padding and border of
+		// the row the thumbnail sits in.
+		thumbW := p.propertiesWidth - 36
 		if thumbW < 50 {
 			thumbW = 50
 		}
@@ -138,10 +142,10 @@ func (p *Project) renderWidgetTypePanel() app.UI {
 	}
 
 	return app.Div().
+		Attr("data-widget-type-palette", "true").
 		Style("display", "flex").
 		Style("flex-direction", "column").
-		Style("width", fmt.Sprintf("%dpx", p.widgetTypeWidth)).
-		Style("flex-shrink", "0").
+		Style("flex", "1 1 45%").
 		Style("min-height", "0").
 		Style("padding", "12px 8px").
 		Body(

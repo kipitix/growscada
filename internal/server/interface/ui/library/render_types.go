@@ -28,22 +28,6 @@ const libraryCSS = `
 	min-height: 0;
 	font-size: 13px;
 }
-/* A Draft with changes its saved states do not hold marks its button with a
-   yellow dot, not with a line of text (task 101). */
-[data-history-button][data-saved-state-unsaved="1"] {
-	position: relative;
-}
-[data-history-button][data-saved-state-unsaved="1"]::after {
-	content: "";
-	position: absolute;
-	top: -2px;
-	right: -2px;
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: #e5a700;
-	border: 1px solid var(--bg-elevated);
-}
 [data-widget-type] {
 	display: flex;
 	flex-direction: column;

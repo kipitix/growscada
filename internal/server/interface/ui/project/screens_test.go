@@ -452,3 +452,88 @@ func TestPanel_OrderAndThePageShown(t *testing.T) {
 		}
 	}
 }
+
+// TestPanel_UnsavedChangesAreADot: a Draft with changes its saved states do not
+// hold marks the saved-states button with a yellow dot — the theme draws it —
+// and no line of text repeats it, as in the Library (task 101; ADR 0027).
+func TestPanel_UnsavedChangesAreADot(t *testing.T) {
+	f := startProject(t)
+	f.p.OnBack = func() {}
+	f.run()
+	f.p.createScene(f.p.compoCtx)
+	f.run()
+	f.noToasts()
+	if !f.p.hasUnsavedChanges() {
+		t.Fatal("the new scene left the Draft clean")
+	}
+
+	html := app.HTMLString(f.p.renderDeployBar())
+	if got := strings.Count(html, `data-saved-state-unsaved="1"`); got != 1 {
+		t.Errorf("the panel draws %d marks of unsaved changes, want the saved-states dot alone: %s", got, html)
+	}
+	if got := strings.Count(html, `data-history-button="1"`); got != 1 {
+		t.Errorf("the panel carries %d saved-states buttons: %s", got, html)
+	}
+	if strings.Contains(html, "Unsaved changes") {
+		t.Errorf("the panel still writes the unsaved changes out: %s", html)
+	}
+}
+
+// TestScreens_ProjectFileAndDeploymentsArePages: the two actions are pages of
+// the mode now, not windows floating over the canvas (task 101): each opens
+// above the scenes, is lit while shown, is named in the navigation line with
+// its way back, and pressing its button again returns to the scenes.
+func TestScreens_ProjectFileAndDeploymentsArePages(t *testing.T) {
+	f := startProject(t)
+	f.run()
+
+	f.p.toggleProjectFile(f.p.compoCtx)
+	f.run()
+	if screen, returnsTo := f.p.ScreenShown(); f.p.screen != screenProjectFile || screen != "Project file" || returnsTo != "the scenes" {
+		t.Fatalf("the Project file page: screen %q, shown %q, returning to %q", f.p.screen, screen, returnsTo)
+	}
+	html := app.HTMLString(f.p.Render())
+	if !strings.Contains(html, `data-projectfile-page`) {
+		t.Errorf("the Project file page is not a page: %s", html)
+	}
+	if strings.Contains(html, `data-canvas-grid`) {
+		t.Errorf("the canvas is drawn under the Project file page: %s", html)
+	}
+	if !strings.Contains(html, `aria-label="Close the Project file page"`) {
+		t.Errorf("the button does not name the way back: %s", html)
+	}
+	if got := strings.Count(html, "background:var(--accent-bg)"); got != 1 {
+		t.Errorf("the page lights %d panel buttons, want the Project file one alone: %s", got, html)
+	}
+
+	f.p.toggleProjectFile(f.p.compoCtx)
+	f.run()
+	if screen, _ := f.p.ScreenShown(); f.p.screen != screenScenes || screen != "" {
+		t.Fatalf("the second press left the mode on %q, showing %q", f.p.screen, screen)
+	}
+	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, `data-scenes-list`) {
+		t.Errorf("the scenes did not come back: %s", html)
+	}
+
+	f.p.toggleDeployments(f.p.compoCtx)
+	f.run()
+	if screen, returnsTo := f.p.ScreenShown(); f.p.screen != screenDeployments || screen != "Deployments" || returnsTo != "the scenes" {
+		t.Fatalf("the Deployments page: screen %q, shown %q, returning to %q", f.p.screen, screen, returnsTo)
+	}
+	html = app.HTMLString(f.p.Render())
+	if !strings.Contains(html, `data-deployments-page`) {
+		t.Errorf("the Deployments page is not a page: %s", html)
+	}
+	if strings.Contains(html, `data-canvas-grid`) {
+		t.Errorf("the canvas is drawn under the Deployments page: %s", html)
+	}
+	if !strings.Contains(html, `aria-label="Close the Deployments page"`) {
+		t.Errorf("the button does not name the way back: %s", html)
+	}
+
+	f.p.toggleDeployments(f.p.compoCtx)
+	f.run()
+	if f.p.screen != screenScenes {
+		t.Fatalf("the second press left the mode on %q", f.p.screen)
+	}
+}

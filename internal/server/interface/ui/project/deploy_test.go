@@ -117,7 +117,7 @@ func TestDeployWindow_DeploymentWithoutSavedState(t *testing.T) {
 	f.p.deployment = apiv0.DeploymentResponse{Number: 4, DeployedAt: "2026-11-04T10:00:00Z"}
 	f.p.deploySavedStates = []apiv0.SavedStateResponse{{Number: 1, Title: "First"}}
 	f.p.deploySavedStatesLoaded = true
-	f.p.deploymentsDialog = true
+	f.p.enterScreen(screenDeployments)
 
 	html := app.HTMLString(f.p.Render())
 	if !strings.Contains(html, "Running Deployment 4 (no saved state)") {

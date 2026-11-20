@@ -48,7 +48,7 @@ func (p *Project) handleServerEvents(ctx app.Context) {
 			// the saved state it came from, which the window marks (task 72_4;
 			// task 85_5). A write of the Draft changes neither.
 			p.loadDeploy(ctx)
-			if p.deploymentsDialog {
+			if p.screen == screenDeployments {
 				p.loadDeployments(ctx)
 				p.loadDeploySavedStates(ctx)
 			}
@@ -77,8 +77,8 @@ func (p *Project) handleServerEvents(ctx app.Context) {
 		if targets.SavedStates {
 			p.loadSavedStates(ctx)
 			p.loadUnsavedChanges(ctx) // a Save makes the Draft its saved state's content
-			if p.deploymentsDialog {
-				p.loadDeploySavedStates(ctx) // the window lists the saved states too
+			if p.screen == screenDeployments {
+				p.loadDeploySavedStates(ctx) // the page lists the saved states too
 			}
 		}
 		if eventlog.IsLabelEvent(ev.Type) {

@@ -798,6 +798,23 @@ button[data-gs-icon] {
 		height: 44px !important;
 	}
 }
+/* A Draft holding changes its saved states do not marks the button that opens
+   them with a yellow dot, never with a line of text (task 101; ADR 0027): the
+   Library and the Project draw the same mark. */
+[data-saved-state-unsaved="1"] {
+	position: relative;
+}
+[data-saved-state-unsaved="1"]::after {
+	content: "";
+	position: absolute;
+	top: -2px;
+	right: -2px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #e5a700;
+	border: 1px solid var(--bg-elevated);
+}
 /* A phone wraps the navigation line instead of cutting the names of the levels
    (task 101): the chain stays readable and every step still goes up. */
 @media (max-width: 720px) {

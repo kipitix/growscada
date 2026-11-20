@@ -245,7 +245,7 @@ func TestDeployWindow_LabelsOnTheirWay(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	f.p.historyLabels, f.p.historyLabelsLoaded = nil, false
-	f.p.deploymentsDialog = true
+	f.p.enterScreen(screenDeployments)
 
 	html := app.HTMLString(f.p.Render())
 	for _, unwant := range []string{`data-deploy-filter`, `data-deploy-no-labels`} {
@@ -300,7 +300,7 @@ func TestDeployWindow_UnknownDeploymentMarksNoRow(t *testing.T) {
 	f.p.deploySavedStates = []apiv0.SavedStateResponse{{Number: first, Title: "First"}}
 	f.p.deploySavedStatesLoaded = true
 	f.p.historyLabelsLoaded = true
-	f.p.deploymentsDialog = true
+	f.p.enterScreen(screenDeployments)
 
 	html := app.HTMLString(f.p.Render())
 	if strings.Contains(html, `data-saved-state-running="1"`) {

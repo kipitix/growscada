@@ -39,24 +39,27 @@ func (p *Project) loadDeployments(ctx app.Context) {
 		}, p.loadDeployments)
 }
 
-// openDeploymentsDialog shows the project's deployments window, read afresh:
-// the history and the saved states a Deploy chooses from, with the labels that
-// filter offers. The dialog is available even before the first Deploy, where
-// its history is empty.
+// openDeploymentsDialog shows the Deployments page, read afresh: the history
+// and the saved states a Deploy chooses from, with the labels that filter
+// offers. The page is available even before the first Deploy, where its history
+// is empty (task 36, task 85_4; task 101).
 func (p *Project) openDeploymentsDialog(ctx app.Context) {
-	p.deploymentsDialog = true
 	p.selectDeployment(ctx, 0)
 	p.loadDeployments(ctx)
 	p.loadDeploySavedStates(ctx)
 	p.loadHistoryLabels(ctx)
 	p.loadDeploy(ctx)
+	p.enterScreen(screenDeployments)
 	ctx.Update()
 }
 
-// closeDeploymentsDialog closes the list.
+// closeDeploymentsDialog returns from the page to the scenes, forgetting the
+// row whose document it showed.
 func (p *Project) closeDeploymentsDialog() {
-	p.deploymentsDialog = false
 	p.clearDeploymentSelection()
+	if p.screen == screenDeployments {
+		p.closeScreen()
+	}
 }
 
 // clearDeploymentSelection forgets the row whose document was shown.
@@ -195,7 +198,7 @@ func (p *Project) resetDeployLabelIfGone(ctx app.Context) {
 		}
 	}
 	p.deployLabel = uuid.Nil
-	if p.deploymentsDialog {
+	if p.screen == screenDeployments {
 		p.loadDeploySavedStates(ctx)
 	}
 }
@@ -253,7 +256,7 @@ func (p *Project) doDeploySavedState(ctx app.Context, number int) {
 		}})
 		p.loadDeploySavedStates(ctx)
 		p.loadDeploy(ctx)
-		if p.deploymentsDialog {
+		if p.screen == screenDeployments {
 			p.loadDeployments(ctx)
 		}
 		ctx.Update()
@@ -589,7 +592,7 @@ func (p *Project) renderDeployUnknown() app.UI {
 }
 
 // renderDeployBar is the project's panel (task 91, task 98, task 101): the way
-// back, Undo and Redo with the mark of unsaved changes, the saved states, the
+// back, Undo and Redo, the saved states marked with a yellow dot while the Draft
 // pages the mode shows above the scenes — Imports, Scenes and Tags — lit by the
 // page the mode is on, and then the project's other actions. The order is the
 // Library's header's, so the two modes read alike: back, the Draft's stack, its
@@ -603,7 +606,6 @@ func (p *Project) renderDeployBar() app.UI {
 		p.renderBackButton(),
 		uiutil.BarDivider(),
 		p.renderDraftChangesBar(),
-		p.renderUnsavedIndicator(),
 		p.renderDeployUnknown(),
 		uiutil.BarDivider(),
 		p.renderSavedStatesButton(),
@@ -614,16 +616,15 @@ func (p *Project) renderDeployBar() app.UI {
 			p.screen == screenScenes, !busy, func(ctx app.Context) { p.toggleScenes(ctx) }),
 		p.pageButton("tags", uiutil.IconTags(), p.tagsButtonTitle(),
 			p.screen == screenTags, !busy, func(ctx app.Context) { p.toggleTags(ctx) }),
+		uiutil.BarDivider(),
 	}
 	right := []app.UI{
-		p.panelButton("project-file", uiutil.IconFile(), "Download the Draft, open a file, or deploy one",
-			!busy && !p.projectFileBusy, func(ctx app.Context) {
-				p.openProjectFileDialog(ctx)
-			}),
-		p.panelButton("deployments", uiutil.IconLayers(), "The Deployments of the project, and the saved state to deploy",
-			!busy, func(ctx app.Context) {
-				p.openDeploymentsDialog(ctx)
-			}),
+		p.pageButton("project-file", uiutil.IconFile(), p.projectFileButtonTitle(),
+			p.screen == screenProjectFile, !busy && !p.projectFileBusy,
+			func(ctx app.Context) { p.toggleProjectFile(ctx) }),
+		p.pageButton("deployments", uiutil.IconLayers(), p.deploymentsButtonTitle(),
+			p.screen == screenDeployments, !busy,
+			func(ctx app.Context) { p.toggleDeployments(ctx) }),
 	}
 
 	body := []app.UI{
@@ -633,13 +634,6 @@ func (p *Project) renderDeployBar() app.UI {
 		app.Div().
 			Attr("data-panel-right", "true").
 			Body(right...),
-	}
-
-	if p.deploymentsDialog {
-		body = append(body, p.renderDeploymentsDialog())
-	}
-	if p.projectFileDialog {
-		body = append(body, p.renderProjectFileDialog())
 	}
 
 	return app.Div().
@@ -691,6 +685,15 @@ func (p *Project) importsButtonTitle() string {
 	return "The libraries the project imports"
 }
 
+// deploymentsButtonTitle is the Deployments button's hover text (task 101): the
+// page it opens, or the way back to the scenes while it is shown.
+func (p *Project) deploymentsButtonTitle() string {
+	if p.screen == screenDeployments {
+		return "Close the Deployments page"
+	}
+	return "The Deployments of the project, and the saved state to deploy"
+}
+
 // scenesButtonTitle is the Scenes button's hover text (task 101): the screen it
 // returns to is the one the mode opens on, so the button never closes anything.
 func (p *Project) scenesButtonTitle() string {
@@ -727,34 +730,31 @@ func (p *Project) pageButton(scope string, icon app.UI, title string, active, en
 		Attr("aria-pressed", uiutil.BoolAttr(active))
 }
 
-// renderDeploymentsDialog is the project's one window about deployments (task
-// 36, ADR 0014; task 85_4, task 85_5; task 101): what the project runs and what
-// it ran before — newest first, what caused each, the saved state it came from,
+// renderDeploymentsPage is the project's one page about deployments (task 36,
+// ADR 0014; task 85_4, task 85_5; task 101): what the project runs and what it
+// ran before — newest first, what caused each, the saved state it came from,
 // the running one marked, and the document of the selected one as counts —
-// then the saved states a Deploy chooses from. One button opens it, since a
-// Deploy and the history of Deploys are two halves of one question: what does
-// the project run, and what could it run.
-func (p *Project) renderDeploymentsDialog() app.UI {
+// then the saved states a Deploy chooses from. One button and one page, since
+// a Deploy and the history of Deploys are two halves of one question: what
+// does the project run, and what could it run.
+func (p *Project) renderDeploymentsPage() app.UI {
 	return app.Div().
-		Attr("data-deployments-dialog", "true").
+		Attr("data-deployments-page", "true").
+		Style("flex", "1").
+		Style("min-height", "0").
+		Style("overflow-y", "auto").
+		Style("padding", "12px 16px").
 		Body(
-			app.H3().Style("margin", "0 0 8px").Text("Deployments"),
+			app.H3().
+				Attr("data-deployments-title", "true").
+				Style("margin", "0 0 8px").
+				Style("font-size", "13px").
+				Style("font-weight", "600").
+				Style("text-transform", "uppercase").
+				Style("letter-spacing", "0.5px").
+				Text("Deployments"),
 			p.renderDeploymentsHistory(),
 			p.renderDeploySavedStates(),
-			app.Div().
-				Style("display", "flex").
-				Style("justify-content", "flex-end").
-				Style("gap", "8px").
-				Style("margin-top", "10px").
-				Body(app.Button().
-					Style("padding", "4px 12px").
-					Style("font-size", "13px").
-					Style("cursor", "pointer").
-					Text("Close").
-					OnClick(func(ctx app.Context, e app.Event) {
-						p.closeDeploymentsDialog()
-						ctx.Update()
-					})),
 		)
 }
 

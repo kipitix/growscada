@@ -73,7 +73,7 @@ func TestProjectFileDialog_DownloadAsksTheServer(t *testing.T) {
 	if f.p.projectFileBusy {
 		t.Error("the download is still in flight")
 	}
-	if !f.p.projectFileDialog {
+	if f.p.screen != screenProjectFile {
 		t.Error("the dialog closed on a download")
 	}
 }
@@ -102,7 +102,7 @@ func TestProjectFileDialog_OpenRestoresTheDraftAndCloses(t *testing.T) {
 	f.run()
 	f.noToasts()
 
-	if f.p.projectFileDialog || f.p.pendingProjectFile != nil {
+	if f.p.screen == screenProjectFile || f.p.pendingProjectFile != nil {
 		t.Error("the dialog stayed open after the file was opened")
 	}
 	if _, ok := f.p.findTag(created); !ok {
@@ -122,7 +122,7 @@ func TestProjectFileDialog_FileIssuesAreAList(t *testing.T) {
 	f.p.confirmPendingProjectFile(f.p.compoCtx)
 	f.run()
 
-	if !f.p.projectFileDialog {
+	if f.p.screen != screenProjectFile {
 		t.Error("the dialog closed on a refused file")
 	}
 	html := app.HTMLString(f.p.Render())
@@ -157,12 +157,12 @@ func TestProjectFileDialog_DeployFromFileReloadsThePreview(t *testing.T) {
 	f.run()
 	f.noToasts()
 
-	if f.p.projectFileDialog {
+	if f.p.screen == screenProjectFile {
 		t.Error("the dialog stayed open after the file was deployed")
 	}
 	if !f.p.deployed || f.p.deployment.Number != 1 || f.p.deployment.SavedStateNumber != nil {
 		t.Fatalf("the bar after a file deploy: deployed %v, %+v (dialog %v, pending %+v, toasts %+v)",
-			f.p.deployed, f.p.deployment, f.p.projectFileDialog, f.p.pendingProjectFile, f.e.TakeToasts())
+			f.p.deployed, f.p.deployment, f.p.screen, f.p.pendingProjectFile, f.e.TakeToasts())
 	}
 }
 

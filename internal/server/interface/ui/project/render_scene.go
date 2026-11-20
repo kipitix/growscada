@@ -11,8 +11,172 @@ import (
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 )
 
-// ── Center panel: Scene ────────────────────────────────────────────────────────
+// ── Left column: Scenes, center: the canvas ──────────────────────────────────
 
+// renderSceneList is the left column of the scenes screen (task 101): the
+// Scenes of the Draft as rows — the name, the size, the one shown lit, a double
+// click renaming it and the trash that asks the Scene's name first — with
+// Create in the header. It reads as the Library's list of WidgetTypes, so the
+// two modes open the same way, and it replaces the row of tabs the canvas
+// carried.
+func (p *Project) renderSceneList() app.UI {
+	rows := make([]app.UI, 0, len(p.scenes)+1)
+	for _, sc := range p.scenes {
+		rows = append(rows, p.renderSceneRow(sc))
+	}
+	if len(p.scenes) == 0 {
+		rows = append(rows, app.Div().
+			Attr("data-scene-empty", "1").
+			Style("padding", "8px 0").
+			Style("font-size", "13px").
+			Style("color", "var(--text-muted)").
+			Text("No scenes yet: create one to get started."))
+	}
+	return app.Div().
+		Attr("data-scenes-list", "true").
+		Style("display", "flex").
+		Style("flex-direction", "column").
+		Style("width", fmt.Sprintf("%dpx", p.sceneListWidth)).
+		Style("flex-shrink", "0").
+		Style("min-height", "0").
+		Style("padding", "12px 10px").
+		Body(
+			app.Div().
+				Attr("data-scenes-header", "true").
+				Style("display", "flex").
+				Style("align-items", "center").
+				Style("gap", "8px").
+				Style("margin-bottom", "8px").
+				Body(
+					app.H2().
+						Attr("data-scenes-title", "true").
+						Style("margin", "0").
+						Style("font-size", "13px").
+						Style("font-weight", "600").
+						Style("color", "var(--text)").
+						Style("text-transform", "uppercase").
+						Style("letter-spacing", "0.5px").
+						Text("Scenes"),
+					app.Div().Style("flex", "1"),
+					uiutil.IconButton(uiutil.IconPlus(), "ok", p.content != nil,
+						"Create a Scene", uiutil.ButtonPage,
+						func(ctx app.Context, _ app.Event) { p.createScene(ctx) }).
+						Attr("data-scene-create", "1"),
+				),
+			app.Div().
+				Attr("data-scene-rows", "true").
+				Style("flex", "1").
+				Style("min-height", "0").
+				Style("overflow-y", "auto").
+				Body(rows...),
+		)
+}
+
+// renderSceneRow is one Scene of the list: its name and its size, the row lit
+// while it is the one on the canvas, and the trash of the danger block — the
+// name typed into the confirmation, as every whole entity asks (task 101).
+func (p *Project) renderSceneRow(sc apiv0.SceneResponse) app.UI {
+	id := sc.ID
+	active := p.selectedSceneID == id
+	// go-app keeps a handler of the same func literal on a reused element:
+	// scoped by what the handlers capture, a row never acts on the Scene it
+	// showed before the list changed.
+	scope := id.String() + "/" + sc.Name
+
+	var content app.UI
+	if p.editingSceneID == id {
+		content = app.Input().
+			Attr("data-scene-name-input", "1").
+			Type("text").
+			Value(p.editingSceneName).
+			Placeholder("Name").
+			AutoFocus(true).
+			Style("flex", "1").
+			Style("min-width", "0").
+			Style("box-sizing", "border-box").
+			Style("padding", "5px 7px").
+			Style("font-size", "14px").
+			Style("border", "1px solid var(--accent)").
+			Style("border-radius", "4px").
+			Style("background", "var(--input-bg)").
+			Style("color", "var(--text)").
+			OnInput(func(ctx app.Context, e app.Event) {
+				p.editingSceneName = ctx.JSSrc().Get("value").String()
+			}, app.EventScope(scope+"/name")).
+			OnBlur(func(ctx app.Context, e app.Event) {
+				p.commitSceneEdit(ctx)
+			}, app.EventScope(scope+"/blur")).
+			OnKeyDown(func(ctx app.Context, e app.Event) {
+				switch e.Get("key").String() {
+				case "Enter":
+					p.commitSceneEdit(ctx)
+				case "Escape":
+					p.editingSceneID = uuid.Nil
+					p.editingSceneName = ""
+				}
+			}, app.EventScope(scope+"/key"))
+	} else {
+		content = app.Div().
+			Attr("data-scene-name", "1").
+			Style("display", "flex").
+			Style("flex-direction", "column").
+			Style("gap", "2px").
+			Style("flex", "1").
+			Style("min-width", "0").
+			Body(
+				app.Span().
+					Style("font-size", "14px").
+					Style("font-weight", "600").
+					Style("overflow", "hidden").
+					Style("text-overflow", "ellipsis").
+					Style("white-space", "nowrap").
+					Text(sc.Name),
+				app.Span().
+					Attr("data-scene-size", "1").
+					Style("font-size", "11px").
+					Style("color", "var(--text-muted)").
+					Text(fmt.Sprintf("%d × %d", sc.Width, sc.Height)),
+			)
+	}
+
+	row := app.Div().
+		Attr("data-scene-row", "1").
+		Attr("data-selected", uiutil.FlagAttr(active)).
+		Style("display", "flex").
+		Style("align-items", "center").
+		Style("gap", "8px").
+		Style("box-sizing", "border-box").
+		Style("min-height", "40px").
+		Style("padding", "4px 6px").
+		Style("margin-bottom", "2px").
+		Style("border-bottom", "1px solid var(--border)").
+		Style("border-radius", "4px").
+		Style("cursor", "pointer").
+		Style("user-select", "none")
+	if active {
+		row = row.
+			Style("background", "var(--accent)").
+			Style("color", "var(--accent-text)")
+	}
+	row = row.
+		OnClick(func(ctx app.Context, e app.Event) {
+			p.selectScene(ctx, id)
+		}, app.EventScope(scope)).
+		OnDblClick(func(ctx app.Context, e app.Event) {
+			p.startEditingScene(id, sc.Name)
+		}, app.EventScope(scope))
+	if p.editingSceneID == id {
+		return row.Body(content)
+	}
+	return row.Body(content, uiutil.DeleteIconButton("Delete the scene", true,
+		func(ctx app.Context, e app.Event) {
+			e.Call("stopPropagation")
+			p.confirmDeleteScene(ctx, id, sc.Name)
+		}, app.EventScope(scope+"/delete")))
+}
+
+// renderScenePanel is the canvas of the Scene shown, with the note of a Draft
+// that has none yet.
 func (p *Project) renderScenePanel() app.UI {
 	return app.Div().
 		Style("display", "flex").
@@ -20,122 +184,7 @@ func (p *Project) renderScenePanel() app.UI {
 		Style("flex", "1").
 		Style("min-width", "0").
 		Style("min-height", "0").
-		Body(
-			p.renderSceneTabs(),
-			p.renderSceneCanvas(),
-		)
-}
-
-func (p *Project) renderSceneTabs() app.UI {
-	tabs := make([]app.UI, 0, len(p.scenes)+1)
-
-	for _, sc := range p.scenes {
-		sc := sc
-		active := p.selectedSceneID == sc.ID
-		// go-app keeps a handler of the same func literal on a reused
-		// element: scoped by what the handlers capture, a tab never acts on
-		// the scene it showed before the list changed.
-		scope := sc.ID.String() + "/" + sc.Name
-
-		var bg, borderBottom, color, fontWeight string
-		if active {
-			bg = "var(--bg)"
-			borderBottom = "2px solid var(--accent)"
-			color = "var(--accent)"
-			fontWeight = "600"
-		} else {
-			bg = "var(--bg-hover)"
-			borderBottom = "2px solid transparent"
-			color = "var(--text-2)"
-			fontWeight = "normal"
-		}
-
-		var tabInner app.UI
-		if p.editingSceneID == sc.ID {
-			tabInner = app.Input().
-				Type("text").
-				Value(p.editingSceneName).
-				AutoFocus(true).
-				Style("font-size", "13px").
-				Style("padding", "1px 4px").
-				Style("border", "1px solid var(--accent)").
-				Style("border-radius", "2px").
-				Style("width", "90px").
-				Style("background", "var(--input-bg)").
-				Style("color", "var(--text)").
-				OnInput(func(ctx app.Context, e app.Event) {
-					p.editingSceneName = ctx.JSSrc().Get("value").String()
-				}).
-				OnBlur(func(ctx app.Context, e app.Event) {
-					p.commitSceneEdit(ctx)
-				}).
-				OnKeyDown(func(ctx app.Context, e app.Event) {
-					switch e.Get("key").String() {
-					case "Enter":
-						p.commitSceneEdit(ctx)
-					case "Escape":
-						p.editingSceneID = uuid.Nil
-						p.editingSceneName = ""
-					}
-				})
-		} else {
-			tabInner = app.Div().
-				Style("display", "flex").
-				Style("align-items", "center").
-				Style("gap", "6px").
-				Body(
-					app.Span().
-						Style("font-size", "13px").
-						Style("cursor", "pointer").
-						Text(sc.Name).
-						OnClick(func(ctx app.Context, e app.Event) {
-							p.selectScene(ctx, sc.ID)
-						}, app.EventScope(scope)).
-						OnDblClick(func(ctx app.Context, e app.Event) {
-							p.startEditingScene(sc.ID, sc.Name)
-						}, app.EventScope(scope)),
-					uiutil.DeleteIconButton("Delete the scene", true,
-						func(ctx app.Context, e app.Event) {
-							e.Call("stopPropagation")
-							p.confirmDeleteScene(ctx, sc.ID, sc.Name)
-						}, app.EventScope(scope+"/delete")),
-				)
-		}
-
-		tabs = append(tabs, app.Div().
-			Style("display", "flex").
-			Style("align-items", "center").
-			Style("padding", "6px 14px").
-			Style("background", bg).
-			Style("border-right", "1px solid var(--border)").
-			Style("border-bottom", borderBottom).
-			Style("color", color).
-			Style("font-weight", fontWeight).
-			Style("white-space", "nowrap").
-			Body(tabInner),
-		)
-	}
-
-	addScene := app.Div().
-		Attr("data-scene-add", "true").
-		Style("display", "flex").
-		Style("align-items", "center").
-		Style("padding", "6px 10px").
-		Style("cursor", "pointer").
-		Style("font-size", "18px").
-		Style("color", "var(--accent)").
-		Style("line-height", "1").
-		Text("+").
-		OnClick(func(ctx app.Context, e app.Event) { p.createScene(ctx) })
-	tabs = append(tabs, addScene)
-
-	return app.Div().
-		Style("display", "flex").
-		Style("flex-direction", "row").
-		Style("flex-shrink", "0").
-		Style("border-bottom", "1px solid var(--border)").
-		Style("background", "var(--bg-elevated)").
-		Body(tabs...)
+		Body(p.renderSceneCanvas())
 }
 
 func (p *Project) renderSceneCanvas() app.UI {

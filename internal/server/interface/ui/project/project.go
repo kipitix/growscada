@@ -29,6 +29,8 @@ const (
 	screenSavedStates projectScreen = "saved-states"
 	screenImports     projectScreen = "imports"
 	screenTags        projectScreen = "tags"
+	screenProjectFile projectScreen = "project-file"
+	screenDeployments projectScreen = "deployments"
 )
 
 type Project struct {
@@ -75,23 +77,20 @@ type Project struct {
 	// task 84).
 	deploying         bool
 	loadingSavedState int
-	// deployments is the list the Deployments dialog shows, newest first,
+	// deployments is the list the Deployments page shows, newest first,
 	// loaded when it opens and reloaded on deployment_created while it is open.
 	// selectedDeployment is the row whose document is shown (0: none) as
 	// deploymentDetail, once deploymentDetailLoaded. The Project mode shows no
 	// Rollback: it stays in the API and History (task 72_4).
 	deployments            []apiv0.DeploymentSummaryResponse
 	deploymentsLoaded      bool
-	deploymentsDialog      bool
 	selectedDeployment     int
 	deploymentDetail       apiv0.DeploymentResponse
 	deploymentDetailLoaded bool
-	// ── Project file dialog (task 39, ADR 0018) ─────────────────────────────
-	// projectFileDialog is true while the dialog is open; pendingProjectFile
-	// is the picked file waiting for confirmation, projectFileIssues the
-	// problems the server found in it. projectFileBusy marks a request in
-	// flight.
-	projectFileDialog  bool
+	// ── Project file page (task 39, ADR 0018; task 101) ─────────────────────
+	// pendingProjectFile is the picked file waiting for confirmation,
+	// projectFileIssues the problems the server found in it. projectFileBusy
+	// marks a request in flight.
 	projectFileBusy    bool
 	pendingProjectFile *pendingProjectFile
 	projectFileIssues  []apiv0.FileIssue
@@ -344,7 +343,9 @@ type Project struct {
 	simInputs map[uuid.UUID]map[string]string
 
 	// ── Panel resize state ──────────────────────────────────────────────────
-	widgetTypeWidth       int
+	// sceneListWidth is the column of the Scenes, propertiesWidth the right
+	// column holding the WidgetTypes and the properties (task 101).
+	sceneListWidth        int
 	propertiesWidth       int
 	resizingPanelSide     string // "left" | "right" | ""
 	panelResizeStartX     float64
@@ -371,9 +372,9 @@ func NewProject(client *apiclient.Client) *Project {
 func (p *Project) OnMount(ctx app.Context) {
 	p.compoCtx, p.mounted = ctx, true
 	ctx.ObserveState("theme", &p.ThemeMode)
-	p.widgetTypeWidth = 180
-	p.propertiesWidth = 260
-	ctx.LocalStorage().Get("project:widgetTypeWidth", &p.widgetTypeWidth)
+	p.sceneListWidth = 220
+	p.propertiesWidth = 300
+	ctx.LocalStorage().Get("project:sceneListWidth", &p.sceneListWidth)
 	ctx.LocalStorage().Get("project:propertiesWidth", &p.propertiesWidth)
 
 	ctx.LocalStorage().Get(uiutil.AuthorKey, &p.saveAuthor)
@@ -450,9 +451,9 @@ func (p *Project) SetProject(id uuid.UUID) {
 	p.screen, p.historyReturnsTo = screenScenes, screenScenes
 	p.tagsScreen = tagsList
 	p.deployments, p.deploymentsLoaded = nil, false
-	p.deploymentsDialog, p.selectedDeployment = false, 0
+	p.selectedDeployment = 0
 	p.deploymentDetail, p.deploymentDetailLoaded = apiv0.DeploymentResponse{}, false
-	p.projectFileDialog, p.projectFileBusy = false, false
+	p.projectFileBusy = false
 	p.pendingProjectFile = nil
 	p.projectFileIssues, p.projectFileDetail = nil, ""
 	p.changes, p.changesLoaded = apiv0.DraftChangesResponse{}, false
@@ -555,7 +556,7 @@ func (p *Project) Render() app.UI {
 		Style("min-height", "0").
 		Style("overflow", "hidden").
 		Body(
-			app.Style().Text(panelCSS+deploymentsDialogCSS),
+			app.Style().Text(panelCSS),
 			p.renderDeployBar(),
 			p.renderScreen(),
 			p.confirm.Render(),
@@ -573,11 +574,36 @@ func (p *Project) renderScreen() app.UI {
 		return p.renderImportsPage()
 	case screenTags:
 		return p.renderTagsPage()
+	case screenProjectFile:
+		return p.renderProjectFilePage()
+	case screenDeployments:
+		return p.renderDeploymentsPage()
 	}
 	return p.renderScenesContent()
 }
 
 // ── Screens above the scenes (task 98) ──────────────────────────────────────
+
+// toggleProjectFile opens the Project file page, or returns to the scenes when
+// it is the page shown: the panel's button is both ways, as the Imports and the
+// Tags buttons are (task 101).
+func (p *Project) toggleProjectFile(ctx app.Context) {
+	if p.screen == screenProjectFile {
+		p.closeProjectFileDialog()
+		return
+	}
+	p.openProjectFileDialog(ctx)
+}
+
+// toggleDeployments opens the Deployments page, or returns to the scenes when
+// it is the page shown (task 101).
+func (p *Project) toggleDeployments(ctx app.Context) {
+	if p.screen == screenDeployments {
+		p.closeDeploymentsDialog()
+		return
+	}
+	p.openDeploymentsDialog(ctx)
+}
 
 // toggleScenes returns to the scenes, the screen the mode opens on: the button
 // that stands between the Imports and the Tags closes the page it is on and
@@ -625,6 +651,16 @@ func (p *Project) enterScreen(screen projectScreen) {
 		// again (task 98).
 		p.closeImportDialog()
 	}
+	if p.screen == screenProjectFile && screen != screenProjectFile {
+		// A picked file is a one-off: leaving the page drops it, so it never
+		// opens behind another page (task 101).
+		p.pendingProjectFile = nil
+		p.projectFileIssues = nil
+		p.projectFileDetail = ""
+	}
+	if p.screen == screenDeployments && screen != screenDeployments {
+		p.clearDeploymentSelection()
+	}
 	p.screen = screen
 	if screen != screenSavedStates {
 		p.historyReturnsTo = screenScenes
@@ -665,6 +701,10 @@ func (p *Project) ScreenShown() (string, string) {
 		return "Imports", "the scenes"
 	case screenTags:
 		return "Tags", "the scenes"
+	case screenProjectFile:
+		return "Project file", "the scenes"
+	case screenDeployments:
+		return "Deployments", "the scenes"
 	}
 	return "", ""
 }
@@ -681,7 +721,7 @@ func (p *Project) renderPanelDivider(side string) app.UI {
 			p.resizingPanelSide = side
 			p.panelResizeStartX = e.Get("clientX").Float()
 			if side == "left" {
-				p.panelResizeStartWidth = p.widgetTypeWidth
+				p.panelResizeStartWidth = p.sceneListWidth
 			} else {
 				p.panelResizeStartWidth = p.propertiesWidth
 			}
@@ -721,7 +761,7 @@ func (p *Project) renderScenesContent() app.UI {
 			// Mouse button released outside this element — cancel all drags.
 			if e.Get("buttons").Int() == 0 {
 				if p.resizingPanelSide == "left" {
-					ctx.LocalStorage().Set("project:widgetTypeWidth", p.widgetTypeWidth)
+					ctx.LocalStorage().Set("project:sceneListWidth", p.sceneListWidth)
 				} else if p.resizingPanelSide == "right" {
 					ctx.LocalStorage().Set("project:propertiesWidth", p.propertiesWidth)
 				}
@@ -744,13 +784,13 @@ func (p *Project) renderScenesContent() app.UI {
 					} else if newW > 480 {
 						newW = 480
 					}
-					p.widgetTypeWidth = newW
+					p.sceneListWidth = newW
 				} else {
 					newW := p.panelResizeStartWidth - dx
-					if newW < 160 {
-						newW = 160
-					} else if newW > 600 {
-						newW = 600
+					if newW < 220 {
+						newW = 220
+					} else if newW > 700 {
+						newW = 700
 					}
 					p.propertiesWidth = newW
 				}
@@ -882,7 +922,7 @@ func (p *Project) renderScenesContent() app.UI {
 				return
 			}
 			if p.resizingPanelSide == "left" {
-				ctx.LocalStorage().Set("project:widgetTypeWidth", p.widgetTypeWidth)
+				ctx.LocalStorage().Set("project:sceneListWidth", p.sceneListWidth)
 			} else if p.resizingPanelSide == "right" {
 				ctx.LocalStorage().Set("project:propertiesWidth", p.propertiesWidth)
 			}
@@ -890,10 +930,10 @@ func (p *Project) renderScenesContent() app.UI {
 			p.finalizeAllDrags(ctx)
 		}).
 		Body(
-			p.renderWidgetTypePanel(),
+			p.renderSceneList(),
 			p.renderPanelDivider("left"),
 			p.renderScenePanel(),
 			p.renderPanelDivider("right"),
-			p.renderPropertiesPanel(),
+			p.renderSidebar(),
 		)
 }

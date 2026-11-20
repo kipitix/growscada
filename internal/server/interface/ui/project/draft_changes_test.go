@@ -237,9 +237,12 @@ func TestShortcut_EmptyStack_SendsNothing(t *testing.T) {
 	}
 }
 
-// TestShortcut_DialogOpen_SendsNothing: an undo behind a dialog of the mode
-// would change the Draft the dialog shows.
-func TestShortcut_DialogOpen_SendsNothing(t *testing.T) {
+// TestShortcut_SavedStates_SendsNothing: an undo behind the History screen
+// would change the Draft the Save form is about to fix as a saved state; the
+// pages above the scenes — Imports, Scenes, Tags, Project file, Deployments —
+// are part of the Draft's workspace and take the shortcut as the scenes do
+// (task 101).
+func TestShortcut_SavedStates_SendsNothing(t *testing.T) {
 	url, api := newServer(t)
 	createScene(t, api, "One")
 	f, log := mountLogged(t, url, api)
@@ -247,20 +250,20 @@ func TestShortcut_DialogOpen_SendsNothing(t *testing.T) {
 	f.e.TakeToasts()
 	log.take()
 
-	f.p.deploymentsDialog = true
+	f.p.enterScreen(screenSavedStates)
 	f.p.applyKeyAction(f.p.compoCtx, uiutil.KeyUndo)
 	f.run()
 
 	f.noToasts()
 	if got := log.take(); len(got) != 0 {
-		t.Errorf("requests behind the dialog: %v, want none", got)
+		t.Errorf("requests behind the History screen: %v, want none", got)
 	}
 	state, err := f.api.DraftChanges(context.Background())
 	if err != nil {
 		t.Fatalf("read the stack: %v", err)
 	}
 	if !state.CanUndo {
-		t.Errorf("the Draft was undone behind the dialog: %+v", state)
+		t.Errorf("the Draft was undone behind the History screen: %+v", state)
 	}
 }
 

@@ -14,10 +14,11 @@ import (
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 )
 
-// The Project file dialog (task 39, ADR 0018): one button in the header opens
-// it, and from there the Draft or a Deployment is downloaded, a file is opened
-// as the whole Draft, or a file is deployed as a new Deployment. A file is read
-// once, confirmed with its counts, and does not survive a reload.
+// The Project file page (task 39, ADR 0018; task 101): one button in the header
+// opens it, and from there the Draft or a Deployment is downloaded, a file is
+// opened as the whole Draft, or a file is deployed as a new Deployment. A file
+// is read once, confirmed with its counts, and does not survive a reload or a
+// way back to the scenes.
 
 // pendingProjectFile is a picked file waiting for confirmation.
 type pendingProjectFile struct {
@@ -32,18 +33,30 @@ func (p *Project) openProjectFileDialog(ctx app.Context) {
 	if p.content == nil {
 		return
 	}
-	p.projectFileDialog = true
 	p.pendingProjectFile = nil
 	p.projectFileIssues = nil
 	p.projectFileDetail = ""
+	p.enterScreen(screenProjectFile)
 	ctx.Update()
 }
 
+// closeProjectFileDialog returns from the page to the scenes, dropping the
+// picked file: it is a one-off.
 func (p *Project) closeProjectFileDialog() {
-	p.projectFileDialog = false
 	p.pendingProjectFile = nil
 	p.projectFileIssues = nil
 	p.projectFileDetail = ""
+	if p.screen == screenProjectFile {
+		p.closeScreen()
+	}
+}
+
+// projectFileButtonTitle is the Project file button's hover text (task 101).
+func (p *Project) projectFileButtonTitle() string {
+	if p.screen == screenProjectFile {
+		return "Close the Project file page"
+	}
+	return "Download the Draft, open a file, or deploy one"
 }
 
 // downloadDraftProjectFile saves the Draft as a ProjectFile. A Draft the
@@ -155,7 +168,7 @@ func (p *Project) doDeployProjectFile(ctx app.Context, pending *pendingProjectFi
 		p.projectFileBusy = false
 		p.closeProjectFileDialog()
 		p.loadDeploy(ctx)
-		if p.deploymentsDialog {
+		if p.screen == screenDeployments {
 			p.loadDeployments(ctx)
 		}
 		ctx.Update()
@@ -182,7 +195,7 @@ func (p *Project) showProjectFileError(ctx app.Context, err error) {
 // renderProjectFileDialog is the dialog of the header's button: the three
 // actions, the confirmation of a picked file with its counts, and every
 // problem the server found.
-func (p *Project) renderProjectFileDialog() app.UI {
+func (p *Project) renderProjectFilePage() app.UI {
 	body := []app.UI{
 		app.P().
 			Style("margin", "0 0 8px").
@@ -208,35 +221,22 @@ func (p *Project) renderProjectFileDialog() app.UI {
 		body = append(body, p.renderProjectFileIssues())
 	}
 	return app.Div().
-		Attr("data-projectfile-dialog", "true").
-		Style("position", "absolute").
-		Style("top", "48px").
-		Style("right", "16px").
-		Style("z-index", "20").
-		Style("width", "520px").
-		Style("padding", "14px").
-		Style("border", "1px solid var(--border)").
-		Style("border-radius", "6px").
-		Style("background", "var(--bg)").
-		Style("box-shadow", "var(--toast-shadow)").
+		Attr("data-projectfile-page", "true").
+		Style("flex", "1").
+		Style("min-height", "0").
+		Style("overflow-y", "auto").
+		Style("padding", "12px 16px").
 		Style("font-size", "13px").
 		Body(
-			app.H3().Style("margin", "0 0 8px").Text("Project file"),
+			app.H3().
+				Attr("data-projectfile-title", "true").
+				Style("margin", "0 0 8px").
+				Style("font-size", "13px").
+				Style("font-weight", "600").
+				Style("text-transform", "uppercase").
+				Style("letter-spacing", "0.5px").
+				Text("Project file"),
 			app.Div().Body(body...),
-			app.Div().
-				Style("display", "flex").
-				Style("justify-content", "flex-end").
-				Style("gap", "8px").
-				Style("margin-top", "10px").
-				Body(app.Button().
-					Style("padding", "4px 12px").
-					Style("font-size", "13px").
-					Style("cursor", "pointer").
-					Text("Close").
-					OnClick(func(ctx app.Context, e app.Event) {
-						p.closeProjectFileDialog()
-						ctx.Update()
-					})),
 		)
 }
 

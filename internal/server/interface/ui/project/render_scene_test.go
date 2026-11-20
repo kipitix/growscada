@@ -78,3 +78,88 @@ func TestCanvasGrid_IsATwoColouredDotIndependentOfTheTheme(t *testing.T) {
 		t.Errorf("the dot has %d gradients, want the core and its ring: %s", got, html)
 	}
 }
+
+// TestScenesScreen_Layout: the scenes screen reads as the Library's editor
+// (task 101): the Scenes are a list on the left with Create in its header, the
+// canvas is the middle, and the right column holds the WidgetTypes above the
+// properties — the row of tabs the canvas carried is gone.
+func TestScenesScreen_Layout(t *testing.T) {
+	url, api := newServer(t)
+	createScene(t, api, "First")
+	createScene(t, api, "Second")
+	f := mount(t, url, api)
+
+	html := app.HTMLString(f.p.Render())
+	last := -1
+	for _, want := range []string{
+		`data-scenes-list`,
+		`data-canvas-grid`,
+		`data-widget-type-palette`,
+		`data-properties-panel`,
+	} {
+		i := strings.Index(html, want)
+		if i < 0 {
+			t.Fatalf("the screen lacks %q: %s", want, html)
+		}
+		if i < last {
+			t.Errorf("%q stands left of the part above it: %s", want, html)
+		}
+		last = i
+	}
+	if strings.Contains(html, `data-scene-add`) {
+		t.Errorf("the canvas still carries the row of tabs: %s", html)
+	}
+	for _, want := range []string{
+		"Scenes", `data-scene-create="1"`,
+		`data-scene-row="1"`, "First", "Second", `data-scene-size="1"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the list lacks %q: %s", want, html)
+		}
+	}
+	if got := strings.Count(html, `data-selected="1"`); got != 1 {
+		t.Errorf("the list lights %d rows, want the selected Scene alone: %s", got, html)
+	}
+}
+
+// TestSceneList_SelectsAndRenamesInPlace: a row of the list shows its Scene on
+// the canvas, and a double click — startEditingScene here — opens the name
+// field in the row, whose commit renames the Scene (task 101).
+func TestSceneList_SelectsAndRenamesInPlace(t *testing.T) {
+	url, api := newServer(t)
+	first := createScene(t, api, "First")
+	createScene(t, api, "Second")
+	f := mount(t, url, api)
+
+	f.p.selectScene(f.p.compoCtx, first)
+	f.run()
+	if f.p.selectedSceneID != first {
+		t.Fatalf("the row selected %v, want %v", f.p.selectedSceneID, first)
+	}
+	if html := app.HTMLString(f.p.renderSceneList()); !strings.Contains(html, `data-selected="1"`) {
+		t.Errorf("the selected row is not lit: %s", html)
+	}
+
+	f.p.startEditingScene(first, "First")
+	f.run()
+	if html := app.HTMLString(f.p.renderSceneList()); !strings.Contains(html, `data-scene-name-input="1"`) {
+		t.Fatalf("the row has no name field: %s", html)
+	}
+
+	f.p.editingSceneName = "Renamed"
+	f.p.commitSceneEdit(f.p.compoCtx)
+	f.run()
+	f.noToasts()
+	scenes, err := f.api.ListScenes(context.Background())
+	if err != nil {
+		t.Fatalf("server scenes: %v", err)
+	}
+	for _, sc := range scenes {
+		if sc.ID == first && sc.Name != "Renamed" {
+			t.Errorf("the Scene is named %q after the edit", sc.Name)
+		}
+	}
+	if html := app.HTMLString(f.p.renderSceneList()); strings.Contains(html, `data-scene-name-input="1"`) {
+		t.Errorf("the name field stays open after the commit: %s", html)
+	}
+}
