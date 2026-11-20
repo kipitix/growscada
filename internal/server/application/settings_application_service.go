@@ -13,8 +13,8 @@ import (
 )
 
 // SettingsService serves the per-user settings of the server: the order of the
-// libraries, of the projects and of one library's WidgetTypes (task 81, task
-// 83, task 99, ADR 0024). A setting is a person's view of the content, so it
+// libraries, of the projects, of one library's WidgetTypes and of one project's
+// Scenes (task 81, task 83, task 99, task 101, ADR 0024). A setting is a person's view of the content, so it
 // is stored apart from the aggregates it names and no change of it publishes
 // an event (ADR 0008).
 //
@@ -53,6 +53,17 @@ type SettingsService interface {
 	// library no longer has is tolerated: the order is a view of the list,
 	// never an invariant about it (ADR 0024).
 	SetWidgetTypeOrder(ctx context.Context, libraryID uuid.UUID, version int, widgetTypeIDs []uuid.UUID) (appdto.Order, error)
+
+	// SceneOrder is the order of the Scenes of one project the person stated,
+	// empty at Version 0 when they never arranged it (task 101). The key names
+	// the project, so every project has its own order and its own Version.
+	SceneOrder(ctx context.Context, projectID uuid.UUID) (appdto.Order, error)
+
+	// SetSceneOrder stores the whole order of one project's Scenes, with the
+	// guarantees of SetLibraryOrder. An ID of a Scene the project no longer
+	// has is tolerated: the order is a view of the list, never an invariant
+	// about it (ADR 0024).
+	SetSceneOrder(ctx context.Context, projectID uuid.UUID, version int, sceneIDs []uuid.UUID) (appdto.Order, error)
 }
 
 // orderReader reads the settings of one person for one key; orderWriter writes
@@ -104,6 +115,28 @@ func (s settingsServiceImpl) WidgetTypeOrder(ctx context.Context, libraryID uuid
 func (s settingsServiceImpl) SetWidgetTypeOrder(ctx context.Context, libraryID uuid.UUID, version int, widgetTypeIDs []uuid.UUID) (appdto.Order, error) {
 	read, write := s.widgetTypeOrder(libraryID)
 	return s.setOrder(ctx, version, widgetTypeIDs, read, write)
+}
+
+func (s settingsServiceImpl) SceneOrder(ctx context.Context, projectID uuid.UUID) (appdto.Order, error) {
+	read, _ := s.sceneOrder(projectID)
+	return s.order(ctx, read)
+}
+
+func (s settingsServiceImpl) SetSceneOrder(ctx context.Context, projectID uuid.UUID, version int, sceneIDs []uuid.UUID) (appdto.Order, error) {
+	read, write := s.sceneOrder(projectID)
+	return s.setOrder(ctx, version, sceneIDs, read, write)
+}
+
+// sceneOrder binds the repository's methods of one project's order to the key
+// of that project, as widgetTypeOrder does for a library (task 101).
+func (s settingsServiceImpl) sceneOrder(projectID uuid.UUID) (orderReader, orderWriter) {
+	read := func(ctx context.Context, owner id.ID[settings.User], org id.ID[organization.Organization]) (settings.Settings, bool, error) {
+		return s.repository.FindSceneOrder(ctx, owner, org, projectID)
+	}
+	write := func(ctx context.Context, st settings.Settings) (settings.Settings, error) {
+		return s.repository.SaveSceneOrder(ctx, st, projectID)
+	}
+	return read, write
 }
 
 // widgetTypeOrder binds the repository's methods of one library's order to the

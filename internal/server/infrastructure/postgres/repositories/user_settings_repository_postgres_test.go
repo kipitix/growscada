@@ -435,3 +435,80 @@ func TestUserSettings_WidgetTypeOrderIsPerLibrary(t *testing.T) {
 			other.Order().IDs(), other.Version())
 	}
 }
+
+// TestUserSettings_SceneOrderIsPerProject: the order of one project's Scenes is
+// a row of its own, keyed by the project, next to the project order and the
+// orders of libraries' types and never one of them (task 101, ADR 0024).
+func TestUserSettings_SceneOrderIsPerProject(t *testing.T) {
+	cleanUserSettings(t)
+	repo := repositories.NewUserSettingsRepositoryPostgres(testDB)
+	ctx := context.Background()
+	own, org := settings.SingleUser(), soleOrganization(t)
+
+	firstProjectID := uuid.MustParse("b0000000-0000-4000-8000-000000000001")
+	secondProjectID := uuid.MustParse("b0000000-0000-4000-8000-000000000002")
+	firstScene := uuid.MustParse("c1d2e3f4-0001-4000-8000-000000000001")
+	secondScene := uuid.MustParse("c1d2e3f4-0002-4000-8000-000000000002")
+
+	if _, ok, err := repo.FindSceneOrder(ctx, own, org, firstProjectID); err != nil || ok {
+		t.Fatalf("Find of an order nobody wrote: %t, %v", ok, err)
+	}
+
+	saved, err := repo.SaveSceneOrder(ctx,
+		settings.Empty(own, org).WithOrder(settings.NewOrder([]uuid.UUID{secondScene, firstScene})), firstProjectID)
+	if err != nil {
+		t.Fatalf("Save the first project's order: %v", err)
+	}
+	if saved.Version().Number() != 1 {
+		t.Errorf("the first write stored version %d, want 1", saved.Version().Number())
+	}
+
+	// The second project has no order yet: the key, not the payload, keeps the
+	// two apart.
+	if _, ok, err := repo.FindSceneOrder(ctx, own, org, secondProjectID); err != nil || ok {
+		t.Fatalf("the second project found an order: %t, %v", ok, err)
+	}
+	if _, err := repo.SaveSceneOrder(ctx,
+		settings.Empty(own, org).WithOrder(settings.NewOrder([]uuid.UUID{firstScene})), secondProjectID); err != nil {
+		t.Fatalf("Save the second project's order: %v", err)
+	}
+
+	first, ok, err := repo.FindSceneOrder(ctx, own, org, firstProjectID)
+	if err != nil || !ok {
+		t.Fatalf("Find the first project's order: %t, %v", ok, err)
+	}
+	if got := first.Order().IDs(); len(got) != 2 || got[0] != secondScene || got[1] != firstScene {
+		t.Errorf("the first project's order: %v", got)
+	}
+	second, ok, err := repo.FindSceneOrder(ctx, own, org, secondProjectID)
+	if err != nil || !ok {
+		t.Fatalf("Find the second project's order: %t, %v", ok, err)
+	}
+	if got := second.Order().IDs(); len(got) != 1 || got[0] != firstScene {
+		t.Errorf("the second project's order: %v", got)
+	}
+	// Neither the project order nor a library's type order is a row of this
+	// kind.
+	if _, ok, err := repo.FindProjectOrder(ctx, own, org); err != nil || ok {
+		t.Errorf("a Scene order became the project order: %t, %v", ok, err)
+	}
+
+	updated, err := repo.SaveSceneOrder(ctx,
+		first.WithOrder(settings.NewOrder([]uuid.UUID{firstScene})), firstProjectID)
+	if err != nil {
+		t.Fatalf("Save the first project's order again: %v", err)
+	}
+	if updated.Version().Number() != 2 {
+		t.Errorf("the second write stored version %d, want 2", updated.Version().Number())
+	}
+	// A write at the Version it was read at is refused once another landed.
+	if _, err := repo.SaveSceneOrder(ctx,
+		first.WithOrder(settings.NewOrder([]uuid.UUID{secondScene})), firstProjectID); !errors.Is(err, settings.ErrSettingsConflict) {
+		t.Errorf("a stale Scene order write: %v, want ErrSettingsConflict", err)
+	}
+	if again, ok, err := repo.FindSceneOrder(ctx, own, org, firstProjectID); err != nil || !ok {
+		t.Fatalf("Find after the stale write: %t, %v", ok, err)
+	} else if got := again.Order().IDs(); len(got) != 1 || got[0] != firstScene {
+		t.Errorf("the stale write changed the order: %v", got)
+	}
+}

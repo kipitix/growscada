@@ -21,8 +21,8 @@ func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
 	f.run()
 
 	html := app.HTMLString(f.p.Render())
-	if !strings.Contains(html, "Widget Types") {
-		t.Fatalf("the scenes show no palette: %s", html)
+	if !strings.Contains(html, `data-scenes-list`) {
+		t.Fatalf("the scenes show no list: %s", html)
 	}
 	for _, unwanted := range []string{`data-imports-page`, `data-tags-page`, `data-imports-panel`} {
 		if strings.Contains(html, unwanted) {
@@ -48,8 +48,8 @@ func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
 			t.Errorf("the Imports page does not show %q: %s", want, html)
 		}
 	}
-	if strings.Contains(html, "Widget Types") {
-		t.Errorf("the palette is drawn under the Imports page: %s", html)
+	if strings.Contains(html, `data-scenes-list`) || strings.Contains(html, `data-scene-workspace`) {
+		t.Errorf("the scenes are drawn under the Imports page: %s", html)
 	}
 
 	f.p.toggleImports(f.p.compoCtx)
@@ -57,7 +57,7 @@ func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
 	if screen, returnsTo := f.p.ScreenShown(); f.p.screen != screenScenes || screen != "" || returnsTo != "" {
 		t.Errorf("the second press returned to %q, showing %q and returning to %q", f.p.screen, screen, returnsTo)
 	}
-	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, "Widget Types") {
+	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, `data-scenes-list`) {
 		t.Errorf("the scenes did not come back: %s", html)
 	}
 
@@ -76,7 +76,7 @@ func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
 			t.Errorf("the Tags page does not show %q: %s", want, html)
 		}
 	}
-	if strings.Contains(html, "Widget Types") {
+	if strings.Contains(html, `data-widget-types-page`) {
 		t.Errorf("the palette is drawn under the Tags page: %s", html)
 	}
 
@@ -210,11 +210,13 @@ func panelButtonTag(html, label string) string {
 	return html[start : i+end]
 }
 
-// TestScreens_PaletteHasNoImportsPanel: the palette is the widget types alone
-// and the imports live on their page, even when the project imports libraries
-// (task 98).
-func TestScreens_PaletteHasNoImportsPanel(t *testing.T) {
+// TestScreens_WidgetTypesPageHasNoImportsPanel: the page of the WidgetTypes is
+// the palette alone and the imports live on their page, even when the project
+// imports libraries (task 98, task 101).
+func TestScreens_WidgetTypesPageHasNoImportsPanel(t *testing.T) {
 	f := startProject(t)
+	createScene(t, f.api, "Main")
+	f.p.loadScenes(f.p.compoCtx)
 	f.run()
 	libraryID, typeID := libraryWithState(t, f.api)
 	if _, err := f.api.ImportLibrary(context.Background(), libraryID,
@@ -225,14 +227,21 @@ func TestScreens_PaletteHasNoImportsPanel(t *testing.T) {
 	f.run()
 	f.noToasts()
 
+	f.p.openScenePage(f.p.compoCtx, sceneWidgetTypes)
+	f.run()
 	html := app.HTMLString(f.p.Render())
 	for _, unwanted := range []string{`data-imports-page`, `data-import-row`, `data-import-provenance`, "Imported libraries"} {
 		if strings.Contains(html, unwanted) {
 			t.Errorf("the palette still carries the imports (%q): %s", unwanted, html)
 		}
 	}
-	if !strings.Contains(html, "Widget Types") || !hasWidgetType(f.p.widgetTypes, typeID) {
+	if !strings.Contains(html, `data-widget-types-page`) ||
+		!strings.Contains(html, `data-widget-type-card="`+typeID.String()+`"`) ||
+		!hasWidgetType(f.p.widgetTypes, typeID) {
 		t.Errorf("the palette lost its widget types: %s", html)
+	}
+	if !strings.Contains(html, `data-widget-type-place="1"`) {
+		t.Errorf("a type cannot be placed on the scene: %s", html)
 	}
 
 	f.p.toggleImports(f.p.compoCtx)
@@ -387,6 +396,12 @@ func TestPanel_OrderAndThePageShown(t *testing.T) {
 		`aria-label="The libraries the project imports"`,
 		`aria-label="The scenes of the project"`,
 		`aria-label="The Tags of the project"`,
+		"data-scene-tabs",
+		`aria-label="Details"`,
+		`aria-label="Canvas"`,
+		`aria-label="Widget Types"`,
+		`aria-label="Scene properties"`,
+		`aria-label="Widget properties"`,
 		"data-panel-right",
 	} {
 		i := strings.Index(html, want)

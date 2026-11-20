@@ -87,3 +87,35 @@ type SetWidgetTypeOrderRequest struct {
 	Version       int         `json:"version"`
 	WidgetTypeIDs []uuid.UUID `json:"widget_type_ids"`
 }
+
+// SceneOrderPath is the path, under PathPrefix, of the order of the Scenes of
+// the project with the given ID (task 101): a per-user setting per project,
+// stored apart from the Draft whose Scenes it orders (ADR 0024). The person is
+// never named by the path; the project is, because the order is one project's.
+func SceneOrderPath(projectID string) string {
+	return "/settings/projects/" + projectID + "/scene-order"
+}
+
+// SceneOrderResponse is the HTTP DTO of a person's order of one project's
+// Scenes: the Version every write of it states, and the IDs of the Scenes the
+// person placed, first to last. It holds only the Scenes they moved: the rest
+// follow them in the server's order, and the client merges the two — a Scene
+// the order does not name is not an error. Version 0 with an empty list is a
+// person who never arranged this project.
+type SceneOrderResponse struct {
+	Version  int         `json:"version"`
+	SceneIDs []uuid.UUID `json:"scene_ids"`
+}
+
+// SetSceneOrderRequest is the HTTP DTO of
+// PUT /settings/projects/{project_id}/scene-order: the whole order the client
+// shows and the Version it read (0 when there was none). SceneIDs is required
+// and always an array: an absent list is 400, and [] places no Scene.
+// Repetitions are dropped and the IDs of Scenes the project no longer has are
+// tolerated, as the library order's are: an order is a view of the list, never
+// an invariant about it (ADR 0024). A stale Version is 409, so a newer order is
+// not overwritten silently.
+type SetSceneOrderRequest struct {
+	Version  int         `json:"version"`
+	SceneIDs []uuid.UUID `json:"scene_ids"`
+}

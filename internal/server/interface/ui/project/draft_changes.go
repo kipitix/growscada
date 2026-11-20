@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
 	apiv0 "github.com/kipitix/growscada/contract/api/v0"
@@ -249,20 +250,39 @@ func (p *Project) handleKeyDown(ev app.Value) {
 	if key == "Alt" {
 		// Alt of a body drag: it frees the Widgets of snapping and hides the
 		// guides at once, and releasing it snaps them back (task 41).
+		if !p.canvasKeysAllowed() {
+			return
+		}
 		p.compoCtx.Dispatch(func(ctx app.Context) { p.setDragAlt(ctx, true) })
 		return
 	}
 	switch {
 	case (ctrl || meta) && (strings.EqualFold(key, "a") || code == "KeyA"):
+		if !p.canvasKeysAllowed() {
+			return
+		}
 		ev.Call("preventDefault")
 		p.compoCtx.Dispatch(func(ctx app.Context) { p.selectAllWidgets(ctx) })
 		return
 	case key == "Escape":
+		if !p.canvasKeysAllowed() {
+			return
+		}
 		ev.Call("preventDefault")
-		p.compoCtx.Dispatch(func(ctx app.Context) { p.escapeSelection(ctx) })
+		p.compoCtx.Dispatch(func(ctx app.Context) {
+			// An armed placement drops before the selection does.
+			if p.placingTypeID != uuid.Nil {
+				p.cancelPlacing(ctx)
+				return
+			}
+			p.escapeSelection(ctx)
+		})
 		return
 	}
 	if dx, dy, arrow := arrowStep(key, shift); arrow {
+		if !p.canvasKeysAllowed() {
+			return
+		}
 		ev.Call("preventDefault") // the page does not scroll under the selection
 		p.compoCtx.Dispatch(func(ctx app.Context) { p.beginArrowMove(ctx, dx, dy) })
 		return
@@ -335,6 +355,16 @@ func (p *Project) applyKeyAction(ctx app.Context, action uiutil.KeyAction) {
 // the Save form is about to fix as a saved state.
 func (p *Project) keyActionAllowed() bool {
 	return p.screen != screenSavedStates
+}
+
+// canvasKeysAllowed reports whether the keys of the canvas may act now: the
+// Canvas page of a Scene is the place shown, nothing covers it and no dialog is
+// open (task 101). On the other pages of the Scene the arrows and Esc would
+// change a canvas the person cannot see, and `Ctrl+A` would select Widgets
+// behind a page.
+func (p *Project) canvasKeysAllowed() bool {
+	return p.keyActionAllowed() && p.screen == screenScenes &&
+		p.selectedSceneID != uuid.Nil && p.sceneShown() == sceneCanvas
 }
 
 // shown reports whether the Project mode is the one displayed. Root keeps every

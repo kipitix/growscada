@@ -743,6 +743,13 @@ func newWidgetTypeOrderResponse(order appdto.Order) apiv0.WidgetTypeOrderRespons
 	return apiv0.WidgetTypeOrderResponse{Version: order.Version, WidgetTypeIDs: order.IDs}
 }
 
+// newSceneOrderResponse maps a person's order of one project's Scenes to its
+// contract body, as the library order's does: the Version every write states
+// and the IDs they placed, first to last, empty never null (task 101).
+func newSceneOrderResponse(order appdto.Order) apiv0.SceneOrderResponse {
+	return apiv0.SceneOrderResponse{Version: order.Version, SceneIDs: order.IDs}
+}
+
 // newLabelResponse maps a Label to its contract body (task 85_2; ADR 0025).
 func newLabelResponse(l appdto.Label) apiv0.LabelResponse {
 	return apiv0.LabelResponse{

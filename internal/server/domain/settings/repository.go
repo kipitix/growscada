@@ -53,4 +53,16 @@ type Repository interface {
 	// elsewhere leaves its row behind, and that is harmless: the order is a
 	// view, never an invariant (ADR 0024).
 	SaveWidgetTypeOrder(ctx context.Context, s Settings, libraryID uuid.UUID) (Settings, error)
+
+	// FindSceneOrder returns the order of the Scenes of the project projectID
+	// that owner sees in org (task 101). ok is false when the person never
+	// arranged that project: the key names the project, so every project has
+	// its own row and its own Version.
+	FindSceneOrder(ctx context.Context, owner id.ID[User], org id.ID[organization.Organization], projectID uuid.UUID) (Settings, bool, error)
+
+	// SaveSceneOrder writes the order of the Scenes of the project projectID,
+	// with the guarantees of SaveLibraryOrder. A project deleted elsewhere
+	// leaves its row behind, and that is harmless: the order is a view, never
+	// an invariant (ADR 0024).
+	SaveSceneOrder(ctx context.Context, s Settings, projectID uuid.UUID) (Settings, error)
 }

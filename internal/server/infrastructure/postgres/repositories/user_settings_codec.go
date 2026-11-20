@@ -84,3 +84,29 @@ func decodeWidgetTypeOrder(payload []byte) (settings.Order, error) {
 	}
 	return settings.NewOrder(stored.WidgetTypeIDs), nil
 }
+
+// sceneOrderPayload is the stored shape of the scene_order setting of one
+// project (task 101): a document of its own, so each key keeps its own field
+// name.
+type sceneOrderPayload struct {
+	SceneIDs []uuid.UUID `json:"scene_ids"`
+}
+
+// encodeSceneOrder encodes the order as the row's payload.
+func encodeSceneOrder(order settings.Order) ([]byte, error) {
+	payload, err := json.Marshal(sceneOrderPayload{SceneIDs: order.IDs()})
+	if err != nil {
+		return nil, fmt.Errorf("cannot encode scene order: %w", err)
+	}
+	return payload, nil
+}
+
+// decodeSceneOrder decodes the order of a row's payload. Duplicates and the
+// zero ID are normalized away, as a client's request is.
+func decodeSceneOrder(payload []byte) (settings.Order, error) {
+	var stored sceneOrderPayload
+	if err := json.Unmarshal(payload, &stored); err != nil {
+		return settings.Order{}, fmt.Errorf("cannot decode scene order: %w", err)
+	}
+	return settings.NewOrder(stored.SceneIDs), nil
+}

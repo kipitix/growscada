@@ -45,6 +45,18 @@ func widgetTypeOrderKey(libraryID uuid.UUID) settingsKey {
 	}
 }
 
+// sceneOrderKey names the order of the Scenes of one project (task 101). Its
+// name carries the project's ID, so every project keeps its own row, payload
+// and Version; a project deleted elsewhere leaves a harmless row behind, the
+// order being a view of the content (ADR 0024).
+func sceneOrderKey(projectID uuid.UUID) settingsKey {
+	return settingsKey{
+		name:   "scene_order:" + projectID.String(),
+		encode: encodeSceneOrder,
+		decode: decodeSceneOrder,
+	}
+}
+
 // userSettingsRepositoryPostgres keeps public.user_settings: one row per
 // person, Organization and key. It writes no outbox row: a setting records no
 // event (ADR 0008, ADR 0024).
@@ -110,6 +122,27 @@ func (r userSettingsRepositoryPostgres) SaveWidgetTypeOrder(
 	libraryID uuid.UUID,
 ) (settings.Settings, error) {
 	return r.save(ctx, s, widgetTypeOrderKey(libraryID))
+}
+
+// FindSceneOrder returns the order of the Scenes of one project of owner in org
+// (see settings.Repository, task 101).
+func (r userSettingsRepositoryPostgres) FindSceneOrder(
+	ctx context.Context,
+	owner id.ID[settings.User],
+	org id.ID[organization.Organization],
+	projectID uuid.UUID,
+) (settings.Settings, bool, error) {
+	return r.find(ctx, owner, org, sceneOrderKey(projectID))
+}
+
+// SaveSceneOrder writes the order of the Scenes of one project (see
+// settings.Repository).
+func (r userSettingsRepositoryPostgres) SaveSceneOrder(
+	ctx context.Context,
+	s settings.Settings,
+	projectID uuid.UUID,
+) (settings.Settings, error) {
+	return r.save(ctx, s, sceneOrderKey(projectID))
 }
 
 // find reads the row of one setting of owner in org.

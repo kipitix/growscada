@@ -519,30 +519,34 @@ func (r *Root) navigationSteps(screen, returnsTo string) []navStep {
 	}
 	steps := []navStep{modeStep}
 	name := r.entityName[r.currentMode]
-	// A mode that names its whole trail (the Library) is chained level by
-	// level: the content and each screen above it, every step above the last
-	// going up to its own level (task 93).
-	if host, ok := r.navHost().(trailHost); ok {
-		if levels := host.Trail(); len(levels) > 0 {
-			if name != "" {
-				steps = append(steps, navStep{text: name, title: "Back to the selection page", onClick: func(ctx app.Context, e app.Event) {
-					r.showListPage(r.currentMode)
-				}})
-			}
-			for i, text := range levels {
-				if i == len(levels)-1 {
-					steps = append(steps, navStep{text: text})
-					continue
+	// A mode that names its whole trail (the Library, the Project's scenes) is
+	// chained level by level: the content and each level above it, every step
+	// above the last going up to its own level (task 93, task 101). A screen
+	// above the content is a single step and wins: the trail belongs to the
+	// content, which a screen covers.
+	if screen == "" {
+		if host, ok := r.navHost().(trailHost); ok {
+			if levels := host.Trail(); len(levels) > 0 {
+				if name != "" {
+					steps = append(steps, navStep{text: name, title: "Back to the selection page", onClick: func(ctx app.Context, e app.Event) {
+						r.showListPage(r.currentMode)
+					}})
 				}
-				level := i
-				steps = append(steps, navStep{text: text, title: "Back to " + text, onClick: func(ctx app.Context, e app.Event) {
-					host.CloseTrailTo(level)
-					if r.mounted {
-						r.compoCtx.Update()
+				for i, text := range levels {
+					if i == len(levels)-1 {
+						steps = append(steps, navStep{text: text})
+						continue
 					}
-				}})
+					level := i
+					steps = append(steps, navStep{text: text, title: "Back to " + text, onClick: func(ctx app.Context, e app.Event) {
+						host.CloseTrailTo(level)
+						if r.mounted {
+							r.compoCtx.Update()
+						}
+					}})
+				}
+				return steps
 			}
-			return steps
 		}
 	}
 	switch {

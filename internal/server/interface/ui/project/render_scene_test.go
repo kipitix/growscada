@@ -80,9 +80,10 @@ func TestCanvasGrid_IsATwoColouredDotIndependentOfTheTheme(t *testing.T) {
 }
 
 // TestScenesScreen_Layout: the scenes screen reads as the Library's editor
-// (task 101): the Scenes are a list on the left with Create in its header, the
-// canvas is the middle, and the right column holds the WidgetTypes above the
-// properties — the row of tabs the canvas carried is gone.
+// (task 101): the Scenes are a list on the left with Create in its header, and
+// the page of the Scene selected takes the rest of the screen — Details, the
+// hub it opens on. The canvas, the WidgetTypes and the two Properties forms are
+// pages of their own, not columns beside the list.
 func TestScenesScreen_Layout(t *testing.T) {
 	url, api := newServer(t)
 	createScene(t, api, "First")
@@ -93,9 +94,8 @@ func TestScenesScreen_Layout(t *testing.T) {
 	last := -1
 	for _, want := range []string{
 		`data-scenes-list`,
-		`data-canvas-grid`,
-		`data-widget-type-palette`,
-		`data-properties-panel`,
+		`data-scene-workspace`,
+		`data-scene-details-page`,
 	} {
 		i := strings.Index(html, want)
 		if i < 0 {
@@ -106,15 +106,22 @@ func TestScenesScreen_Layout(t *testing.T) {
 		}
 		last = i
 	}
-	if strings.Contains(html, `data-scene-add`) {
-		t.Errorf("the canvas still carries the row of tabs: %s", html)
+	for _, unwanted := range []string{
+		`data-canvas-grid`, `data-widget-types-page`, `data-widget-properties-page`,
+	} {
+		if strings.Contains(html, unwanted) {
+			t.Errorf("the scenes page draws %q beside the list: %s", unwanted, html)
+		}
 	}
 	for _, want := range []string{
 		"Scenes", `data-scene-create="1"`,
 		`data-scene-row="1"`, "First", "Second", `data-scene-size="1"`,
+		`data-scene-tab="details"`, `data-scene-tab="canvas"`,
+		`data-scene-tab="widget-types"`, `data-scene-tab="scene-properties"`,
+		`data-scene-tab="widget-properties"`,
 	} {
 		if !strings.Contains(html, want) {
-			t.Errorf("the list lacks %q: %s", want, html)
+			t.Errorf("the screen lacks %q: %s", want, html)
 		}
 	}
 	if got := strings.Count(html, `data-selected="1"`); got != 1 {

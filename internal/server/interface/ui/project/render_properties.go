@@ -11,52 +11,16 @@ import (
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 )
 
-// ── Right panel: Properties ────────────────────────────────────────────────────
+// ── The properties of a Scene and of a Widget (task 101) ─────────────────────
+//
+// The Scene's own fields and the Widget selected on the canvas are pages of the
+// Scene now, not two halves of a column beside the canvas. Every field is a
+// unit of editing: a blur applies it with one write of the Draft, and an
+// unchanged field sends nothing.
 
-func (p *Project) renderPropertiesPanel() app.UI {
-	var content app.UI
-	switch {
-	case len(p.selectedWidgetIDs) == 0:
-		if p.selectedSceneID == uuid.Nil {
-			content = app.Div().
-				Style("font-size", "13px").
-				Style("color", "var(--text-muted)").
-				Style("margin-top", "12px").
-				Text("No scene selected.")
-		} else {
-			content = p.renderSceneProperties()
-		}
-	case len(p.selectedWidgetIDs) > 1:
-		content = p.renderMultiSelectionProperties()
-	default:
-		if found, ok := p.findWidget(p.selectedWidgetIDs[0]); ok {
-			content = p.renderWidgetProperties(found)
-		} else {
-			content = app.Div().Style("font-size", "13px").Style("color", "var(--text-muted)").Text("Widget not found.")
-		}
-	}
-
-	return app.Div().
-		Attr("data-properties-panel", "true").
-		Style("display", "flex").
-		Style("flex-direction", "column").
-		Style("flex", "1 1 55%").
-		Style("min-height", "0").
-		Style("overflow-y", "auto").
-		Style("padding", "12px 10px").
-		Body(
-			app.H3().
-				Style("margin", "0 0 10px 0").
-				Style("font-size", "13px").
-				Style("font-weight", "600").
-				Style("color", "var(--text)").
-				Style("text-transform", "uppercase").
-				Style("letter-spacing", "0.5px").
-				Text("Properties"),
-			content,
-		)
-}
-
+// renderSceneProperties is the form of the Scene's size and background. The
+// name is edited on the details, so the form does not repeat it; the whole
+// Scene is written either way, at the Draft's Version.
 func (p *Project) renderSceneProperties() app.UI {
 	sectionHeader := func(label string) app.UI {
 		return app.Div().
@@ -104,31 +68,6 @@ func (p *Project) renderSceneProperties() app.UI {
 			Style("border-bottom", "1px solid var(--border-subtle)").
 			Body(items...)
 	}
-
-	// ── Name ─────────────────────────────────────────────────────────────
-	nameSection := section(
-		sectionHeader("Name"),
-		row2(
-			inputStyle(
-				app.Input().
-					Type("text").
-					Value(p.sceneEdit.name).
-					Style("flex", "1").
-					Style("min-width", "0").
-					OnInput(func(ctx app.Context, e app.Event) {
-						p.sceneEdit.name = ctx.JSSrc().Get("value").String()
-					}).
-					OnBlur(func(ctx app.Context, e app.Event) {
-						p.saveSceneProperties(ctx)
-					}).
-					OnKeyDown(func(ctx app.Context, e app.Event) {
-						if e.Get("key").String() == "Enter" {
-							p.saveSceneProperties(ctx)
-						}
-					}),
-			),
-		),
-	)
 
 	// ── Size ─────────────────────────────────────────────────────────────
 	sizeSection := section(
@@ -195,12 +134,13 @@ func (p *Project) renderSceneProperties() app.UI {
 				}),
 		)
 
-	return app.Div().Body(nameSection, sizeSection, bgSection)
+	return app.Div().Body(sizeSection, bgSection)
 }
 
-// renderMultiSelectionProperties is the panel with several Widgets selected:
-// what is selected, and why there are no editors — a group has no single name,
-// position or binding, and group edits are out of task 40.
+// renderMultiSelectionProperties is what the Widget properties page shows with
+// several Widgets selected: what is selected, and why there are no editors — a
+// group has no single name, position or binding, and group edits are out of
+// task 40.
 func (p *Project) renderMultiSelectionProperties() app.UI {
 	n := len(p.selectedWidgetIDs)
 	return app.Div().

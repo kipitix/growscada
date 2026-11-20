@@ -301,8 +301,12 @@ func (p *Project) setScenes(ctx app.Context, mark uiutil.Mark, replacements uint
 		p.widgets = nil
 		p.clearWidgetSelection(ctx)
 	}
-	if p.selectedSceneID == uuid.Nil && len(merged) > 0 {
+	if p.selectedSceneID == uuid.Nil && len(merged) > 0 && !p.sceneClosed {
 		p.selectedSceneID = merged[0].ID
+	}
+	if len(merged) == 0 {
+		// The draft holds no Scene: the next one created opens on its own.
+		p.sceneClosed = false
 	}
 
 	// The Widgets of the selected Scene are read once the selection says which

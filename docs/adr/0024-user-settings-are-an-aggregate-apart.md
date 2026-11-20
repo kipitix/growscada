@@ -56,3 +56,28 @@ The editor of a Library lists its WidgetTypes, and the Engineer arranges them as
 - **No invariant, and no cleanup.** The row carries no foreign key to the library: deleting a library leaves a harmless row, as deleting a library leaves its ID in the library order. A WidgetType created or deleted elsewhere needs no write either — an unnamed type follows the named ones, and a named one that is gone is ignored until the next write normalizes it away.
 - **Its own routes.** `GET`/`PUT /api/v0/settings/libraries/{library_id}/widget-type-order`, with `widget_type_ids` required as `library_ids` is and a stale Version a 409 as everywhere. The path names the library, never the person. `api/v0` MINOR 0.44 → 0.45.
 - **The client merges.** The list page puts the stored IDs first, then the types the order does not name, by name; a drop sends the whole merged order, so the server still never reads the Draft whose types it orders.
+
+## Amendment 2026-11-21: one more key that names an entity (task 101)
+
+The Scenes of a Project are listed beside the Scene opened, and the Engineer
+arranges them as the Libraries, the Projects and a Library's WidgetTypes are
+arranged. The order is a view of one Project's list, so it is a setting of the
+person like the others, and everything above holds unchanged.
+
+- **A key that names the Project.** The setting's key is `scene_order:<project_id>`:
+  the Project whose Scenes it orders is part of the key, so every Project keeps
+  its own row, its own payload `{"scene_ids": [...]}`, its own codec and its own
+  Version, and arranging one Project never touches another.
+- **Its own routes.** `GET`/`PUT /api/v0/settings/projects/{project_id}/scene-order`,
+  with `scene_ids` required as `library_ids` is and a stale Version a 409 as
+  everywhere. The path names the Project, never the person. `api/v0` MINOR
+  0.45 → 0.46.
+- **The client merges.** The Scenes list puts the stored IDs first, then the
+  Scenes the order does not name **in the server's order** — the Scenes are
+  content listed in creation order, not a list sorted by name, so a Scene
+  created since the last arrangement goes last rather than into the alphabet. A
+  drop sends the whole merged order.
+- **No invariant, and no cleanup.** The row carries no foreign key to the
+  Project: deleting a Project or a Scene leaves a harmless entry, as the other
+  orders do. Delete stays on the page of the Scene; the list carries no action
+  of its own.

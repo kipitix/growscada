@@ -767,7 +767,7 @@ func TestNavigation_NamesTheProjectPages(t *testing.T) {
 		}
 	}
 
-	if got := r.navigationText(); got != "Project \u00b7 Main" {
+	if got := r.navigationText(); got != "Project \u00b7 Main \u00b7 Scenes" {
 		t.Errorf("the chain of the content: %q", got)
 	}
 }
@@ -783,7 +783,7 @@ func TestNavigation_IsALandmark(t *testing.T) {
 	if !strings.Contains(html, `role="navigation"`) {
 		t.Errorf("the chain is no navigation landmark: %s", html)
 	}
-	if !strings.Contains(html, `aria-label="Navigation: Project · Main"`) {
+	if !strings.Contains(html, `aria-label="Navigation: Project · Main · Scenes"`) {
 		t.Errorf("the chain names no destination: %s", html)
 	}
 }

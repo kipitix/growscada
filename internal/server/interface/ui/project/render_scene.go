@@ -3,6 +3,7 @@ package project
 import (
 	"fmt"
 	"math"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -14,17 +15,17 @@ import (
 // ── Left column: Scenes, center: the canvas ──────────────────────────────────
 
 // renderSceneList is the left column of the scenes screen (task 101): the
-// Scenes of the Draft as rows — the name, the size, the one shown lit, a double
-// click renaming it and the trash that asks the Scene's name first — with
-// Create in the header. It reads as the Library's list of WidgetTypes, so the
-// two modes open the same way, and it replaces the row of tabs the canvas
-// carried.
+// Scenes of the Draft as rows — the handle of the person's order, the name, the
+// size and the one shown lit — with Create in the header. It reads as the
+// Library's list of WidgetTypes, so the two modes open the same way; Delete is
+// on the page of the Scene, not beside every row.
 func (p *Project) renderSceneList() app.UI {
-	rows := make([]app.UI, 0, len(p.scenes)+1)
-	for _, sc := range p.scenes {
-		rows = append(rows, p.renderSceneRow(sc))
+	shown := p.shownScenes()
+	rows := make([]app.UI, 0, len(shown)+1)
+	for i, sc := range shown {
+		rows = append(rows, p.renderSceneRow(i, sc))
 	}
-	if len(p.scenes) == 0 {
+	if len(shown) == 0 {
 		rows = append(rows, app.Div().
 			Attr("data-scene-empty", "1").
 			Style("padding", "8px 0").
@@ -34,10 +35,9 @@ func (p *Project) renderSceneList() app.UI {
 	}
 	return app.Div().
 		Attr("data-scenes-list", "true").
-		Style("display", "flex").
-		Style("flex-direction", "column").
-		Style("width", fmt.Sprintf("%dpx", p.sceneListWidth)).
-		Style("flex-shrink", "0").
+		Attr("data-scene", sceneDragRoot).
+		Attr("data-dragging", uiutil.FlagAttr(p.draggingScene)).
+		Style("--scene-list-width", fmt.Sprintf("%dpx", p.sceneListWidth)).
 		Style("min-height", "0").
 		Style("padding", "12px 10px").
 		Body(
@@ -65,6 +65,10 @@ func (p *Project) renderSceneList() app.UI {
 				),
 			app.Div().
 				Attr("data-scene-rows", "true").
+				Attr("role", "listbox").
+				Attr("aria-label", "Scenes").
+				TabIndex(0).
+				OnKeyDown(p.onScenesKey).
 				Style("flex", "1").
 				Style("min-height", "0").
 				Style("overflow-y", "auto").
@@ -72,16 +76,15 @@ func (p *Project) renderSceneList() app.UI {
 		)
 }
 
-// renderSceneRow is one Scene of the list: its name and its size, the row lit
-// while it is the one on the canvas, and the trash of the danger block — the
-// name typed into the confirmation, as every whole entity asks (task 101).
-func (p *Project) renderSceneRow(sc apiv0.SceneResponse) app.UI {
+// renderSceneRow is one Scene of the list: the handle its order is arranged by,
+// its name and its size, the row lit while it is the one shown (task 101).
+func (p *Project) renderSceneRow(index int, sc apiv0.SceneResponse) app.UI {
 	id := sc.ID
 	active := p.selectedSceneID == id
 	// go-app keeps a handler of the same func literal on a reused element:
 	// scoped by what the handlers capture, a row never acts on the Scene it
 	// showed before the list changed.
-	scope := id.String() + "/" + sc.Name
+	scope := id.String() + "/" + sc.Name + "/" + strconv.Itoa(index)
 
 	var content app.UI
 	if p.editingSceneID == id {
@@ -139,8 +142,19 @@ func (p *Project) renderSceneRow(sc apiv0.SceneResponse) app.UI {
 			)
 	}
 
+	body := []app.UI{}
+	if p.sortableScenes() {
+		body = append(body, p.renderSceneGrip(index, sc))
+	} else {
+		body = append(body, app.Span().Attr("data-scene-grip-space", "1"))
+	}
+	body = append(body, content)
+
 	row := app.Div().
 		Attr("data-scene-row", "1").
+		Attr("data-scene-index", strconv.Itoa(index)).
+		Attr("role", "option").
+		Attr("aria-selected", uiutil.BoolAttr(active)).
 		Attr("data-selected", uiutil.FlagAttr(active)).
 		Style("display", "flex").
 		Style("align-items", "center").
@@ -164,27 +178,76 @@ func (p *Project) renderSceneRow(sc apiv0.SceneResponse) app.UI {
 		}, app.EventScope(scope)).
 		OnDblClick(func(ctx app.Context, e app.Event) {
 			p.startEditingScene(id, sc.Name)
-		}, app.EventScope(scope))
-	if p.editingSceneID == id {
-		return row.Body(content)
-	}
-	return row.Body(content, uiutil.DeleteIconButton("Delete the scene", true,
-		func(ctx app.Context, e app.Event) {
-			e.Call("stopPropagation")
-			p.confirmDeleteScene(ctx, id, sc.Name)
-		}, app.EventScope(scope+"/delete")))
+		}, app.EventScope(scope)).
+		OnDragOver(func(ctx app.Context, e app.Event) {
+			e.PreventDefault()
+		}).
+		OnDrop(func(ctx app.Context, e app.Event) {
+			e.PreventDefault()
+			from := p.dragFromScene
+			p.dragFromScene, p.draggingScene = -1, false
+			if from >= 0 {
+				p.moveScene(ctx, from, index)
+			}
+			ctx.Update()
+		}, app.EventScope("drop-scene/"+id.String()+"/"+strconv.Itoa(index)))
+	return row.Body(body...)
 }
 
-// renderScenePanel is the canvas of the Scene shown, with the note of a Draft
-// that has none yet.
-func (p *Project) renderScenePanel() app.UI {
-	return app.Div().
-		Style("display", "flex").
-		Style("flex-direction", "column").
-		Style("flex", "1").
-		Style("min-width", "0").
-		Style("min-height", "0").
-		Body(p.renderSceneCanvas())
+// renderSceneGrip is the handle a drag of the row starts on: the browser's own
+// on a desktop screen, a pointer on a phone (task 101). Its click is not a
+// click on the row, so a drag never opens the Scene.
+func (p *Project) renderSceneGrip(index int, sc apiv0.SceneResponse) app.UI {
+	id := sc.ID
+	return app.Span().
+		Attr("data-scene-grip", "1").
+		Attr("title", "Drag to reorder").
+		Draggable(true).
+		OnClick(func(ctx app.Context, e app.Event) {
+			e.StopImmediatePropagation()
+		}, app.EventScope("grip-scene/"+id.String()+"/"+strconv.Itoa(index))).
+		OnDragStart(func(ctx app.Context, e app.Event) {
+			p.dragFromScene, p.draggingScene = index, true
+			data := e.Get("dataTransfer")
+			data.Set("effectAllowed", "move")
+			data.Call("setData", "text/plain", id.String())
+			ctx.Update()
+		}, app.EventScope("scene-drag-start/"+id.String()+"/"+strconv.Itoa(index))).
+		OnDragEnd(func(ctx app.Context, _ app.Event) {
+			p.dragFromScene, p.draggingScene = -1, false
+			ctx.Update()
+		}, app.EventScope("scene-drag-end/"+id.String()+"/"+strconv.Itoa(index))).
+		Body(uiutil.IconGrip())
+}
+
+// placeWidgetAt puts the armed WidgetType's Widget down where the canvas was
+// clicked, centred on the point and kept inside the Scene, and reports whether
+// a placement was armed (task 101).
+func (p *Project) placeWidgetAt(ctx app.Context, e app.Event) bool {
+	typeID := p.placingTypeID
+	if typeID == uuid.Nil {
+		return false
+	}
+	p.placingTypeID = uuid.Nil
+	wt, ok := p.widgetTypeByID(typeID)
+	if !ok {
+		return true
+	}
+	w, h := 120, 60
+	if wt.DefaultWidth > 0 {
+		w = wt.DefaultWidth
+	}
+	if wt.DefaultHeight > 0 {
+		h = wt.DefaultHeight
+	}
+	rect := e.Get("currentTarget").Call("getBoundingClientRect")
+	sceneWidth, sceneHeight := p.sceneSize()
+	x := e.Get("clientX").Float() - rect.Get("left").Float() - float64(w)/2
+	y := e.Get("clientY").Float() - rect.Get("top").Float() - float64(h)/2
+	x = math.Max(0, math.Min(x, sceneWidth-float64(w)))
+	y = math.Max(0, math.Min(y, sceneHeight-float64(h)))
+	p.createWidget(ctx, typeID, x, y)
+	return true
 }
 
 func (p *Project) renderSceneCanvas() app.UI {
@@ -210,6 +273,8 @@ func (p *Project) renderSceneCanvas() app.UI {
 	// Determine overall canvas cursor from active drag mode.
 	canvasCursor := "default"
 	switch {
+	case p.placingTypeID != uuid.Nil:
+		canvasCursor = "crosshair"
 	case p.draggingWidgetID != uuid.Nil:
 		canvasCursor = "grabbing"
 	case p.draggingOriginID != uuid.Nil:
@@ -231,26 +296,11 @@ func (p *Project) renderSceneCanvas() app.UI {
 		// so drags are not clipped by the canvas boundary (especially on
 		// smaller scenes like 1280×720 where the canvas is smaller than the
 		// scroll viewport).
-		OnDragOver(func(ctx app.Context, e app.Event) {
-			e.PreventDefault()
-			e.Get("dataTransfer").Set("dropEffect", "copy")
-		}).
-		OnDrop(func(ctx app.Context, e app.Event) {
-			e.PreventDefault()
-			typeID := p.draggedTypeID
-			if typeID == uuid.Nil {
-				typeID = uiutil.ParseID(e.Get("dataTransfer").Call("getData", "text/plain").String())
-			}
-			p.draggedTypeID = uuid.Nil
-			if typeID == uuid.Nil {
+		OnMouseDown(func(ctx app.Context, e app.Event) {
+			// A placement takes the press: the click puts the Widget down.
+			if p.placingTypeID != uuid.Nil {
 				return
 			}
-			rect := e.Get("currentTarget").Call("getBoundingClientRect")
-			x := e.Get("clientX").Float() - rect.Get("left").Float()
-			y := e.Get("clientY").Float() - rect.Get("top").Float()
-			p.createWidget(ctx, typeID, x, y)
-		}).
-		OnMouseDown(func(ctx app.Context, e app.Event) {
 			// Any intentional mousedown on the canvas clears the post-drag
 			// suppression flag so the subsequent click correctly deselects.
 			p.dragJustEnded = false
@@ -262,6 +312,11 @@ func (p *Project) renderSceneCanvas() app.UI {
 			}
 		}).
 		OnClick(func(ctx app.Context, e app.Event) {
+			// An armed placement puts its Widget down where the canvas was
+			// clicked, centred on the point (task 101).
+			if p.placeWidgetAt(ctx, e) {
+				return
+			}
 			if p.dragJustEnded {
 				p.dragJustEnded = false
 				return
@@ -414,7 +469,7 @@ func (p *Project) renderWidget(w apiv0.WidgetResponse, textMuted string) app.UI 
 	scope := wid.String() // go-app event scope
 	isSelected := p.isWidgetSelected(wid)
 	// The anchor, rotation and resize handles belong to the one Widget the
-	// properties panel edits: a group has none (task 40).
+	// Widget properties page edits: a group has none (task 40).
 	_, single := p.singleSelected()
 
 	// Local pixel position of the origin anchor within the widget.

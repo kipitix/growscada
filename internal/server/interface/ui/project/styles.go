@@ -1,5 +1,7 @@
 package project
 
+import "github.com/kipitix/growscada/internal/server/interface/ui/draglist"
+
 // The layout of the Project mode's screens that changes with the screen lives
 // here, not in inline styles, because a media query cannot override an inline
 // style; the colours and the spacing that do not change with the screen stay
@@ -33,21 +35,109 @@ const panelCSS = `
 [data-deploy-bar] [data-panel-left] {
 	flex-wrap: wrap;
 }
+[data-scene-tabs] {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
 @media (max-width: 720px) {
+	[data-deploy-bar] {
+		/* The 44 px buttons need the width: 4 px of padding on a phone leaves
+		   the two rows of icons room to hold every action of the panel. */
+		padding: 6px 4px;
+	}
 	[data-deploy-bar],
 	[data-deploy-bar] [data-panel-left],
 	[data-deploy-bar] [data-panel-right] {
-		gap: 6px;
+		gap: 4px;
 	}
-	/* The two groups are one flow on a phone: as blocks of their own the second
-	   would take a row for itself, though the buttons of both fit the rows the
-	   width gives (task 101). */
+	/* The groups are one flow on a phone: as blocks of their own they would take
+	   rows for themselves, though the buttons fit the rows the width gives
+	   (task 101). */
 	[data-deploy-bar] [data-panel-left],
-	[data-deploy-bar] [data-panel-right] {
+	[data-deploy-bar] [data-panel-right],
+	[data-deploy-bar] [data-scene-tabs] {
 		display: contents;
 	}
 }
 `
+
+// scenesPageCSS is the place of the Scene editor on the screen (task 101): the
+// Scenes list beside the page of the Scene on a desktop screen, one at a time
+// on a phone. The list's width is the person's — a custom property set on the
+// element, so a media query can take it back and let the list fill the phone —
+// and the divider that drags it is gone with the second column.
+const scenesPageCSS = `
+[data-scenes-list] {
+	display: flex;
+	flex-direction: column;
+	width: var(--scene-list-width, 220px);
+	flex-shrink: 0;
+	box-sizing: border-box;
+}
+[data-scene-workspace] {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+}
+/* The handle a Scene row is dragged by, as the Library's list of types has it
+   (task 101): the browser's own drag on a desktop screen, a pointer on a
+   phone. */
+[data-scene] [data-scene-grip],
+[data-scene] [data-scene-grip-space] {
+	width: 20px;
+	height: 24px;
+	flex-shrink: 0;
+}
+[data-scene] [data-scene-grip] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: grab;
+	color: var(--text-muted);
+}
+[data-scene] [data-scene-grip]:active {
+	cursor: grabbing;
+}
+@media (max-width: 720px) {
+	[data-scenes-page] {
+		flex-direction: column;
+	}
+	[data-scenes-list] {
+		width: auto;
+		flex: 1 1 auto;
+	}
+	[data-scenes-page] [data-scene-divider] {
+		display: none;
+	}
+	[data-scenes-page][data-screen="list"] [data-scene-workspace] {
+		display: none;
+	}
+	[data-scenes-page][data-screen="scene"] [data-scenes-list] {
+		display: none;
+	}
+		[data-scenes-page] [data-scene-row] {
+		min-height: 48px;
+	}
+	[data-scene] [data-scene-grip],
+	[data-scene] [data-scene-grip-space] {
+		width: 24px;
+		height: 32px;
+	}
+	[data-scene-tabs] button {
+		min-width: 44px;
+		min-height: 44px;
+	}
+}
+`
+
+// sceneDragCSS is the style of a Scene row being dragged: the row lifted, the
+// row a drop would land on and the hint of the row under the pointer (task 101).
+// ui/draglist draws it once, scoped by the prefix of the list.
+var sceneDragCSS = draglist.CSS(sceneDragPrefix)
 
 // tagsPageCSS is the layout of the Tags page (task 98): two panes on a desktop
 // screen and two screens on a phone, as the selection page has them (ui/picker).

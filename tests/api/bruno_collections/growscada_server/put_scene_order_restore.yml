@@ -1,0 +1,45 @@
+info:
+  name: put scene order restore
+  type: http
+  seq: 178
+
+http:
+  method: PUT
+  url: http://{{API_SERVER}}/api/v0/settings/projects/{{PROJECT_ID}}/scene-order
+  body:
+    type: json
+    data: |-
+      {
+        "version": 1,
+        "scene_ids": []
+      }
+  auth: inherit
+
+docs: |
+  Puts the order back to the empty one the seed starts from, so the requests
+  after this block read the project as they did before it (task 101). An empty
+  list is `[]`, never null, and it is a real write: the version moves to 2
+  (ADR 0024). A setting is never content, so the Draft, its saved states and
+  the ProjectFiles are untouched.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '200'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.body.version'
+      operator: eq
+      value: '2'
+    - expression: 'res.body.scene_ids'
+      operator: isArray
+    - expression: 'res.body.scene_ids.length'
+      operator: eq
+      value: '0'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -23,6 +23,10 @@ variables:
     value: a1b2c3d4-0002-4000-8000-000000000002
   - name: SCENE_ID
     value: c1d2e3f4-0001-4000-8000-000000000001
+  # The second Scene of the seeded project: the two rows the order of a
+  # project's scenes (task 101) places.
+  - name: OTHER_SCENE_ID
+    value: c1d2e3f4-0002-4000-8000-000000000002
   - name: WIDGET_ID
     value: b1c2d3e4-0001-4000-8000-000000000001
   # The scene and widgets the group-move block creates (task 40): the requests

@@ -9,6 +9,7 @@ import (
 
 	apiv0 "github.com/kipitix/growscada/contract/api/v0"
 	"github.com/kipitix/growscada/internal/apiclient"
+	"github.com/kipitix/growscada/internal/server/interface/ui/draglist"
 	"github.com/kipitix/growscada/internal/server/interface/ui/savedstates"
 	"github.com/kipitix/growscada/internal/server/interface/ui/tagstate"
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
@@ -238,9 +239,9 @@ type Project struct {
 
 	selectedSceneID uuid.UUID
 	// selectedWidgetIDs is the ordered selection of the Scene's Widgets; the
-	// primary — the one the properties panel edits and LocalStorage keeps — is
-	// its last element (task 40). A marquee selects in the order of p.widgets,
-	// so its primary is the last one it caught.
+	// primary — the one the Widget properties page edits and LocalStorage keeps
+	// — is its last element (task 40). A marquee selects in the order of
+	// p.widgets, so its primary is the last one it caught.
 	selectedWidgetIDs []uuid.UUID
 
 	editingSceneID   uuid.UUID
@@ -248,10 +249,9 @@ type Project struct {
 	// deletingSceneID is the Scene whose confirmation is open (uuid.Nil: none).
 	deletingSceneID uuid.UUID
 
-	// ── Scene properties panel editing state ───────────────────────────────
+	// ── Scene properties page editing state (task 101) ─────────────────────
 	sceneEdit sceneEditFields
 
-	draggedTypeID uuid.UUID
 	dragJustEnded bool // suppresses the canvas OnClick that fires right after mouseup
 	dragDidMove   bool // true if mouse moved during the drag; only then suppress the click
 	// dragStartGeometry is the dragged widget's geometry before its first
@@ -342,12 +342,40 @@ type Project struct {
 	// simInputs[widgetID][portName] = test value string
 	simInputs map[uuid.UUID]map[string]string
 
+	// ── The pages of the selected Scene (task 101) ──────────────────────────
+	// sceneScreen is the page shown for the Scene selected — Details, Canvas,
+	// Widget Types, Scene properties or Widget properties; the zero value is
+	// Details, the hub a Scene opens on. placingTypeID is the WidgetType whose
+	// Widget the next click on the canvas places. sceneClosed is true while the
+	// Scenes are shown with no Scene open, so a reread of the list does not
+	// select the first one again. detailNameEditing and detailNameValue are the
+	// name field of the Details page.
+	sceneScreen       scenePage
+	placingTypeID     uuid.UUID
+	sceneClosed       bool
+	detailNameEditing bool
+	detailNameValue   string
+
+	// ── The order of the Scenes (task 101) ──────────────────────────────────
+	// sceneOrder is the person's arrangement of the shown Project's Scenes —
+	// the IDs they placed, first to last — and the Version its next write
+	// states. sceneOrderSeq makes the answer of a read a newer one overtook
+	// stale; sceneOrderUnavailable is true when the server has no such setting
+	// (an API older than 0.46), so the list stays in the server's order with no
+	// grip; savingSceneOrder marks a write in flight. draggingScene and
+	// dragFromScene are the browser drag of a row.
+	sceneOrder            draglist.Order
+	sceneOrderSeq         uint64
+	sceneOrderUnavailable bool
+	savingSceneOrder      bool
+	draggingScene         bool
+	dragFromScene         int
+	releaseSceneTouch     func()
+
 	// ── Panel resize state ──────────────────────────────────────────────────
-	// sceneListWidth is the column of the Scenes, propertiesWidth the right
-	// column holding the WidgetTypes and the properties (task 101).
+	// sceneListWidth is the column of the Scenes (task 101).
 	sceneListWidth        int
-	propertiesWidth       int
-	resizingPanelSide     string // "left" | "right" | ""
+	resizingPanelSide     string // "left" | ""
 	panelResizeStartX     float64
 	panelResizeStartWidth int
 }
@@ -361,11 +389,13 @@ const (
 
 func NewProject(client *apiclient.Client) *Project {
 	return &Project{
-		client:     client,
-		screen:     screenScenes,
-		tagsScreen: tagsList,
-		simInputs:  make(map[uuid.UUID]map[string]string),
-		history:    savedstates.New(),
+		client:        client,
+		screen:        screenScenes,
+		sceneScreen:   sceneDetails,
+		tagsScreen:    tagsList,
+		dragFromScene: -1,
+		simInputs:     make(map[uuid.UUID]map[string]string),
+		history:       savedstates.New(),
 	}
 }
 
@@ -373,15 +403,14 @@ func (p *Project) OnMount(ctx app.Context) {
 	p.compoCtx, p.mounted = ctx, true
 	ctx.ObserveState("theme", &p.ThemeMode)
 	p.sceneListWidth = 220
-	p.propertiesWidth = 300
 	ctx.LocalStorage().Get("project:sceneListWidth", &p.sceneListWidth)
-	ctx.LocalStorage().Get("project:propertiesWidth", &p.propertiesWidth)
 
 	ctx.LocalStorage().Get(uiutil.AuthorKey, &p.saveAuthor)
 	// The User name page writes another name: the next Save signs with it
 	// (task 90).
 	username.Watch(ctx, &p.saveAuthor)
 	p.restoreSelection(ctx)
+	p.loadSceneOrder(ctx)
 	p.loadLibraries(ctx)
 	p.loadImports(ctx)
 	p.loadWidgetTypes(ctx)
@@ -396,6 +425,7 @@ func (p *Project) OnMount(ctx app.Context) {
 	p.loadSavedStates(ctx)
 
 	p.listenShortcuts()
+	p.installSceneTouch()
 	p.handleServerEvents(ctx)
 }
 
@@ -405,6 +435,7 @@ func (p *Project) OnMount(ctx app.Context) {
 func (p *Project) OnDismount() {
 	p.mounted = false
 	p.noKeyDown()
+	p.uninstallSceneTouch()
 }
 
 // SetProject shows the project id (uuid.Nil: none). What was shown of
@@ -419,9 +450,12 @@ func (p *Project) SetProject(id uuid.UUID) {
 	if id == p.projectID {
 		// The editor of the project shown is asked for again — the selection
 		// page's Open after the way back —, so it opens on the scenes: a screen
-		// above them closes, and the saved states do not return to the page they
-		// were opened from but to the content the page asks for (task 84, task
-		// 98).
+		// above them closes, the Scene opened returns to its details, and the
+		// saved states do not return to the page they were opened from but to
+		// the content the page asks for (task 84, task 98, task 101).
+		p.sceneScreen = sceneDetails
+		p.placingTypeID = uuid.Nil
+		p.cancelDetailName()
 		if p.screen != screenScenes {
 			p.enterScreen(screenScenes)
 			if p.mounted {
@@ -449,6 +483,10 @@ func (p *Project) SetProject(id uuid.UUID) {
 	p.deployment, p.deployed, p.deploymentLoaded, p.deploymentFailed = apiv0.DeploymentResponse{}, false, false, false
 	p.deploying, p.loadingSavedState = false, 0
 	p.screen, p.historyReturnsTo = screenScenes, screenScenes
+	p.sceneScreen = sceneDetails
+	p.sceneClosed = false
+	p.placingTypeID = uuid.Nil
+	p.cancelDetailName()
 	p.tagsScreen = tagsList
 	p.deployments, p.deploymentsLoaded = nil, false
 	p.selectedDeployment = 0
@@ -472,6 +510,9 @@ func (p *Project) SetProject(id uuid.UUID) {
 	p.widgetsReloadDeferred = false
 	p.dragGuides, p.dragAltHeld = dragGuides{}, false
 	p.restoreSelection(ctx)
+	p.sceneOrder, p.sceneOrderUnavailable, p.savingSceneOrder = draglist.Order{}, false, false
+	p.draggingScene, p.dragFromScene = false, -1
+	p.loadSceneOrder(ctx)
 	p.widgetEdit = widgetEditFields{}
 	p.sceneEdit = sceneEditFields{}
 	p.editingSceneID, p.editingSceneName = uuid.Nil, ""
@@ -610,6 +651,12 @@ func (p *Project) toggleDeployments(ctx app.Context) {
 // shows nothing else (task 101).
 func (p *Project) toggleScenes(ctx app.Context) {
 	if p.screen == screenScenes {
+		// A Scene open above the list closes with the button, as the `Scenes`
+		// step of the navigation line does: the button is the way back from a
+		// Scene to the list (task 101).
+		if p.selectedSceneID != uuid.Nil {
+			p.closeScene(ctx)
+		}
 		return
 	}
 	p.enterScreen(screenScenes)
@@ -709,8 +756,9 @@ func (p *Project) ScreenShown() (string, string) {
 	return "", ""
 }
 
-func (p *Project) renderPanelDivider(side string) app.UI {
+func (p *Project) renderPanelDivider() app.UI {
 	return app.Div().
+		Attr("data-scene-divider", "true").
 		Style("width", "5px").
 		Style("flex-shrink", "0").
 		Style("cursor", "col-resize").
@@ -718,20 +766,23 @@ func (p *Project) renderPanelDivider(side string) app.UI {
 		Style("user-select", "none").
 		OnMouseDown(func(ctx app.Context, e app.Event) {
 			e.PreventDefault()
-			p.resizingPanelSide = side
+			p.resizingPanelSide = "left"
 			p.panelResizeStartX = e.Get("clientX").Float()
-			if side == "left" {
-				p.panelResizeStartWidth = p.sceneListWidth
-			} else {
-				p.panelResizeStartWidth = p.propertiesWidth
-			}
+			p.panelResizeStartWidth = p.sceneListWidth
 		})
 }
 
 func (p *Project) renderScenesContent() app.UI {
+	// The Scenes are the content of the page: a phone shows the list alone
+	// until a Scene is opened, then the Scene's page alone (task 101).
+	screen := "list"
+	if p.selectedSceneID != uuid.Nil {
+		screen = "scene"
+	}
 	return app.Div().
+		Attr("data-scenes-page", "true").
+		Attr("data-screen", screen).
 		Style("display", "flex").
-		Style("flex-direction", "row").
 		Style("flex", "1").
 		Style("min-height", "0").
 		Style("overflow", "hidden").
@@ -762,8 +813,6 @@ func (p *Project) renderScenesContent() app.UI {
 			if e.Get("buttons").Int() == 0 {
 				if p.resizingPanelSide == "left" {
 					ctx.LocalStorage().Set("project:sceneListWidth", p.sceneListWidth)
-				} else if p.resizingPanelSide == "right" {
-					ctx.LocalStorage().Set("project:propertiesWidth", p.propertiesWidth)
 				}
 				p.resizingPanelSide = ""
 				p.finalizeAllDrags(ctx)
@@ -774,26 +823,16 @@ func (p *Project) renderScenesContent() app.UI {
 			clientX := e.Get("clientX").Float()
 			clientY := e.Get("clientY").Float()
 
-			// Resize left or right panel
-			if p.resizingPanelSide != "" {
+			// Resize the list of the Scenes.
+			if p.resizingPanelSide == "left" {
 				dx := int(clientX - p.panelResizeStartX)
-				if p.resizingPanelSide == "left" {
-					newW := p.panelResizeStartWidth + dx
-					if newW < 100 {
-						newW = 100
-					} else if newW > 480 {
-						newW = 480
-					}
-					p.sceneListWidth = newW
-				} else {
-					newW := p.panelResizeStartWidth - dx
-					if newW < 220 {
-						newW = 220
-					} else if newW > 700 {
-						newW = 700
-					}
-					p.propertiesWidth = newW
+				newW := p.panelResizeStartWidth + dx
+				if newW < 100 {
+					newW = 100
+				} else if newW > 480 {
+					newW = 480
 				}
+				p.sceneListWidth = newW
 			}
 
 			// Mark that a real drag occurred (not just a mousedown+mouseup click),
@@ -923,17 +962,14 @@ func (p *Project) renderScenesContent() app.UI {
 			}
 			if p.resizingPanelSide == "left" {
 				ctx.LocalStorage().Set("project:sceneListWidth", p.sceneListWidth)
-			} else if p.resizingPanelSide == "right" {
-				ctx.LocalStorage().Set("project:propertiesWidth", p.propertiesWidth)
 			}
 			p.resizingPanelSide = ""
 			p.finalizeAllDrags(ctx)
 		}).
 		Body(
+			app.Style().Text(scenesPageCSS+sceneDragCSS),
 			p.renderSceneList(),
-			p.renderPanelDivider("left"),
-			p.renderScenePanel(),
-			p.renderPanelDivider("right"),
-			p.renderSidebar(),
+			p.renderPanelDivider(),
+			p.renderSceneWorkspace(),
 		)
 }

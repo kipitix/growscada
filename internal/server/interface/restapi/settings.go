@@ -136,3 +136,48 @@ func (h SettingsHandlers) PutWidgetTypeOrder(w http.ResponseWriter, r *http.Requ
 	}
 	sendJSONResponse(w, http.StatusOK, newWidgetTypeOrderResponse(order))
 }
+
+// GetSceneOrder handles GET /settings/projects/{project_id}/scene-order: the
+// order of one project's Scenes the person stated, and the Version their next
+// write states (task 101). A person who never arranged this project is 200
+// with Version 0 and no Scene, never a 404.
+func (h SettingsHandlers) GetSceneOrder(w http.ResponseWriter, r *http.Request) {
+	projectID, ok := pathUUID(w, r, projectResource)
+	if !ok {
+		return
+	}
+	order, err := h.service.SceneOrder(r.Context(), projectID)
+	if err != nil {
+		sendError(w, r, err)
+		return
+	}
+	sendJSONResponse(w, http.StatusOK, newSceneOrderResponse(order))
+}
+
+// PutSceneOrder handles PUT /settings/projects/{project_id}/scene-order: the
+// whole order of that project's Scenes the client shows, stored at the Version
+// the request states (task 101). A stale Version is 409; repetitions are
+// dropped and the IDs of Scenes the project no longer has are tolerated
+// (ADR 0024).
+func (h SettingsHandlers) PutSceneOrder(w http.ResponseWriter, r *http.Request) {
+	projectID, ok := pathUUID(w, r, projectResource)
+	if !ok {
+		return
+	}
+	var request apiv0.SetSceneOrderRequest
+	if !decodeRequest(w, r, &request) {
+		return
+	}
+	// scene_ids is required, as library_ids is: a client that forgets the
+	// field must not wipe the order. [] is a person who placed no Scene.
+	if request.SceneIDs == nil {
+		sendProblem(w, NewBadRequest("scene_ids is required: send the whole order, [] for none", r.URL.Path))
+		return
+	}
+	order, err := h.service.SetSceneOrder(r.Context(), projectID, request.Version, request.SceneIDs)
+	if err != nil {
+		sendError(w, r, err)
+		return
+	}
+	sendJSONResponse(w, http.StatusOK, newSceneOrderResponse(order))
+}

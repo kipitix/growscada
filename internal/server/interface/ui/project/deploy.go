@@ -613,10 +613,12 @@ func (p *Project) renderDeployBar() app.UI {
 		p.pageButton("imports", uiutil.IconImport(), p.importsButtonTitle(),
 			p.screen == screenImports, !busy, func(ctx app.Context) { p.toggleImports(ctx) }),
 		p.pageButton("scenes", uiutil.IconScenes(), p.scenesButtonTitle(),
-			p.screen == screenScenes, !busy, func(ctx app.Context) { p.toggleScenes(ctx) }),
+			p.screen == screenScenes && p.selectedSceneID == uuid.Nil, !busy,
+			func(ctx app.Context) { p.toggleScenes(ctx) }),
 		p.pageButton("tags", uiutil.IconTags(), p.tagsButtonTitle(),
 			p.screen == screenTags, !busy, func(ctx app.Context) { p.toggleTags(ctx) }),
 		uiutil.BarDivider(),
+		p.renderSceneTabs(),
 	}
 	right := []app.UI{
 		p.pageButton("project-file", uiutil.IconFile(), p.projectFileButtonTitle(),
@@ -655,6 +657,17 @@ func (p *Project) renderBackButton() app.UI {
 		}
 		return uiutil.PanelBackArrow(title, func(ctx app.Context, e app.Event) {
 			p.closeScreen()
+		})
+	}
+	if p.selectedSceneID != uuid.Nil {
+		// Inside a Scene the arrow goes one level up: a page to the details,
+		// the details to the list (task 101).
+		title := "Back to the details"
+		if p.sceneShown() == sceneDetails {
+			title = "Back to the scenes"
+		}
+		return uiutil.PanelBackArrow(title, func(ctx app.Context, e app.Event) {
+			p.closeSceneScreen(ctx)
 		})
 	}
 	var back func(ctx app.Context, e app.Event)
@@ -697,6 +710,9 @@ func (p *Project) deploymentsButtonTitle() string {
 // scenesButtonTitle is the Scenes button's hover text (task 101): the screen it
 // returns to is the one the mode opens on, so the button never closes anything.
 func (p *Project) scenesButtonTitle() string {
+	if p.screen == screenScenes && p.selectedSceneID != uuid.Nil {
+		return "Back to the scene list"
+	}
 	return "The scenes of the project"
 }
 

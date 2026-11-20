@@ -39,6 +39,9 @@ func (p *Project) createScene(ctx app.Context) {
 			Version:        created.Version,
 		})
 		p.selectedSceneID = created.ID
+		p.sceneClosed = false
+		p.sceneScreen = sceneDetails
+		p.startDetailName(created.ID)
 		p.widgets = nil
 		uiutil.StoreID(ctx, p.selectionKey(sceneIDKey), created.ID)
 		p.clearWidgetSelection(ctx)
@@ -46,6 +49,10 @@ func (p *Project) createScene(ctx app.Context) {
 		p.loadScenes(ctx)
 		p.loadWidgets(ctx)
 		p.loadDraftState(ctx)
+		p.onScreen()
+		if p.mounted {
+			ctx.Update()
+		}
 	}, func(ctx app.Context, err error) { p.rejectedDraftWrite(ctx, err, p.loadScenes) })
 }
 
@@ -126,19 +133,29 @@ func (p *Project) deleteScene(ctx app.Context, sceneID uuid.UUID) {
 }
 
 // selectScene shows the Scene id, as a click on its tab does. The canvas
-// forgets the Widgets of the Scene left at once, before its own list is read:
-// they are not the ones the user asked for, and the empty canvas says the
-// Widgets are on their way (task 61).
+// selectScene shows the Scene id, as a click on its row does (task 101): it
+// opens on its details, the hub of the Scene, whatever page the Scene shown
+// before was left on. The canvas forgets the Widgets of the Scene left at once,
+// before its own list is read: they are not the ones the user asked for, and
+// the empty canvas says the Widgets are on their way (task 61).
 func (p *Project) selectScene(ctx app.Context, id uuid.UUID) {
 	// A pending arrow series belongs to the Scene being left: it is sent
 	// before the shown Widgets change.
 	p.endArrowSeries(ctx)
+	p.placingTypeID = uuid.Nil
+	p.cancelDetailName()
+	p.sceneClosed = false
+	p.sceneScreen = sceneDetails
 	p.selectedSceneID = id
 	uiutil.StoreID(ctx, p.selectionKey(sceneIDKey), id)
 	p.clearWidgetSelection(ctx)
 	p.widgets = nil
 	p.syncSceneEditingFields()
 	p.loadWidgets(ctx)
+	p.onScreen()
+	if p.mounted {
+		ctx.Update()
+	}
 }
 
 func (p *Project) saveSceneProperties(ctx app.Context) {
@@ -188,6 +205,14 @@ func (p *Project) commitSceneEdit(ctx app.Context) {
 	p.editingSceneID = uuid.Nil
 	p.editingSceneName = ""
 
+	p.renameScene(ctx, id, name)
+}
+
+// renameScene states the Scene's new name: the list, the details and the
+// properties form follow it, and the whole Scene is written at the Draft's
+// Version. Both name fields — the list's double click and the details' pencil —
+// end here (task 101).
+func (p *Project) renameScene(ctx app.Context, id uuid.UUID, name string) {
 	idx := p.sceneIdx(id)
 	if idx < 0 {
 		return

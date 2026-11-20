@@ -257,9 +257,9 @@ func (p *Project) showOrphaned(ctx app.Context, what string, widgets []apiv0.Aff
 
 // renderImportsPage renders the Imports page: each imported library with the
 // saved state it names, a removal, and the way into the Import libraries
-// window. The page took the place of the panel the palette carried (task 98),
-// so the palette is widget types alone. The widget types of a library are
-// chosen in the window, not here (task 85_6).
+// window. The imports live here alone: the Widget Types page shows the types
+// the imports bring, never the imports themselves (task 98, task 101). The
+// widget types of a library are chosen in the window, not here (task 85_6).
 func (p *Project) renderImportsPage() app.UI {
 	rows := make([]app.UI, 0, len(p.imports))
 	for _, imported := range p.imports {

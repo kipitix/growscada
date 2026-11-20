@@ -181,10 +181,13 @@ func (r *APIRouter) routes() []route {
 		{"PUT " + p + apiv0.LibraryOrderPath, settings.PutLibraryOrder},
 		{"GET " + p + apiv0.ProjectOrderPath, settings.GetProjectOrder},
 		{"PUT " + p + apiv0.ProjectOrderPath, settings.PutProjectOrder},
-		// The order of one library's WidgetTypes (task 99): the same kind of
-		// setting, its key naming the library, so each library has its own.
+		// The order of one library's WidgetTypes (task 99) and of one project's
+		// Scenes (task 101): the same kind of setting, its key naming the
+		// library or the project, so each of them has its own.
 		{"GET " + p + apiv0.WidgetTypeOrderPath(libraryResource.wildcard()), settings.GetWidgetTypeOrder},
 		{"PUT " + p + apiv0.WidgetTypeOrderPath(libraryResource.wildcard()), settings.PutWidgetTypeOrder},
+		{"GET " + p + apiv0.SceneOrderPath(projectResource.wildcard()), settings.GetSceneOrder},
+		{"PUT " + p + apiv0.SceneOrderPath(projectResource.wildcard()), settings.PutSceneOrder},
 
 		// The labels of the Organization (task 85_2; ADR 0025): metadata on
 		// saved states, never content of a Draft.

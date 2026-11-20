@@ -284,6 +284,34 @@ func (c *Client) SetWidgetTypeOrder(ctx context.Context, libraryID uuid.UUID, ve
 	return resp, err
 }
 
+// SceneOrder returns the order of the Scenes of one project the person the
+// server acts for stated (task 101): the IDs they placed, first to last, and
+// the Version their next write states. A person who never arranged this
+// project is Version 0 and no ID.
+func (c *Client) SceneOrder(ctx context.Context, projectID uuid.UUID) (apiv0.SceneOrderResponse, error) {
+	var resp apiv0.SceneOrderResponse
+	err := c.do(ctx, http.MethodGet, apiv0.SceneOrderPath(projectID.String()), nil, http.StatusOK, &resp)
+	return resp, err
+}
+
+// SetSceneOrder stores the whole order of one project's Scenes, stating the
+// Version it was read at (0 when there was none), and returns the Version
+// stored (task 101). A stale Version is ErrConflict: the newer order is never
+// overwritten silently.
+func (c *Client) SetSceneOrder(ctx context.Context, projectID uuid.UUID, version int, sceneIDs []uuid.UUID) (apiv0.SceneOrderResponse, error) {
+	// The request states scene_ids as an array: a nil slice would marshal to
+	// null, which the schema forbids and the server refuses.
+	if sceneIDs == nil {
+		sceneIDs = []uuid.UUID{}
+	}
+	var resp apiv0.SceneOrderResponse
+	err := c.do(ctx, http.MethodPut, apiv0.SceneOrderPath(projectID.String()), apiv0.SetSceneOrderRequest{
+		Version:  version,
+		SceneIDs: sceneIDs,
+	}, http.StatusOK, &resp)
+	return resp, err
+}
+
 // ── Libraries ────────────────────────────────────────────────────────────────
 
 // ListLibraries returns every live library of the server, in creation order.

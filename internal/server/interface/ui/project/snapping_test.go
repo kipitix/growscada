@@ -222,6 +222,7 @@ func TestDrag_ShowsTheGuidesUntilMouseup(t *testing.T) {
 	f.p.dragStartPositions = f.p.positionsOf(f.p.dragGroup)
 	f.p.draggingWidgetID = a
 	f.p.dragDidMove = true
+	f.p.sceneScreen = sceneCanvas // the guides are drawn on the canvas page
 	// b's left edge is at 210: the drag stops 3 px short of it and is pulled
 	// onto it.
 	f.p.moveWidgetDrag(97, 0)

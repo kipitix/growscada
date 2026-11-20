@@ -1,0 +1,42 @@
+info:
+  name: put scene order stale version
+  type: http
+  seq: 176
+
+http:
+  method: PUT
+  url: http://{{API_SERVER}}/api/v0/settings/projects/{{PROJECT_ID}}/scene-order
+  body:
+    type: json
+    data: |-
+      {
+        "version": 0,
+        "scene_ids": ["{{SCENE_ID}}"]
+      }
+  auth: inherit
+
+docs: |
+  `put scene order` stored the order at version 1, so a write that still states
+  version 0 is stale and refused with `409 Conflict` (task 101; ADR 0024): a
+  newer arrangement from another tab is never overwritten silently. The client
+  rereads the order and retries.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '409'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.headers["content-type"]'
+      operator: eq
+      value: '"application/problem+json"'
+    - expression: 'res.body.title'
+      operator: eq
+      value: '"Conflict: UserSettings"'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
