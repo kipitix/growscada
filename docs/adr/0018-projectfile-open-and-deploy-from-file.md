@@ -42,3 +42,9 @@ On a server with the Engineering node, `POST …/projectfile/deploy` first publi
 The Release step above is removed with Release itself. `POST …/projectfile/deploy` validates the document and stores it as a Deployment with cause `file` and no saved state (`commit_number` null); the same deploy on a Runtime-only node does the same. There is no intermediate Release, no note and no file-origin Release in any list.
 
 The ProjectFile format changes with the same task: a Library Import carries a `commit`, and the old `library_pins`/`release` shape is refused with `file_issues` rather than guessed. A file downloaded before the change must be converted to the new shape before it can be opened or deployed; this is a deliberate break while MAJOR is 0. A legacy Library Release deleted by the migration cannot be named by an old file either — the file is rejected, not silently reduced.
+
+## Amendment 2026-11-22: the PWA carries a project file on the saved states page and deploys none (task 104)
+
+The Project mode's own Project file page is gone. A project file is a Draft or a saved state as one document, and both are rows of the saved states screen, so the file lives there: the Draft's row and every saved state's row download it (`GET …/projectfile`, `GET …/saved-states/{n}/projectfile`), and **Open a file…** in that page's bar opens one — the same confirmation with the document's schema, project, counts and problems, the same Version gate, the same one DraftChange that undo reverses. The Deployments page keeps the download of a Deployment's stored document (`GET …/deployments/{n}/projectfile`).
+
+`POST …/projectfile/deploy` stays in the API and keeps its `file` cause, but the PWA no longer offers it: a Deployment is made of a saved state on the Deployments page, and no route changes with this amendment — only the pages that carry them.

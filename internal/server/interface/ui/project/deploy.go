@@ -287,20 +287,10 @@ func nothingToDeploy(err error) bool {
 		strings.Contains(statusErr.Problem.Detail, "Nothing to deploy")
 }
 
-// downloadSavedStateProjectFile downloads the ProjectFile a saved state fixed.
-func (p *Project) downloadSavedStateProjectFile(ctx app.Context, number int) {
-	callContent(p, func(c context.Context, pc *apiclient.ProjectClient) (apiclient.ProjectFileDownload, error) {
-		return pc.SavedStateProjectFile(c, number)
-	}, func(ctx app.Context, download apiclient.ProjectFileDownload) {
-		saveProjectFile(download.Filename, download.Data)
-		ctx.Update()
-	}, nil)
-}
-
-// renderDeploySavedStates is the half of the deployments window a Deploy uses:
-// the label filter, the warning of a running Deployment no saved state made,
-// and each saved state's number, title, author, time, counts and labels, with
-// the download of its ProjectFile and the Deploy itself (task 85_5, task 101).
+// renderDeploySavedStates is the second half of the list: the saved states a
+// Deploy chooses from — each drawn as the saved states page draws one, with the
+// Deploy itself in place of the load (task 85_5, task 101, task 104) — under the
+// label filter and the warning of a running Deployment no saved state made.
 func (p *Project) renderDeploySavedStates() app.UI {
 	rows := []app.UI{}
 	switch {
@@ -322,14 +312,11 @@ func (p *Project) renderDeploySavedStates() app.UI {
 	}
 	switch {
 	case !p.deploySavedStatesLoaded:
-		rows = append(rows, app.P().Style("margin", "0 0 6px").Style("color", "var(--text-muted)").
-			Text("Loading saved states…"))
+		rows = append(rows, deploymentsHint("Loading saved states…"))
 	case len(p.deploySavedStates) == 0 && p.deployLabel != uuid.Nil:
-		rows = append(rows, app.P().Style("margin", "0 0 6px").
-			Text("No saved state carries this label."))
+		rows = append(rows, deploymentsHint("No saved state carries this label."))
 	case len(p.deploySavedStates) == 0:
-		rows = append(rows, app.P().Style("margin", "0 0 6px").
-			Text("Nothing saved yet. Save the Draft first: a saved state is what gets deployed."))
+		rows = append(rows, deploymentsHint("Nothing saved yet. Save the Draft first: a saved state is what gets deployed."))
 	default:
 		for _, saved := range p.deploySavedStates {
 			rows = append(rows, p.renderDeployRow(saved))
@@ -341,12 +328,21 @@ func (p *Project) renderDeploySavedStates() app.UI {
 		Style("padding-top", "10px").
 		Style("border-top", "1px solid var(--border)").
 		Body(
-			app.H3().
-				Attr("data-deploy-saved-states-title", "true").
-				Style("margin", "0 0 8px").
-				Style("font-size", "13px").
-				Text("Deploy a saved state"),
-			p.renderDeployLabelFilter(),
+			app.Div().
+				Style("display", "flex").
+				Style("flex-wrap", "wrap").
+				Style("align-items", "center").
+				Style("gap", "8px").
+				Style("margin-bottom", "6px").
+				Body(
+					app.Span().
+						Attr("data-deploy-saved-states-title", "true").
+						Style("font-size", "13px").
+						Style("font-weight", "600").
+						Text("Deploy a saved state"),
+					app.Span().Style("flex", "1"),
+					p.renderDeployLabelFilter(),
+				),
 			app.Div().Body(rows...),
 		)
 }
@@ -365,7 +361,6 @@ func (p *Project) renderDeployLabelFilter() app.UI {
 			Style("display", "flex").
 			Style("align-items", "center").
 			Style("gap", "6px").
-			Style("margin-bottom", "8px").
 			Style("font-size", "12px").
 			Style("color", "var(--text-muted)").
 			Body(
@@ -390,7 +385,6 @@ func (p *Project) renderDeployLabelFilter() app.UI {
 		Style("display", "flex").
 		Style("align-items", "center").
 		Style("gap", "6px").
-		Style("margin-bottom", "8px").
 		Body(
 			app.Span().
 				Style("font-size", "12px").
@@ -409,31 +403,28 @@ func (p *Project) renderDeployLabelFilter() app.UI {
 		)
 }
 
-// renderDeployRow is one saved state of the window: its number, title, author,
-// time, counts and labels, the download of its ProjectFile and the Deploy —
-// which the running one does not offer.
+// renderDeployRow is one saved state a Deploy chooses from, a row as the saved
+// states page draws them (task 104): the time it was saved, its number and
+// title with its labels, the author, and the Deploy the running one does not
+// offer. Its project file is downloaded from the saved states page.
 func (p *Project) renderDeployRow(saved apiv0.SavedStateResponse) app.UI {
 	number := fmt.Sprint(saved.Number)
-	body := []app.UI{
-		app.Strong().Text(fmt.Sprintf("#%d ", saved.Number)),
-		app.Span().Text(saved.Title),
-		app.Span().Style("margin-left", "8px").Style("color", "var(--text-muted)").
-			Text(fmt.Sprintf("%s · %s", saved.Author, uiutil.FormatTime(saved.CreatedAt))),
-		app.Span().Style("margin-left", "8px").Style("color", "var(--text-muted)").
-			Text(fmt.Sprintf("%d scenes, %d widgets, %d tags, %d devices, %d environments",
-				saved.ContentCounts.Scenes, saved.ContentCounts.Widgets, saved.ContentCounts.Tags,
-				saved.ContentCounts.Devices, saved.ContentCounts.Environments)),
+	details := []app.UI{
+		app.Span().
+			Attr("data-deploy-saved-state-title", number).
+			Style("font-size", "13px").
+			Text(fmt.Sprintf("#%d %s", saved.Number, saved.Title)),
 	}
 	if len(saved.Labels) > 0 {
 		chips := []app.UI{}
 		for _, label := range saved.Labels {
 			chips = append(chips, savedstates.LabelChip(label))
 		}
-		body = append(body, app.Span().
-			Style("display", "inline-flex").
+		details = append(details, app.Div().
+			Style("display", "flex").
 			Style("flex-wrap", "wrap").
 			Style("gap", "4px").
-			Style("margin-left", "8px").
+			Style("margin-top", "2px").
 			Body(chips...))
 	}
 
@@ -453,22 +444,29 @@ func (p *Project) renderDeployRow(saved apiv0.SavedStateResponse) app.UI {
 			app.EventScope("deploy/"+number)).
 			Attr("data-saved-state-deploy", number))
 	}
-	controls = append(controls, rowButton("Project file", "", true,
-		"Download this saved state as a project file",
-		func(ctx app.Context) { p.downloadSavedStateProjectFile(ctx, saved.Number) },
-		app.EventScope("download-saved-state/"+number)).
-		Attr("data-saved-state-download", number))
 
 	return app.Div().
 		Attr("data-saved-state-deploy-row", number).
 		Style("display", "flex").
+		Style("flex-wrap", "wrap").
 		Style("align-items", "center").
-		Style("justify-content", "space-between").
-		Style("gap", "8px").
-		Style("padding", "4px 6px").
+		Style("gap", "10px").
+		Style("padding", "6px 4px").
 		Style("border-bottom", "1px solid var(--border)").
 		Body(
-			app.Span().Body(body...),
+			app.Span().
+				Attr("data-deploy-saved-state-time", number).
+				Style("font-size", "11px").
+				Style("color", "var(--text-muted)").
+				Style("width", "118px").
+				Style("flex-shrink", "0").
+				Text(uiutil.FormatTime(saved.CreatedAt)),
+			app.Div().Style("flex", "1").Style("min-width", "0").Body(details...),
+			app.Span().
+				Attr("data-deploy-saved-state-author", number).
+				Style("font-size", "11px").
+				Style("color", "var(--text-muted)").
+				Text(saved.Author),
 			app.Span().Style("display", "flex").Style("gap", "4px").Body(controls...),
 		)
 }
@@ -610,20 +608,14 @@ func (p *Project) renderDeployBar() app.UI {
 		uiutil.BarDivider(),
 		p.renderSavedStatesButton(),
 		uiutil.BarDivider(),
-		p.pageButton("imports", uiutil.IconImport(), p.importsButtonTitle(),
-			p.screen == screenImports, !busy, func(ctx app.Context) { p.toggleImports(ctx) }),
-		p.pageButton("scenes", uiutil.IconScenes(), p.scenesButtonTitle(),
-			p.screen == screenScenes && p.selectedSceneID == uuid.Nil, !busy,
-			func(ctx app.Context) { p.toggleScenes(ctx) }),
 		p.pageButton("tags", uiutil.IconTags(), p.tagsButtonTitle(),
 			p.screen == screenTags, !busy, func(ctx app.Context) { p.toggleTags(ctx) }),
-		uiutil.BarDivider(),
-		p.renderSceneTabs(),
+		p.pageButton("imports", uiutil.IconImport(), p.importsButtonTitle(),
+			p.screen == screenImports, !busy, func(ctx app.Context) { p.toggleImports(ctx) }),
 	}
+	left = append(left, p.renderScenesSlot(busy)...)
 	right := []app.UI{
-		p.pageButton("project-file", uiutil.IconFile(), p.projectFileButtonTitle(),
-			p.screen == screenProjectFile, !busy && !p.projectFileBusy,
-			func(ctx app.Context) { p.toggleProjectFile(ctx) }),
+		uiutil.BarDivider(),
 		p.pageButton("deployments", uiutil.IconLayers(), p.deploymentsButtonTitle(),
 			p.screen == screenDeployments, !busy,
 			func(ctx app.Context) { p.toggleDeployments(ctx) }),
@@ -641,6 +633,19 @@ func (p *Project) renderDeployBar() app.UI {
 	return app.Div().
 		Attr("data-deploy-bar", "true").
 		Body(body...)
+}
+
+// renderScenesSlot is the panel's Scenes action: the button while no Scene is
+// open — the way to the list from the mode's other pages — and, once a Scene is
+// open and the scenes are shown, the four pages of that Scene in its place, the
+// button gone (task 105).
+func (p *Project) renderScenesSlot(busy bool) []app.UI {
+	if p.screen == screenScenes && p.selectedSceneID != uuid.Nil {
+		return []app.UI{p.renderSceneTabs()}
+	}
+	return []app.UI{p.pageButton("scenes", uiutil.IconScenes(), p.scenesButtonTitle(),
+		p.screen == screenScenes && p.selectedSceneID == uuid.Nil, !busy,
+		func(ctx app.Context) { p.toggleScenes(ctx) })}
 }
 
 // renderBackButton is the panel's single way back (task 84, task 91): from the
@@ -765,47 +770,66 @@ func (p *Project) pageButton(scope string, icon app.UI, title string, active, en
 }
 
 // renderDeploymentsPage is the project's one page about deployments (task 36,
-// ADR 0014; task 85_4, task 85_5; task 101): what the project runs and what it
-// ran before — newest first, what caused each, the saved state it came from,
-// the running one marked, and the document of the selected one as counts —
-// then the saved states a Deploy chooses from. One button and one page, since
-// a Deploy and the history of Deploys are two halves of one question: what
-// does the project run, and what could it run.
+// ADR 0014; task 85_4, task 85_5; task 101; task 104), drawn as the saved
+// states page is: a bar with the title, then one list — the Deployments the
+// project ran, newest first, with the summary of the selected one, and the
+// saved states a Deploy chooses from. One button and one page, since a Deploy
+// and the history of Deploys are two halves of one question: what does the
+// project run, and what could it run.
 func (p *Project) renderDeploymentsPage() app.UI {
 	return app.Div().
 		Attr("data-deployments-page", "true").
+		Style("display", "flex").
+		Style("flex-direction", "column").
 		Style("flex", "1").
 		Style("min-height", "0").
-		Style("overflow-y", "auto").
-		Style("padding", "12px 16px").
 		Body(
-			app.H3().
-				Attr("data-deployments-title", "true").
-				Style("margin", "0 0 8px").
-				Style("font-size", "13px").
-				Style("font-weight", "600").
-				Style("text-transform", "uppercase").
-				Style("letter-spacing", "0.5px").
-				Text("Deployments"),
-			p.renderDeploymentsHistory(),
-			p.renderDeploySavedStates(),
+			app.Div().
+				Attr("data-deployments-bar", "true").
+				Style("display", "flex").
+				Style("flex-wrap", "wrap").
+				Style("align-items", "center").
+				Style("gap", "8px").
+				Style("padding", "6px 10px").
+				Style("border-bottom", "1px solid var(--border)").
+				Body(
+					app.Span().
+						Attr("data-deployments-title", "true").
+						Style("font-size", "13px").
+						Style("font-weight", "600").
+						Text("Deployments"),
+				),
+			app.Div().
+				Attr("data-deployments-list", "true").
+				Style("flex", "1").
+				Style("min-height", "0").
+				Style("overflow-y", "auto").
+				Style("padding", "4px 10px").
+				Body(
+					p.renderDeploymentsHistory(),
+					p.renderDeploySavedStates(),
+				),
 		)
 }
 
-// renderDeploymentsHistory is the first half of the window: the Deployments of
+// deploymentsHint is the list's word while it has no row to draw: loading, or
+// a project never deployed.
+func deploymentsHint(text string) app.UI {
+	return app.Div().
+		Style("padding", "8px").
+		Style("color", "var(--text-muted)").
+		Text(text)
+}
+
+// renderDeploymentsHistory is the first half of the list: the Deployments of
 // the project, newest first, with the summary of the selected one.
 func (p *Project) renderDeploymentsHistory() app.UI {
 	rows := []app.UI{}
 	switch {
 	case !p.deploymentsLoaded:
-		rows = append(rows, app.P().
-			Style("margin", "0 0 6px").
-			Style("color", "var(--text-muted)").
-			Text("Loading deployments…"))
+		rows = append(rows, deploymentsHint("Loading deployments…"))
 	case len(p.deployments) == 0:
-		rows = append(rows, app.P().
-			Style("margin", "0 0 6px").
-			Text("The project has not been deployed yet."))
+		rows = append(rows, deploymentsHint("The project has not been deployed yet."))
 	default:
 		for _, deployment := range p.deployments {
 			rows = append(rows, p.renderDeploymentRow(deployment))
@@ -819,47 +843,64 @@ func (p *Project) renderDeploymentsHistory() app.UI {
 		Body(rows...)
 }
 
-// renderDeploymentRow is one Deployment of the list: its number, when it was
-// deployed, why and from which saved state; the running one is marked.
+// renderDeploymentRow is one Deployment of the list, a row as the saved states
+// page draws them (task 104): the time it was deployed, its number and why, the
+// saved state it came from, the running one marked, and that Deployment's
+// document as a download.
 func (p *Project) renderDeploymentRow(deployment apiv0.DeploymentSummaryResponse) app.UI {
-	body := []app.UI{
-		app.Span().Text(fmt.Sprintf("#%d · %s · %s",
-			deployment.Number, formatDeployedAt(deployment.DeployedAt), deploymentCauseText(deployment.Cause, deployment.RolledBackFrom))),
+	number := fmt.Sprint(deployment.Number)
+	details := []app.UI{
+		app.Span().
+			Attr("data-deployment-cause", number).
+			Style("font-size", "13px").
+			Text(fmt.Sprintf("#%d · %s", deployment.Number,
+				deploymentCauseText(deployment.Cause, deployment.RolledBackFrom))),
 	}
 	if deployment.SavedStateNumber != nil {
-		body = append(body, app.Span().
+		details = append(details, app.Span().
 			Style("margin-left", "8px").
 			Style("font-size", "11px").
 			Style("color", "var(--text-muted)").
 			Text(fmt.Sprintf("Saved state #%d", *deployment.SavedStateNumber)))
 	}
 	if p.isCurrentDeployment(deployment.Number) {
-		body = append(body, app.Span().
+		details = append(details, app.Span().
 			Attr("data-deployment-current", "true").
 			Style("margin-left", "8px").
 			Style("font-size", "11px").
+			Style("font-weight", "600").
 			Style("color", "var(--accent)").
 			Text("current"))
 	}
-	body = append(body, uiutil.Button("Download", "", true,
+	download := uiutil.IconButton(uiutil.IconDownload(), "", true,
 		fmt.Sprintf("Download deployment %d as a project file", deployment.Number),
 		uiutil.ButtonRow,
 		func(ctx app.Context, e app.Event) {
 			e.Call("stopPropagation")
 			e.StopImmediatePropagation()
 			p.downloadDeploymentProjectFile(ctx, deployment.Number)
-		}, app.EventScope("download-deployment/"+fmt.Sprint(deployment.Number))).
-		Attr("data-deployment-download", fmt.Sprint(deployment.Number)).
-		Style("margin-left", "8px"))
+		}, app.EventScope("download-deployment/"+number)).
+		Attr("data-deployment-download", number)
 	row := app.Div().
-		Attr("data-deployment-row", fmt.Sprint(deployment.Number)).
+		Attr("data-deployment-row", number).
 		Style("display", "flex").
+		Style("flex-wrap", "wrap").
 		Style("align-items", "center").
-		Style("justify-content", "space-between").
-		Style("padding", "4px 6px").
+		Style("gap", "10px").
+		Style("padding", "6px 4px").
+		Style("border-bottom", "1px solid var(--border)").
 		Style("cursor", "pointer").
-		Style("border-radius", "4px").
-		Body(body...).
+		Body(
+			app.Span().
+				Attr("data-deployment-time", number).
+				Style("font-size", "11px").
+				Style("color", "var(--text-muted)").
+				Style("width", "118px").
+				Style("flex-shrink", "0").
+				Text(formatDeployedAt(deployment.DeployedAt)),
+			app.Div().Style("flex", "1").Style("min-width", "0").Body(details...),
+			app.Span().Style("display", "flex").Style("gap", "4px").Body(download),
+		).
 		OnClick(func(ctx app.Context, e app.Event) {
 			p.selectDeployment(ctx, deployment.Number)
 			ctx.Update()
@@ -893,9 +934,9 @@ func (p *Project) renderDeploymentSummary() app.UI {
 	}
 	return app.Div().
 		Attr("data-deployment-summary", "true").
-		Style("margin", "8px 0 0").
-		Style("padding", "8px").
-		Style("border-top", "1px solid var(--border)").
+		Style("margin", "0").
+		Style("padding", "8px 4px").
+		Style("border-bottom", "1px solid var(--border)").
 		Body(
 			app.P().
 				Style("margin", "0 0 4px").

@@ -60,6 +60,12 @@ const panelCSS = `
 	[data-deploy-bar] [data-scene-tabs] {
 		display: contents;
 	}
+	/* The saved states page's upload is reachable with a finger, as every
+	   control of the mode's pages is (task 104, task 105). */
+	[data-projectfile-open] {
+		min-width: 44px;
+		min-height: 44px;
+	}
 }
 `
 

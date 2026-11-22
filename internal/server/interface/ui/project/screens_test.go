@@ -391,9 +391,10 @@ func screenOf(html string) string {
 }
 
 // TestPanel_OrderAndThePageShown: the panel reads back, the Draft's stack, the
-// saved states, then Imports, Scenes and Tags, then the rest; it carries one
-// Deployments button, and the page the mode is on — or the saved states — is
-// the one lit, as the Library's screen tabs are (task 101).
+// saved states, then Tags, Imports and Scenes, then the rest; Deployments
+// stands last, alone after a divider of its own, and the page the mode is on —
+// or the saved states — is the one lit, as the Library's screen tabs are (task
+// 101, task 105).
 func TestPanel_OrderAndThePageShown(t *testing.T) {
 	f := startProject(t)
 	f.p.OnBack = func() {} // Root wires the way back to the selection page
@@ -405,14 +406,9 @@ func TestPanel_OrderAndThePageShown(t *testing.T) {
 		"data-panel-back",
 		"data-draft-changes-bar",
 		`aria-label="The saved states of the project"`,
+		`aria-label="The Tags of the project"`,
 		`aria-label="The libraries the project imports"`,
 		`aria-label="The scenes of the project"`,
-		`aria-label="The Tags of the project"`,
-		"data-scene-tabs",
-		`aria-label="Details"`,
-		`aria-label="Canvas"`,
-		`aria-label="Widget Types"`,
-		`aria-label="Properties"`,
 		"data-panel-right",
 	} {
 		i := strings.Index(html, want)
@@ -423,6 +419,15 @@ func TestPanel_OrderAndThePageShown(t *testing.T) {
 			t.Errorf("%q stands before the action above it: %s", want, html)
 		}
 		last = i
+	}
+	if strings.Contains(html, "data-scene-tabs") {
+		t.Errorf("the panel shows the pages of a Scene while no Scene is open: %s", html)
+	}
+	// The Deployments button stands after a divider of its own.
+	tail := html[strings.Index(html, "data-panel-right"):]
+	divider, deployments := strings.Index(tail, "width:1px"), strings.Index(tail, `data-icon="layers"`)
+	if divider < 0 || deployments < 0 || divider > deployments {
+		t.Errorf("the Deployments button has no divider of its own: %s", html)
 	}
 	if strings.Contains(html, `data-icon="deploy"`) {
 		t.Errorf("the panel has two deployment buttons: %s", html)
@@ -505,40 +510,21 @@ func TestPanel_UnsavedChangesAreADot(t *testing.T) {
 	}
 }
 
-// TestScreens_ProjectFileAndDeploymentsArePages: the two actions are pages of
-// the mode now, not windows floating over the canvas (task 101): each opens
-// above the scenes, is lit while shown, is named in the navigation line with
-// its way back, and pressing its button again returns to the scenes.
-func TestScreens_ProjectFileAndDeploymentsArePages(t *testing.T) {
+// TestScreens_DeploymentsIsAPage: the Deployments are a page of the mode, not a
+// window floating over the canvas (task 101): it opens above the scenes, is lit
+// while shown, is named in the navigation line with its way back, and pressing
+// its button again returns to the scenes. It is the only action of the panel's
+// right side since the Project file page went (task 104).
+func TestScreens_DeploymentsIsAPage(t *testing.T) {
 	f := startProject(t)
 	f.run()
 
-	f.p.toggleProjectFile(f.p.compoCtx)
-	f.run()
-	if screen, returnsTo := f.p.ScreenShown(); f.p.screen != screenProjectFile || screen != "Project file" || returnsTo != "the scenes" {
-		t.Fatalf("the Project file page: screen %q, shown %q, returning to %q", f.p.screen, screen, returnsTo)
-	}
 	html := app.HTMLString(f.p.Render())
-	if !strings.Contains(html, `data-projectfile-page`) {
-		t.Errorf("the Project file page is not a page: %s", html)
+	if strings.Contains(html, `data-projectfile-page`) || strings.Contains(html, `data-projectfile-input`) {
+		t.Errorf("the Project file page is still reachable from the scenes: %s", html)
 	}
-	if strings.Contains(html, `data-canvas-grid`) {
-		t.Errorf("the canvas is drawn under the Project file page: %s", html)
-	}
-	if !strings.Contains(html, `aria-label="Close the Project file page"`) {
-		t.Errorf("the button does not name the way back: %s", html)
-	}
-	if got := strings.Count(html, "background:var(--accent-bg)"); got != 1 {
-		t.Errorf("the page lights %d panel buttons, want the Project file one alone: %s", got, html)
-	}
-
-	f.p.toggleProjectFile(f.p.compoCtx)
-	f.run()
-	if screen, _ := f.p.ScreenShown(); f.p.screen != screenScenes || screen != "" {
-		t.Fatalf("the second press left the mode on %q, showing %q", f.p.screen, screen)
-	}
-	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, `data-scenes-list`) {
-		t.Errorf("the scenes did not come back: %s", html)
+	if !strings.Contains(html, "data-panel-right>") {
+		t.Errorf("the panel has no right side: %s", html)
 	}
 
 	f.p.toggleDeployments(f.p.compoCtx)

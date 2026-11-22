@@ -59,9 +59,10 @@ func saveState(t *testing.T, api *testAPI, title string) apiv0.SavedStateRespons
 	return saved
 }
 
-// TestDeployWindow_ListsTheSavedStates: the window shows the saved states, not
-// Releases: each row's number, title, author, time and counts, and the two
-// actions — Deploy and the download of its ProjectFile (task 85_5).
+// TestDeployWindow_ListsTheSavedStates: the page shows the saved states, not
+// Releases, as the saved states page draws them: each row's time, number and
+// title, its author, and the Deploy — its project file is downloaded from the
+// saved states page (task 85_5, task 104).
 func TestDeployWindow_ListsTheSavedStates(t *testing.T) {
 	f := startProject(t)
 	f.run()
@@ -81,9 +82,8 @@ func TestDeployWindow_ListsTheSavedStates(t *testing.T) {
 		"Second save",
 		"First save",
 		"Ada",
-		"scenes",
+		`data-deploy-saved-state-title="2"`,
 		`data-saved-state-deploy="1"`,
-		`data-saved-state-download="1"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("the window does not show %q: %s", want, html)
@@ -91,6 +91,9 @@ func TestDeployWindow_ListsTheSavedStates(t *testing.T) {
 	}
 	if strings.Contains(html, "Release") {
 		t.Errorf("the window still shows a Release: %s", html)
+	}
+	if strings.Contains(html, `data-saved-state-download`) {
+		t.Errorf("the Deployments page offers the project file of a saved state: %s", html)
 	}
 }
 
@@ -343,13 +346,13 @@ func TestDeployWindow_NetworkErrorIsAToast(t *testing.T) {
 	}
 }
 
-// TestDeployWindow_ProjectFileDownload: a saved state is downloaded as the
-// ProjectFile it fixed (task 85_5).
-func TestDeployWindow_ProjectFileDownload(t *testing.T) {
+// TestSavedStatesPage_SavedStateDownload: a saved state is downloaded as the
+// ProjectFile it fixed, from the saved states page (task 85_5, task 104).
+func TestSavedStatesPage_SavedStateDownload(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	saved := saveState(t, f.api, "First save")
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openHistory(f.p.compoCtx)
 	f.run()
 
 	f.p.downloadSavedStateProjectFile(f.p.compoCtx, saved.Number)

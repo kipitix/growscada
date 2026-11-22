@@ -333,3 +333,41 @@ func TestScenePages_DesktopKeepsThePanesTogether(t *testing.T) {
 		t.Errorf("the phone's Properties page is not alone: %s", html)
 	}
 }
+
+// TestScenePages_TheScenePagesReplaceTheScenesButton: the panel's Scenes button
+// is the way to the list while no Scene is open; once one is open, the four
+// pages of that Scene take its place and the button itself is gone (task 105).
+func TestScenePages_TheScenePagesReplaceTheScenesButton(t *testing.T) {
+	url, api := newServer(t)
+	createScene(t, api, "Kitchen")
+	f := mount(t, url, api)
+	f.run()
+
+	panel := func() string { return app.HTMLString(f.p.renderDeployBar()) }
+	html := panel()
+	if !strings.Contains(html, "data-scene-tabs") {
+		t.Fatalf("the pages of the Scene are not in the panel: %s", html)
+	}
+	if strings.Contains(html, `aria-label="The scenes of the project"`) {
+		t.Errorf("the Scenes button stands beside the pages of the Scene: %s", html)
+	}
+	for _, label := range []string{"Details", "Canvas", "Widget Types", "Properties"} {
+		if tag := panelButtonTag(html, label); tag == "" || strings.Contains(tag, "disabled") {
+			t.Errorf("the %s page of the Scene is not offered: %q", label, tag)
+		}
+	}
+
+	// Back on the list the button takes the pages' place again.
+	f.p.closeSceneScreen(f.p.compoCtx)
+	f.run()
+	if f.p.selectedSceneID != uuid.Nil {
+		t.Fatalf("the Scene is still open after its arrow: %v", f.p.selectedSceneID)
+	}
+	html = panel()
+	if strings.Contains(html, "data-scene-tabs") {
+		t.Errorf("the pages of the Scene outlived the Scene: %s", html)
+	}
+	if !strings.Contains(html, `aria-label="The scenes of the project"`) {
+		t.Errorf("the Scenes button is gone with no Scene open: %s", html)
+	}
+}

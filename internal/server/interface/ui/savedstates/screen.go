@@ -73,6 +73,21 @@ type Screen struct {
 	OnUnassign     func(ctx app.Context, number int, labelID uuid.UUID)
 	OnManageLabels func(ctx app.Context)
 
+	// OnDownloadDraft and OnDownload are the Project mode's project file: the
+	// Draft's own document and the document a saved state fixed, each saved as
+	// one file. A Library has no project file, so its screen leaves both nil
+	// and no row carries the action (task 104).
+	OnDownloadDraft func(ctx app.Context)
+	OnDownload      func(ctx app.Context, number int)
+
+	// HeaderExtra is a control the mode puts at the right of the header bar —
+	// the Project's "Open a file…", which replaces the Draft with a picked
+	// project file — and Notice what that control has to say under the bar: the
+	// picked file's confirmation and every problem the server found in it
+	// (task 104).
+	HeaderExtra app.UI
+	Notice      app.UI
+
 	// newTitle is the name the form at the top gives the next saved state.
 	// StartNew fills it when the screen opens; typing keeps it here until the
 	// Save or the screen closes.
@@ -119,7 +134,8 @@ func (s *Screen) save(ctx app.Context) {
 
 // Render draws the screen: the title, the Draft as its newest state at the top
 // of the list — with the form that names a new saved state —, then the saved
-// states (task 91).
+// states (task 91). The mode's own controls sit at the right of the bar and
+// whatever they say under it (task 104).
 func (s *Screen) Render() app.UI {
 	rows := []app.UI{}
 	switch {
@@ -137,36 +153,46 @@ func (s *Screen) Render() app.UI {
 			rows = append(rows, s.renderRow(row))
 		}
 	}
+	bar := []app.UI{
+		app.Span().
+			Attr("data-history-title", "true").
+			Style("font-size", "13px").
+			Style("font-weight", "600").
+			Text("Saved states"),
+	}
+	if s.HeaderExtra != nil {
+		bar = append(bar, app.Span().Style("flex", "1"), s.HeaderExtra)
+	}
+	numbered := []app.UI{s.renderDraftRow()}
+	numbered = append(numbered, rows...)
+	content := []app.UI{
+		app.Div().
+			Attr("data-history-bar", "true").
+			Style("display", "flex").
+			Style("flex-wrap", "wrap").
+			Style("align-items", "center").
+			Style("gap", "8px").
+			Style("padding", "6px 10px").
+			Style("border-bottom", "1px solid var(--border)").
+			Body(bar...),
+	}
+	if s.Notice != nil {
+		content = append(content, s.Notice)
+	}
+	content = append(content, app.Div().
+		Attr("data-history-list", "true").
+		Style("flex", "1").
+		Style("min-height", "0").
+		Style("overflow-y", "auto").
+		Style("padding", "4px 10px").
+		Body(numbered...))
 	return app.Div().
 		Attr("data-history-screen", "true").
 		Style("display", "flex").
 		Style("flex-direction", "column").
 		Style("flex", "1").
 		Style("min-height", "0").
-		Body(
-			app.Div().
-				Attr("data-history-bar", "true").
-				Style("display", "flex").
-				Style("flex-wrap", "wrap").
-				Style("align-items", "center").
-				Style("gap", "8px").
-				Style("padding", "6px 10px").
-				Style("border-bottom", "1px solid var(--border)").
-				Body(
-					app.Span().
-						Attr("data-history-title", "true").
-						Style("font-size", "13px").
-						Style("font-weight", "600").
-						Text("Saved states"),
-				),
-			app.Div().
-				Attr("data-history-list", "true").
-				Style("flex", "1").
-				Style("min-height", "0").
-				Style("overflow-y", "auto").
-				Style("padding", "4px 10px").
-				Body(append([]app.UI{s.renderDraftRow()}, rows...)...),
-		)
+		Body(content...)
 }
 
 // renderDraftRow is the Draft itself as the newest state: always the top row,
@@ -223,6 +249,15 @@ func (s *Screen) renderDraftRow() app.UI {
 			uiutil.ButtonRow, func(ctx app.Context, e app.Event) { s.save(ctx) }).
 			Attr("data-save-confirm", "true"),
 	}
+	if s.OnDownloadDraft != nil {
+		// The Draft as one document: what a Deploy of a file would send
+		// (task 104).
+		body = append(body, uiutil.IconButton(uiutil.IconDownload(), "", !s.Saving,
+			"Download the Draft as a project file",
+			uiutil.ButtonRow, func(ctx app.Context, e app.Event) { s.OnDownloadDraft(ctx) },
+			app.EventScope("download-draft")).
+			Attr("data-download-draft", "true"))
+	}
 	if authorMissing && s.CanSave {
 		// The author is the stored user name and the screen has no field for
 		// it: without this line a fresh browser presses a disabled floppy and
@@ -261,6 +296,16 @@ func (s *Screen) renderRow(row Row) app.UI {
 			}
 		}, app.EventScope("load/"+number))
 	actions := []app.UI{load}
+	if s.OnDownload != nil {
+		// The saved state as one document, the ProjectFile a Deploy of it
+		// used (task 104).
+		actions = append(actions, uiutil.IconButton(uiutil.IconDownload(), "", !s.Loading,
+			"Download this saved state as a project file",
+			uiutil.ButtonRow, func(ctx app.Context, e app.Event) {
+				s.OnDownload(ctx, row.Number)
+			}, app.EventScope("download/"+number)).
+			Attr("data-saved-state-download", number))
+	}
 
 	return app.Div().
 		Attr("data-saved-state-row", number).

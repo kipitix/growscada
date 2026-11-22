@@ -30,7 +30,6 @@ const (
 	screenSavedStates projectScreen = "saved-states"
 	screenImports     projectScreen = "imports"
 	screenTags        projectScreen = "tags"
-	screenProjectFile projectScreen = "project-file"
 	screenDeployments projectScreen = "deployments"
 )
 
@@ -88,10 +87,10 @@ type Project struct {
 	selectedDeployment     int
 	deploymentDetail       apiv0.DeploymentResponse
 	deploymentDetailLoaded bool
-	// ── Project file page (task 39, ADR 0018; task 101) ─────────────────────
+	// ── The project file of the Draft (task 39, ADR 0018; task 104) ─────────
 	// pendingProjectFile is the picked file waiting for confirmation,
 	// projectFileIssues the problems the server found in it. projectFileBusy
-	// marks a request in flight.
+	// marks a request in flight. The saved states page carries them.
 	projectFileBusy    bool
 	pendingProjectFile *pendingProjectFile
 	projectFileIssues  []apiv0.FileIssue
@@ -701,8 +700,6 @@ func (p *Project) renderScreen() app.UI {
 		return p.renderImportsPage()
 	case screenTags:
 		return p.renderTagsPage()
-	case screenProjectFile:
-		return p.renderProjectFilePage()
 	case screenDeployments:
 		return p.renderDeploymentsPage()
 	}
@@ -710,17 +707,6 @@ func (p *Project) renderScreen() app.UI {
 }
 
 // ── Screens above the scenes (task 98) ──────────────────────────────────────
-
-// toggleProjectFile opens the Project file page, or returns to the scenes when
-// it is the page shown: the panel's button is both ways, as the Imports and the
-// Tags buttons are (task 101).
-func (p *Project) toggleProjectFile(ctx app.Context) {
-	if p.screen == screenProjectFile {
-		p.closeProjectFileDialog()
-		return
-	}
-	p.openProjectFileDialog(ctx)
-}
 
 // toggleDeployments opens the Deployments page, or returns to the scenes when
 // it is the page shown (task 101).
@@ -791,12 +777,10 @@ func (p *Project) enterScreen(screen projectScreen) {
 	if p.screen == screenSavedStates {
 		p.history.Reset()
 	}
-	if p.screen == screenProjectFile && screen != screenProjectFile {
-		// A picked file is a one-off: leaving the page drops it, so it never
-		// opens behind another page (task 101).
-		p.pendingProjectFile = nil
-		p.projectFileIssues = nil
-		p.projectFileDetail = ""
+	if p.screen == screenSavedStates && screen != screenSavedStates {
+		// A picked file is a one-off: leaving the saved states page drops it, so
+		// it never opens behind another page (task 104).
+		p.clearPickedProjectFile()
 	}
 	if p.screen == screenDeployments && screen != screenDeployments {
 		p.clearDeploymentSelection()
@@ -868,8 +852,6 @@ func (p *Project) ScreenShown() (string, string) {
 		return "Imports", "the scenes"
 	case screenTags:
 		return "Tags", "the scenes"
-	case screenProjectFile:
-		return "Project file", "the scenes"
 	case screenDeployments:
 		return "Deployments", "the scenes"
 	}

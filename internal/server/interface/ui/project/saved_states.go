@@ -145,6 +145,8 @@ func (p *Project) closeHistory() {
 	if p.history != nil {
 		p.history.Reset()
 	}
+	// A picked file is a one-off: the page it was picked on drops it.
+	p.clearPickedProjectFile()
 	p.onScreen()
 	if p.mounted {
 		p.compoCtx.Update()
@@ -202,9 +204,11 @@ func (p *Project) renderSavedStatesButton() app.UI {
 }
 
 // renderHistoryScreen is the history of the project's saved states (task 84):
-// the screen both modes share, fed with this project's history, its labels and
-// its Save form (task 91). The screen draws saved states alone: every row is
-// one of them, and a Deploy takes the row's saved state (task 85_5, task 85_7).
+// the screen both modes share, fed with this project's history, its labels, its
+// Save form (task 91) and the Project's project file — a download of the Draft
+// or of a saved state, and the way to open a file as the Draft (task 104). The
+// screen draws saved states alone: every row is one of them, and a Deploy takes
+// the row's saved state on the Deployments page (task 85_5, task 85_7).
 func (p *Project) renderHistoryScreen() app.UI {
 	screen := p.history
 	screen.Rows = p.historyRows()
@@ -227,6 +231,12 @@ func (p *Project) renderHistoryScreen() app.UI {
 		p.unassignLabel(ctx, number, labelID)
 	}
 	screen.OnManageLabels = func(ctx app.Context) { p.manageLabels(ctx) }
+	// The project file of the Draft and of every saved state, and the page's
+	// way to open a file as the Draft (task 104).
+	screen.OnDownloadDraft = func(ctx app.Context) { p.downloadDraftProjectFile(ctx) }
+	screen.OnDownload = func(ctx app.Context, number int) { p.downloadSavedStateProjectFile(ctx, number) }
+	screen.HeaderExtra = p.renderProjectFileOpenButton()
+	screen.Notice = p.renderProjectFileNotice()
 	return screen
 }
 

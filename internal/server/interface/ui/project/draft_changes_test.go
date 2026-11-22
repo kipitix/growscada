@@ -239,8 +239,8 @@ func TestShortcut_EmptyStack_SendsNothing(t *testing.T) {
 
 // TestShortcut_SavedStates_SendsNothing: an undo behind the History screen
 // would change the Draft the Save form is about to fix as a saved state; the
-// pages above the scenes — Imports, Scenes, Tags, Project file, Deployments —
-// are part of the Draft's workspace and take the shortcut as the scenes do
+// pages above the scenes — Imports, Scenes, Tags, Deployments — are part of
+// the Draft's workspace and take the shortcut as the scenes do
 // (task 101).
 func TestShortcut_SavedStates_SendsNothing(t *testing.T) {
 	url, api := newServer(t)
