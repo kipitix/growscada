@@ -267,6 +267,39 @@ func TestShortcut_SavedStates_SendsNothing(t *testing.T) {
 	}
 }
 
+// TestShortcut_Confirmation_SendsNothing: a modal confirmation covers the
+// mode, so a shortcut acts on nothing while it is open: an undo behind a
+// Deploy or a removal would change the Draft the window shows (task 101).
+func TestShortcut_Confirmation_SendsNothing(t *testing.T) {
+	url, api := newServer(t)
+	sceneID := createScene(t, api, "One")
+	f, log := mountLogged(t, url, api)
+	f.reloadChanges()
+	f.e.TakeToasts()
+	log.take()
+
+	f.p.confirm = uiutil.Confirm{Open: true}
+	f.p.selectedSceneID = sceneID
+	f.p.sceneScreen = sceneCanvas
+	if f.p.canvasKeysAllowed() {
+		t.Fatal("the canvas takes keys behind a confirmation")
+	}
+	f.p.applyKeyAction(f.p.compoCtx, uiutil.KeyUndo)
+	f.run()
+
+	f.noToasts()
+	if got := log.take(); len(got) != 0 {
+		t.Errorf("requests behind a confirmation: %v, want none", got)
+	}
+	state, err := f.api.DraftChanges(context.Background())
+	if err != nil {
+		t.Fatalf("read the stack: %v", err)
+	}
+	if !state.CanUndo {
+		t.Errorf("the Draft was undone behind a confirmation: %+v", state)
+	}
+}
+
 // TestDraftChangesBar_UnnamedStep_IsOff: a step the stack offers but does not
 // name is no step — its description is what the button shows.
 func TestDraftChangesBar_UnnamedStep_IsOff(t *testing.T) {

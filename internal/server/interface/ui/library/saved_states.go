@@ -167,16 +167,16 @@ func (l *Library) CloseTrailTo(level int) {
 		// The last level is the place shown: nothing above it to close.
 		return
 	}
-	if l.historyScreen && level < len(levels)-1 {
+	if l.historyScreen {
 		l.closeHistory()
 	}
-	if level < 1 {
+	switch {
+	case level == 0:
+		// The list closes the type and the screen above it.
 		l.closeType()
-		return
-	}
-	// Level 1 is the type: closing to it leaves its details, the screen above
-	// them dropping with the drafts (task 101).
-	if l.screen != screenDetails {
+	case level == 1:
+		// The type leaves its details; the screen is a level of its own, so
+		// closing to it only drops the saved states above it.
 		l.closeScreen()
 	}
 }

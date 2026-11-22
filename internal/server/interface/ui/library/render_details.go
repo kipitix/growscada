@@ -3,6 +3,7 @@ package library
 import (
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
 	apiv0 "github.com/kipitix/growscada/contract/api/v0"
@@ -243,8 +244,21 @@ func (l *Library) renderTypeDanger(it apiv0.WidgetTypeResponse) app.UI {
 
 // renderConfirm draws the modal confirmation of the library: the removal of the
 // type or of a port, or the load of a saved state over unsaved changes (task
-// 101).
-func (l *Library) renderConfirm() app.UI { return l.confirm.Render() }
+// 101). The type's name is read from the list on every render, so a rename
+// elsewhere while the window is open updates the question and the name it asks
+// to type (task 102).
+func (l *Library) renderConfirm() app.UI {
+	if l.confirm.Open && l.deletingTypeID != uuid.Nil {
+		if it, ok := l.findItem(l.deletingTypeID); ok {
+			if l.confirm.Name != it.Name {
+				l.confirm.Error = ""
+			}
+			l.confirm.Title = `Delete the Widget type "` + it.Name + `"?`
+			l.confirm.Name = it.Name
+		}
+	}
+	return l.confirm.Render()
+}
 
 // renderTypeError is the server's refusal of a field, shown under it with the
 // text typed kept (task 95).

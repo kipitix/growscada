@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
+	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 	"github.com/kipitix/growscada/internal/server/interface/ui/username"
 )
 
@@ -134,6 +135,11 @@ func TestSaveSavedState_LibraryShortcutsWaitForTheHistory(t *testing.T) {
 	if f.l.keyActionAllowed() {
 		t.Errorf("a shortcut acts behind the History screen")
 	}
+	f.l.historyScreen = false
+	f.l.confirm = uiutil.Confirm{Open: true}
+	if f.l.keyActionAllowed() {
+		t.Errorf("a shortcut acts behind a confirmation")
+	}
 }
 
 // TestHeader_HasNoAuthorBar: the user name is set in the Misc section and is
@@ -231,6 +237,36 @@ func TestHeader_OrderTabsAndUnsavedDot(t *testing.T) {
 	}
 	if got := f.l.Trail(); len(got) != 3 || got[2] != "HTML Template" {
 		t.Errorf("the trail on the HTML screen: %v", got)
+	}
+}
+
+// TestTrail_ClosesOnlyTheLevelsAboveTheScreen: with the saved states over a
+// screen, the screen's own step closes the saved states and leaves that screen
+// shown; the type's step still leaves the details (task 101).
+func TestTrail_ClosesOnlyTheLevelsAboveTheScreen(t *testing.T) {
+	f, _ := selected(t)
+	f.run()
+	f.l.enterScreen(f.l.compoCtx, screenHTML)
+	f.l.openHistory()
+	if got := f.l.Trail(); len(got) != 4 || got[2] != "HTML Template" || got[3] != "Saved states" {
+		t.Fatalf("the trail over the history: %v", got)
+	}
+
+	f.l.CloseTrailTo(2)
+	if f.l.historyScreen {
+		t.Error("the saved states are still shown")
+	}
+	if f.l.screen != screenHTML {
+		t.Errorf("closing to the screen left %q, want the HTML screen", f.l.screen)
+	}
+	if !f.l.typeShown() {
+		t.Error("closing to the screen closed the type")
+	}
+
+	f.l.openHistory()
+	f.l.CloseTrailTo(1)
+	if f.l.historyScreen || f.l.screen != screenDetails {
+		t.Errorf("closing to the type: history %v, screen %q", f.l.historyScreen, f.l.screen)
 	}
 }
 

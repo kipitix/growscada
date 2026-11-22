@@ -807,9 +807,10 @@ func TestDeleteTag_AsksTheNameFirst(t *testing.T) {
 }
 
 // TestDeleteWidget_AsksYesOrNo: the properties panel deletes a Widget after a
-// yes or no, with Delete and Cancel, and asks for no name (task 101).
+// yes or no, with Delete and Cancel, and asks for no name (task 101). A Widget
+// renamed elsewhere while the window is open updates the question (task 102).
 func TestDeleteWidget_AsksYesOrNo(t *testing.T) {
-	f, _, ids := selectionFixture(t, 1)
+	f, sceneID, ids := selectionFixture(t, 1)
 	f.p.selectOnly(f.p.compoCtx, ids[0])
 	f.p.startDeleteWidget(f.p.compoCtx, ids[0])
 	f.run()
@@ -822,6 +823,18 @@ func TestDeleteWidget_AsksYesOrNo(t *testing.T) {
 	}
 	if contains(html, `data-delete-input`) {
 		t.Errorf("the confirmation asks for the widget's name: %s", html)
+	}
+
+	w := f.widget(sceneID, ids[0])
+	w.Name = "renamed-gauge"
+	if _, err := f.api.UpdateWidget(context.Background(), sceneID, ids[0],
+		widgetRequest(w, f.scene(sceneID).Version)); err != nil {
+		t.Fatalf("rename the widget: %v", err)
+	}
+	f.p.loadWidgets(f.p.compoCtx)
+	f.run()
+	if html := app.HTMLString(f.p.renderConfirm()); !strings.Contains(html, "renamed-gauge") {
+		t.Errorf("the confirmation did not follow the rename: %s", html)
 	}
 
 	f.p.commitDeleteWidget(f.p.compoCtx)

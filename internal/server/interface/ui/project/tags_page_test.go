@@ -56,6 +56,48 @@ func TestTagsPage_ShowsTheDefinition(t *testing.T) {
 	}
 }
 
+// TestTagsPage_DeleteConfirmFollowsARenamedTag: a Tag renamed elsewhere while
+// the confirmation is open updates the question and the name it asks to type,
+// so the deletion stays possible (task 102).
+func TestTagsPage_DeleteConfirmFollowsARenamedTag(t *testing.T) {
+	url, api := newServer(t)
+	tagID := createTag(t, api, "pump.speed", "integer")
+	f := mount(t, url, api)
+	f.run()
+	f.p.loadTags(f.p.compoCtx)
+	f.run()
+	f.p.toggleTags(f.p.compoCtx)
+	f.p.selectTag(f.p.compoCtx, tagID)
+	f.run()
+
+	f.p.startDeleteTag(f.p.compoCtx)
+	f.run()
+	if !f.p.confirm.Open || f.p.confirm.Name != "pump.speed" {
+		t.Fatalf("the confirmation: open %v, name %q", f.p.confirm.Open, f.p.confirm.Name)
+	}
+
+	ctx := context.Background()
+	found, err := api.GetTag(ctx, tagID)
+	if err != nil {
+		t.Fatalf("get the tag: %v", err)
+	}
+	if _, err := api.UpdateTagDefinition(ctx, tagID, apiv0.UpdateTagDefinitionRequest{
+		Name: "pump.flow", Description: found.Description, Type: found.Type, Version: found.Version}); err != nil {
+		t.Fatalf("rename the tag: %v", err)
+	}
+	f.p.loadTags(f.p.compoCtx)
+	f.run()
+
+	f.p.renderConfirm()
+	if f.p.confirm.Name != "pump.flow" || !strings.Contains(f.p.confirm.Title, "pump.flow") {
+		t.Fatalf("the confirmation did not follow the rename: %+v", f.p.confirm)
+	}
+	f.p.confirm.Value = "pump.flow"
+	f.p.commitDeleteTag(f.p.compoCtx)
+	f.run()
+	f.noToasts()
+}
+
 // TestTagsPage_EditsTheDefinition: the form writes the name, the description
 // and the type in one change of the Draft, and an unchanged form sends
 // nothing (task 102).

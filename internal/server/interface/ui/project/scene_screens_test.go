@@ -371,3 +371,37 @@ func TestScenePages_TheScenePagesReplaceTheScenesButton(t *testing.T) {
 		t.Errorf("the Scenes button is gone with no Scene open: %s", html)
 	}
 }
+
+// TestSceneDeleteConfirmFollowsARenamedScene: a Scene renamed elsewhere while
+// the confirmation is open updates the question and the name it asks to type,
+// so the deletion stays possible (task 101).
+func TestSceneDeleteConfirmFollowsARenamedScene(t *testing.T) {
+	url, api := newServer(t)
+	sceneID := createScene(t, api, "Kitchen")
+	f := mount(t, url, api)
+	f.run()
+
+	f.p.confirmDeleteScene(f.p.compoCtx, sceneID, "Kitchen")
+	f.run()
+	if !f.p.confirm.Open || f.p.confirm.Name != "Kitchen" {
+		t.Fatalf("the confirmation: open %v, name %q", f.p.confirm.Open, f.p.confirm.Name)
+	}
+
+	sc := f.scene(sceneID)
+	if _, err := f.api.UpdateScene(context.Background(), sceneID, apiv0.UpdateSceneRequest{
+		Name: "Dining", Width: sc.Width, Height: sc.Height, Version: sc.Version,
+	}); err != nil {
+		t.Fatalf("rename the scene: %v", err)
+	}
+	f.p.loadScenes(f.p.compoCtx)
+	f.run()
+
+	f.p.renderConfirm()
+	if f.p.confirm.Name != "Dining" || !strings.Contains(f.p.confirm.Title, "Dining") {
+		t.Fatalf("the confirmation did not follow the rename: %+v", f.p.confirm)
+	}
+	f.p.confirm.Value = "Dining"
+	f.p.commitDeleteScene(f.p.compoCtx)
+	f.run()
+	f.noToasts()
+}

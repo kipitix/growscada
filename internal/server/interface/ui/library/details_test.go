@@ -400,3 +400,41 @@ func TestDetails_DeleteIsTheDangerBlockAtTheBottom(t *testing.T) {
 		}
 	}
 }
+
+// TestDetails_DeleteConfirmFollowsARenamedType: a type renamed elsewhere while
+// the confirmation is open updates the question and the name it asks to type,
+// so the deletion stays possible (task 102).
+func TestDetails_DeleteConfirmFollowsARenamedType(t *testing.T) {
+	f, id := selected(t)
+	f.run()
+	f.l.startDelete(f.l.compoCtx)
+	f.run()
+	if !f.l.confirm.Open || f.l.confirm.Name != "Gauge" {
+		t.Fatalf("the confirmation: open %v, name %q", f.l.confirm.Open, f.l.confirm.Name)
+	}
+
+	wt := f.widgetType(id)
+	if _, err := f.api.UpdateWidgetType(context.Background(), id, apiv0.UpdateWidgetTypeRequest{
+		Name: "Dial", HtmlTemplate: wt.HtmlTemplate, Script: wt.Script, ScriptLanguage: wt.ScriptLanguage,
+		DefaultWidth: wt.DefaultWidth, DefaultHeight: wt.DefaultHeight, InputPorts: wt.InputPorts, Version: wt.Version,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.l.loadList(f.l.compoCtx)
+	f.run()
+
+	f.l.renderConfirm()
+	if f.l.confirm.Name != "Dial" || !strings.Contains(f.l.confirm.Title, "Dial") {
+		t.Fatalf("the confirmation did not follow the rename: %+v", f.l.confirm)
+	}
+	f.l.confirm.Value = "Dial"
+	f.l.commitDelete(f.l.compoCtx)
+	f.run()
+	f.noToasts()
+
+	f.l.loadList(f.l.compoCtx)
+	f.run()
+	if got := f.typeNames(); len(got) != 0 {
+		t.Errorf("the type was not deleted: %v", got)
+	}
+}

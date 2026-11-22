@@ -685,8 +685,38 @@ func (p *Project) Render() app.UI {
 			app.Style().Text(panelCSS),
 			p.renderDeployBar(),
 			p.renderScreen(),
-			p.confirm.Render(),
+			p.renderConfirm(),
 		)
+}
+
+// renderConfirm draws the modal confirmation of the mode and refreshes the
+// question of a deletion from the entity shown: a rename elsewhere while the
+// window is open updates the name it asks to type (task 102).
+func (p *Project) renderConfirm() app.UI {
+	switch {
+	case p.deletingTagID != uuid.Nil:
+		if t, ok := p.findTag(p.deletingTagID); ok {
+			p.setConfirmName(`Delete the tag "`+t.Name+`"?`, t.Name)
+		}
+	case p.deletingSceneID != uuid.Nil:
+		if sc, ok := p.findScene(p.deletingSceneID); ok {
+			p.setConfirmName(`Delete the scene "`+sc.Name+`"?`, sc.Name)
+		}
+	case p.deletingWidgetID != uuid.Nil:
+		if w, ok := p.findWidget(p.deletingWidgetID); ok {
+			p.confirm.Title = `Delete the widget "` + w.Name + `"?`
+		}
+	}
+	return p.confirm.Render()
+}
+
+// setConfirmName states the question of a deletion and the name it asks to
+// type; a name that changed after the window opened clears its refusal.
+func (p *Project) setConfirmName(title, name string) {
+	if p.confirm.Name != name {
+		p.confirm.Error = ""
+	}
+	p.confirm.Title, p.confirm.Name = title, name
 }
 
 // renderScreen draws what the mode shows below the panel: the scenes and their

@@ -1,5 +1,16 @@
 # growscada [CHANGELOG](https://keepachangelog.com/en/1.1.0/)
 
+## [0.0.142] - 2026-11-22
+
+### Fixed
+
+- **Ревью ветки `101_ui_refinement`: подтверждения и навигация** (задачи 101, 102)
+  - **Шорткаты не действуют за модальным подтверждением**: `Ctrl+Z`/`Ctrl+S`, стрелки и `Ctrl+A` больше не меняют Draft и не открывают экран под открытым `uiutil.Confirm`; `confirm.Open` учитывается в `keyActionAllowed()` Project и Library, поэтому `canvasKeysAllowed()` тоже блокирует клавиши холста
+  - **Шаг навигации Library на текущий экран возвращает на него, а не на Details**: при открытых saved states клик по «HTML Template» в цепочке закрывает только историю и оставляет HTML Template; `CloseTrailTo` закрывает экран лишь при переходе на уровень типа
+  - **Подтверждение удаления следует за переименованием**: Tag, Scene, Widget и WidgetType, переименованные в другой сессии при открытом окне, обновляют вопрос и имя для ввода при следующем рендере; раньше диалог требовал старое имя, которого на сервере уже нет
+  - тесты: `TestShortcut_Confirmation_SendsNothing`, `TestSaveSavedState_LibraryShortcutsWaitForTheHistory`, `TestTrail_ClosesOnlyTheLevelsAboveTheScreen`, `TestDetails_DeleteConfirmFollowsARenamedType`, `TestTagsPage_DeleteConfirmFollowsARenamedTag`, `TestSceneDeleteConfirmFollowsARenamedScene`; `TestDeleteWidget_AsksYesOrNo` дополнен переименованием
+  - Проверки: `make build`, `make test`, `make bruno_test` (257 запросов сервера + 6 симулятора); обход PWA — `Ctrl+Z`/`Ctrl+S` за подтверждением Deploy и цепочка Library с открытыми saved states
+
 ## [0.0.141] - 2026-11-22
 
 ### Fixed

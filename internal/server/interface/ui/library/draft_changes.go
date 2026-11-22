@@ -212,7 +212,7 @@ func (l *Library) listenShortcuts() {
 // mode is open. An undo behind the history screen would change the Draft the
 // Save form is about to fix as a saved state.
 func (l *Library) keyActionAllowed() bool {
-	return !l.historyScreen
+	return !l.historyScreen && !l.confirm.Open
 }
 
 // noKeyDown releases the listener (OnDismount).
