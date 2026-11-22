@@ -367,7 +367,6 @@ var unmappedSentinels = map[string]string{
 	"scene.ErrWidgetTypeMismatch":       "500: the service checks a Widget against its own WidgetType",
 	"project.ErrProjectNotEmpty":        "500: only the cleanup policy removes a project's row, never the API",
 	"scene.ErrTagTypesOfAnotherProject": "500: the service reads the TagTypes through the Scene's own Project",
-	"tag.ErrSupplierOfAnotherProject":   "500: the Tag API names no supplier yet (task 68); the repository refuses a Device of another Project as the last line",
 	"devicetoken.ErrNotADeviceToken":    "401: the REST layer refuses a bearer without the Device Token prefix before any lookup",
 	"draft.ErrDraftNotFound":            "500: only the repository creates a draft's row, and its Project or Library exists",
 	"label.ErrInvalidLabelName":         "400: the service marks it invalid input",

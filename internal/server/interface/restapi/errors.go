@@ -113,6 +113,7 @@ var errorMappings = []errorMapping{
 	{project.ErrProjectNameTaken, http.StatusConflict, projectResource, "Project name is already taken"},
 	{tag.ErrTagNotFound, http.StatusNotFound, tagResource, ""},
 	{tag.ErrTagNameTaken, http.StatusConflict, tagResource, "Tag name is already taken in the project"},
+	{tag.ErrSupplierOfAnotherProject, http.StatusBadRequest, tagResource, "The supplier is not a Device of the project"},
 	{library.ErrLibraryNotFound, http.StatusNotFound, libraryResource, ""},
 	{library.ErrLibraryConflict, http.StatusConflict, libraryResource, "Library was changed concurrently; reload it and retry"},
 	{library.ErrLibraryNameTaken, http.StatusConflict, libraryResource, "Library name is already taken"},
@@ -155,7 +156,7 @@ var errorMappings = []errorMapping{
 // a 400 naming the cause and goes first: a reference from the request body to
 // something that does not exist is the caller's input, while a 404 answers a
 // resource the request names — in the path, or in the body of a batch write
-// (see notFoundInPath). Then the rows of errorMappings: 404 naming that
+// (see notFoundInPath). Then the rows of errorMappings: 400 and 404 naming that
 // resource, 401, 403 and 409 with a fixed detail, so the text of
 // the wrapping errors never reaches the client. Anything else — and a 404
 // that does not say which ID was not found, which is a service fault — is a
@@ -207,6 +208,8 @@ func sendError(w http.ResponseWriter, r *http.Request, err error) {
 			continue
 		}
 		switch m.status {
+		case http.StatusBadRequest:
+			sendProblem(w, NewBadRequest(m.detail, r.URL.Path))
 		case http.StatusNotFound:
 			pathID, ok := notFoundInPath(r, m, err)
 			if !ok {

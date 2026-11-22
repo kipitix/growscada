@@ -924,6 +924,23 @@ func TestPutTag_SetsTheSupplier(t *testing.T) {
 	}
 }
 
+// TestPutTag_UnknownSupplier_Returns400: a supplier the project does not have
+// is the client's input, not a server fault (task 102).
+func TestPutTag_UnknownSupplier_Returns400(t *testing.T) {
+	cleanTags(t)
+	created, err := newServices().tags.CreateTag(context.Background(), mainProject, appdto.CreateTagInput{
+		Name: "speed", Type: "integer", Version: testDraftVersion(t, mainProject)})
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	supplier := uuid.New()
+	rec := callAs(t, newRouter(), http.MethodPut, mainPath+"/tags/"+created.ID.String(), apiv0.UpdateTagDefinitionRequest{
+		Name: "speed", Type: "integer", SupplierDeviceID: &supplier, Version: created.Version}, "")
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("an unknown supplier: %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+}
+
 // --- GET/PUT /api/v0/settings/projects/{project_id}/tag-order ---
 
 func TestTagOrder_GetPutAndConflict(t *testing.T) {
