@@ -18,7 +18,9 @@ type Tag struct {
 	// SupplierDeviceID is the Device that supplies the Tag's values; nil when
 	// people write the Tag (task 102).
 	SupplierDeviceID *uuid.UUID
-	// Version is the Tag definition's.
+	// Version is the Version of the Project's Draft, the same in every content
+	// entity of one response (ADR 0016): a Tag is an entity of the Draft like
+	// its Scene.
 	Version int
 	Value   string
 	Quality string
