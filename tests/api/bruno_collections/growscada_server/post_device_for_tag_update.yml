@@ -1,0 +1,50 @@
+info:
+  name: post a device for the tag update
+  type: http
+  seq: 2043
+
+http:
+  method: POST
+  url: http://{{API_SERVER}}/api/v0/projects/{{PROJECT_ID}}/devices
+  body:
+    type: json
+    data: |-
+      {
+        "name": "tag-supplier",
+        "comment": "the Device the tag update below names",
+        "protocol": "simulation",
+        "config": {"patterns": []},
+        "version": {{TAG_UPDATE_DRAFT_VERSION}}
+      }
+  auth: inherit
+
+docs: |
+  A Device of the project for the tag update below. The seeded Devices are gone
+  by this point of the collection, and a Tag's supplier names a Device of its
+  own project, so the block creates one. The response carries the new Device's
+  ID, which the update names, and the Draft Version it left behind.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '201'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.body.id'
+      operator: isString
+    - expression: 'res.body.version'
+      operator: gt
+      value: '0'
+
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("TAG_SUPPLIER_DEVICE_ID", res.body.id)
+        bru.setVar("TAG_UPDATE_DRAFT_VERSION", res.body.version)
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

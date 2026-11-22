@@ -1,7 +1,7 @@
 info:
   name: put tag by id
   type: http
-  seq: 2043
+  seq: 2044
 
 http:
   method: PUT
@@ -13,6 +13,7 @@ http:
         "name": "editable-renamed",
         "description": "updated by the collection",
         "type": "boolean",
+        "supplier_device_id": "{{TAG_SUPPLIER_DEVICE_ID}}",
         "version": {{TAG_UPDATE_DRAFT_VERSION}}
       }
   auth: inherit
@@ -21,10 +22,12 @@ docs: |
   The whole definition of a Tag — its name, its description, its type and,
   when present, the Device that supplies it — and the Version of the Draft the
   client saw (task 102). An absent `supplier_device_id` makes people the Tag's
-  supplier; an empty `description` clears it. A change of the type removes, in
-  the same change, the port bindings the new type no longer satisfies (ADR
-  0010). A stale `version` is `409 Conflict`; a name taken by another Tag of the
-  project is `409 Conflict`; an unknown type or too long a description is `400`.
+  supplier; an empty `description` clears it. This request names the Device the
+  request above created, so it changes the supplier too. A change of the type
+  removes, in the same change, the port bindings the new type no longer
+  satisfies (ADR 0010). A stale `version` is `409 Conflict`; a name taken by
+  another Tag of the project is `409 Conflict`; an unknown type or too long a
+  description is `400`.
 
 runtime:
   assertions:

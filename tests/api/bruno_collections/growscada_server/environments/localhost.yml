@@ -15,6 +15,11 @@ variables:
   # response; the value here is what the static check substitutes.
   - name: TAG_EDIT_ID
     value: 6ba7b819-9dad-11d1-80b4-00c04fd430c8
+  # The Device the tag update block creates (task 102): post_device_for_tag_update
+  # sets it from the response; the value here is what the static check
+  # substitutes.
+  - name: TAG_SUPPLIER_DEVICE_ID
+    value: e0000000-0000-4000-8000-0000000000aa
   - name: LIBRARY_ID
     value: d0000000-0000-4000-8000-000000000001
   - name: OTHER_LIBRARY_ID

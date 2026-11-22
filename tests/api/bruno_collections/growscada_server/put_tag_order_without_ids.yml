@@ -1,7 +1,7 @@
 info:
   name: put tag order without ids
   type: http
-  seq: 2049
+  seq: 2050
 
 http:
   method: PUT

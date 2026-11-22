@@ -1,7 +1,7 @@
 info:
   name: get tag after update
   type: http
-  seq: 2044
+  seq: 2045
 
 http:
   method: GET
@@ -28,6 +28,9 @@ runtime:
     - expression: 'res.body.type'
       operator: eq
       value: '"boolean"'
+    - expression: 'res.body.supplier_device_id'
+      operator: eq
+      value: '"{{TAG_SUPPLIER_DEVICE_ID}}"'
 
 settings:
   encodeUrl: true

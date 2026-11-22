@@ -1,7 +1,7 @@
 info:
   name: get tag order
   type: http
-  seq: 2045
+  seq: 2046
 
 http:
   method: GET

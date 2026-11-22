@@ -1,7 +1,7 @@
 info:
   name: put tag order stale version
   type: http
-  seq: 2048
+  seq: 2049
 
 http:
   method: PUT
