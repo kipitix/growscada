@@ -17,10 +17,9 @@ import (
 // Delete below a line of its own. Every field applies on its own blur; there
 // is no Apply button (task 96).
 
-// renderTypeDetails draws the details of the open WidgetType: the name with the
-// Delete beside it — always at the top, never below a scroll —, then the
-// description, the language, the size and the entries into the screens (task
-// 95, task 101).
+// renderTypeDetails draws the details of the open WidgetType: the name, the
+// description, the language, the size, the entries into the screens and Delete
+// below a line of its own (task 95, task 101).
 func (l *Library) renderTypeDetails() app.UI {
 	it, ok := l.findItem(l.selectedID)
 	if !ok {

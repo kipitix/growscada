@@ -36,6 +36,15 @@ func TestSavedStatesButton_TogglesTheContent(t *testing.T) {
 	}
 }
 
+// TestHistoryReturnName_Deployments: the saved states opened from the
+// Deployments page name it as where they close, not the scenes (task 104).
+func TestHistoryReturnName_Deployments(t *testing.T) {
+	p := Project{historyReturnsTo: screenDeployments}
+	if got := p.historyReturnName(); got != "Deployments" {
+		t.Errorf("the saved states return to %q, want Deployments", got)
+	}
+}
+
 // TestSaveSavedState_HistoryRowAndIndicator: Save fixes the Draft as saved
 // state 1, the history shows it and the unsaved-changes indicator goes off
 // (task 72_2; ADR 0021).

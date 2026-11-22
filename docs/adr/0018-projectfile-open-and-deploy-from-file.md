@@ -48,3 +48,5 @@ The ProjectFile format changes with the same task: a Library Import carries a `c
 The Project mode's own Project file page is gone. A project file is a Draft or a saved state as one document, and both are rows of the saved states screen, so the file lives there: the Draft's row and every saved state's row download it (`GET …/projectfile`, `GET …/saved-states/{n}/projectfile`), and **Open a file…** in that page's bar opens one — the same confirmation with the document's schema, project, counts and problems, the same Version gate, the same one DraftChange that undo reverses. The Deployments page keeps the download of a Deployment's stored document (`GET …/deployments/{n}/projectfile`).
 
 `POST …/projectfile/deploy` stays in the API and keeps its `file` cause, but the PWA no longer offers it: a Deployment is made of a saved state on the Deployments page, and no route changes with this amendment — only the pages that carry them.
+
+The comparison that refuses a file equal to the Draft ignores the schema version: the version is not content, so a saved state written before a MINOR bump of the project format is still the same file (0.5 → 0.6 included).

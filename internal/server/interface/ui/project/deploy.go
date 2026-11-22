@@ -708,6 +708,8 @@ func (p *Project) historyReturnName() string {
 		return "Imports"
 	case screenTags:
 		return "Tags"
+	case screenDeployments:
+		return "Deployments"
 	}
 	return "the Draft"
 }

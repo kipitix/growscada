@@ -347,8 +347,6 @@ func canonicalJSONObject(obj projectv0.JSONObject) projectv0.JSONObject {
 	return projectv0.JSONObject(canonical)
 }
 
-// sameProjectFile reports whether two documents are the same configuration:
-// their canonical forms are the same bytes.
 // sameProjectFile reports whether two documents describe the same content. The
 // schema version is not content: a document of an older MINOR of the same MAJOR
 // describes the same Draft, and a saved state written before a bump is the same

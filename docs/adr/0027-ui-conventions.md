@@ -44,9 +44,10 @@ The decision is dated 2026-11-17 (task 101).
   screen to the details, and the content's step closes the Scene to the list. On
   a desktop screen the Widget Types and Properties tabs are the panes of the
   Canvas — they open and close them, and the place shown stays the Canvas — while
-  a phone's tabs are pages, one at a time. The tabs of a Scene stay reachable
-  from every screen of the Project, and a tab pressed there brings the Scenes
-  back with that page.
+  a phone's tabs are pages, one at a time. The tabs of a Scene sit in the panel
+  while the Scenes are shown; from another page the Scenes button stands in
+  their place and returns to the Scenes with the Scene opened and its page as
+  it was (task 105).
 - **One palette of actions, wherever a button sits.**
   - **Green** (`--ok`, `--ok-bg`, `--ok-border`) — an action that adds, saves or
     applies a change: Create, Add, Save, Import/Switch, the tick of a field.
