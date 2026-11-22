@@ -107,7 +107,7 @@ func TestScenesScreen_Layout(t *testing.T) {
 		last = i
 	}
 	for _, unwanted := range []string{
-		`data-canvas-grid`, `data-widget-types-page`, `data-widget-properties-page`,
+		`data-canvas-grid`, `data-widget-types-page`, `data-scene-properties-page`,
 	} {
 		if strings.Contains(html, unwanted) {
 			t.Errorf("the scenes page draws %q beside the list: %s", unwanted, html)
@@ -117,8 +117,7 @@ func TestScenesScreen_Layout(t *testing.T) {
 		"Scenes", `data-scene-create="1"`,
 		`data-scene-row="1"`, "First", "Second", `data-scene-size="1"`,
 		`data-scene-tab="details"`, `data-scene-tab="canvas"`,
-		`data-scene-tab="widget-types"`, `data-scene-tab="scene-properties"`,
-		`data-scene-tab="widget-properties"`,
+		`data-scene-tab="widget-types"`, `data-scene-tab="properties"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("the screen lacks %q: %s", want, html)

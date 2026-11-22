@@ -188,6 +188,10 @@ func (r *APIRouter) routes() []route {
 		{"PUT " + p + apiv0.WidgetTypeOrderPath(libraryResource.wildcard()), settings.PutWidgetTypeOrder},
 		{"GET " + p + apiv0.SceneOrderPath(projectResource.wildcard()), settings.GetSceneOrder},
 		{"PUT " + p + apiv0.SceneOrderPath(projectResource.wildcard()), settings.PutSceneOrder},
+		// The order of one project's Tags (task 102), the same kind of setting,
+		// its key naming the project.
+		{"GET " + p + apiv0.TagOrderPath(projectResource.wildcard()), settings.GetTagOrder},
+		{"PUT " + p + apiv0.TagOrderPath(projectResource.wildcard()), settings.PutTagOrder},
 
 		// The labels of the Organization (task 85_2; ADR 0025): metadata on
 		// saved states, never content of a Draft.
@@ -199,6 +203,7 @@ func (r *APIRouter) routes() []route {
 		{"GET " + pp + "/tags", tags.GetTags},
 		{"GET " + pp + "/tags/" + tagResource.wildcard(), tags.GetTagsByID},
 		{"POST " + pp + "/tags", tags.PostTags},
+		{"PUT " + pp + "/tags/" + tagResource.wildcard(), tags.PutTagsByID},
 		{"DELETE " + pp + "/tags/" + tagResource.wildcard(), tags.DeleteTagsByID},
 		{"PATCH " + pp + "/tags/" + tagResource.wildcard() + "/value", tags.PatchTagsValue},
 

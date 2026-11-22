@@ -93,7 +93,7 @@ func TestScenePages_TrailNamesTheSceneAndThePage(t *testing.T) {
 	}
 	f.p.openScenePage(f.p.compoCtx, sceneProperties)
 	f.run()
-	if got, want := f.p.Trail(), []string{"Scenes", "Kitchen", "Scene properties"}; !slices.Equal(got, want) {
+	if got, want := f.p.Trail(), []string{"Scenes", "Kitchen", "Properties"}; !slices.Equal(got, want) {
 		t.Errorf("the trail is %v, want %v", got, want)
 	}
 
@@ -147,7 +147,7 @@ func TestScenePages_DetailsEditsTheName(t *testing.T) {
 	html = app.HTMLString(f.p.Render())
 	if !strings.Contains(html, `data-scene-properties-page`) ||
 		!strings.Contains(html, "Background HTML") {
-		t.Errorf("the Scene properties page lacks its form: %s", html)
+		t.Errorf("the Properties page lacks the Scene's form: %s", html)
 	}
 	if strings.Contains(html, `data-scene-detail-name`) {
 		t.Errorf("the properties page repeats the name field: %s", html)
@@ -200,10 +200,10 @@ func TestScenePages_WidgetTypesArmThePlacement(t *testing.T) {
 	}
 }
 
-// TestScenePages_WidgetPropertiesFollowTheSelection: the page edits the one
-// Widget selected, says how many a group holds, and asks for a selection when
-// there is none (task 101).
-func TestScenePages_WidgetPropertiesFollowTheSelection(t *testing.T) {
+// TestPropertiesPage_FollowsTheSelection: one Properties page edits the Widget
+// selected on the canvas and shows the Scene's own fields when nothing is
+// selected (task 101).
+func TestPropertiesPage_FollowsTheSelection(t *testing.T) {
 	url, api := newServer(t)
 	sceneID := createScene(t, api, "Main")
 	typeID := createWidgetType(t, api, "Gauge")
@@ -214,19 +214,122 @@ func TestScenePages_WidgetPropertiesFollowTheSelection(t *testing.T) {
 	f.run()
 
 	f.p.clearWidgetSelection(f.p.compoCtx)
-	f.p.openScenePage(f.p.compoCtx, sceneWidgetProperties)
+	f.p.openScenePage(f.p.compoCtx, sceneProperties)
 	f.run()
 	html := app.HTMLString(f.p.Render())
-	if !strings.Contains(html, "Select a Widget on the canvas") {
-		t.Errorf("the empty page does not ask for a Widget: %s", html)
+	for _, want := range []string{`data-scene-properties-page`, "Background HTML"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the page without a selection lacks %q: %s", want, html)
+		}
+	}
+	if strings.Contains(html, `data-widget-danger`) {
+		t.Errorf("the page without a selection shows Widget editors: %s", html)
 	}
 
 	f.p.selectOnly(f.p.compoCtx, widgetID)
 	f.run()
 	html = app.HTMLString(f.p.Render())
-	for _, want := range []string{`data-widget-properties-page`, "Position (px)", `data-widget-danger="1"`} {
+	for _, want := range []string{`data-scene-properties-page`, "Position (px)", `data-widget-danger="1"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("the page of the selected Widget lacks %q: %s", want, html)
 		}
+	}
+	if strings.Contains(html, "Background HTML") {
+		t.Errorf("the page of the selected Widget still shows the Scene's fields: %s", html)
+	}
+}
+
+// TestScenePages_DetailsPreviewTheScene: the details show the whole Scene as
+// Operation draws it — the background and every Widget in its place —, not just
+// the background, and without the editor's grid, guides or handles (task 101).
+func TestScenePages_DetailsPreviewTheScene(t *testing.T) {
+	url, api := newServer(t)
+	sceneID := createScene(t, api, "Main")
+	typeID := createWidgetType(t, api, "Gauge")
+	widgetID := createWidget(t, api, sceneID, typeID, "gauge")
+	f := mount(t, url, api)
+	f.run()
+	f.p.loadWidgets(f.p.compoCtx)
+	f.run()
+
+	html := app.HTMLString(f.p.renderSceneDetails())
+	for _, want := range []string{
+		`data-scene-preview="1"`,
+		`data-scene-preview-frame="1"`,
+		`data-scene-preview-widget="` + widgetID.String() + `"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the preview lacks %q: %s", want, html)
+		}
+	}
+	for _, unwanted := range []string{`data-canvas-grid`, `data-guide`, `data-marquee`} {
+		if strings.Contains(html, unwanted) {
+			t.Errorf("the preview carries the editor's %q: %s", unwanted, html)
+		}
+	}
+}
+
+// TestScenePages_DesktopKeepsThePanesTogether: a desktop screen shows the
+// Canvas with the Widget Types and Properties panes beside it, their tabs open
+// and close them, and the Properties pane follows the selection. A phone shows
+// one page at a time and no panes (task 101).
+func TestScenePages_DesktopKeepsThePanesTogether(t *testing.T) {
+	url, api := newServer(t)
+	sceneID := createScene(t, api, "Main")
+	typeID := createWidgetType(t, api, "Gauge")
+	widgetID := createWidget(t, api, sceneID, typeID, "gauge")
+	f := mount(t, url, api)
+	f.run()
+	f.p.loadWidgets(f.p.compoCtx)
+	f.run()
+
+	f.p.enterSceneScreen(sceneCanvas)
+	f.run()
+	html := app.HTMLString(f.p.Render())
+	for _, want := range []string{
+		`data-canvas-grid`, `data-scene-pane="widget-types"`, `data-scene-pane="properties"`,
+		"Background HTML",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the desktop workspace lacks %q: %s", want, html)
+		}
+	}
+
+	// The Properties pane edits the Widget selected on the canvas.
+	f.p.selectOnly(f.p.compoCtx, widgetID)
+	f.run()
+	html = app.HTMLString(f.p.Render())
+	if !strings.Contains(html, "Position (px)") || strings.Contains(html, "Background HTML") {
+		t.Errorf("the Properties pane does not follow the selection: %s", html)
+	}
+
+	// The Widget Types tab closes its pane and keeps the canvas and the other
+	// pane.
+	f.p.openSceneTab(f.p.compoCtx, sceneWidgetTypes)
+	f.run()
+	html = app.HTMLString(f.p.Render())
+	if strings.Contains(html, `data-scene-pane="widget-types"`) {
+		t.Errorf("the Widget Types pane stays after its tab: %s", html)
+	}
+	if !strings.Contains(html, `data-scene-pane="properties"`) || !strings.Contains(html, `data-canvas-grid`) {
+		t.Errorf("the other panes did not stay: %s", html)
+	}
+
+	// A phone shows the page alone.
+	f.p.compact = true
+	f.p.enterSceneScreen(sceneDetails)
+	f.p.enterSceneScreen(sceneCanvas)
+	f.run()
+	if html := app.HTMLString(f.p.Render()); strings.Contains(html, `data-scene-pane`) {
+		t.Errorf("the phone draws the desktop's panes: %s", html)
+	}
+	f.p.openSceneTab(f.p.compoCtx, sceneProperties)
+	f.run()
+	if f.p.sceneShown() != sceneProperties {
+		t.Errorf("the phone's Properties tab showed %q", f.p.sceneShown())
+	}
+	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, `data-scene-properties-page`) ||
+		strings.Contains(html, `data-canvas-page`) {
+		t.Errorf("the phone's Properties page is not alone: %s", html)
 	}
 }

@@ -137,7 +137,7 @@ func (p *Project) renderSceneProperties() app.UI {
 	return app.Div().Body(sizeSection, bgSection)
 }
 
-// renderMultiSelectionProperties is what the Widget properties page shows with
+// renderMultiSelectionProperties is what the Properties page shows with
 // several Widgets selected: what is selected, and why there are no editors — a
 // group has no single name, position or binding, and group edits are out of
 // task 40.

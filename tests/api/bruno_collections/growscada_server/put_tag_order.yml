@@ -1,0 +1,47 @@
+info:
+  name: put tag order
+  type: http
+  seq: 2046
+
+http:
+  method: PUT
+  url: http://{{API_SERVER}}/api/v0/settings/projects/{{PROJECT_ID}}/tag-order
+  body:
+    type: json
+    data: |-
+      {
+        "version": 0,
+        "tag_ids": ["{{TAG_EDIT_ID}}"]
+      }
+  auth: inherit
+
+docs: |
+  Stores the whole order of one project's Tags that the client shows, stating
+  the version it read (0: none yet) — task 102; ADR 0024. The answer carries
+  the stored version, which the next write states. A stale version is 409, so a
+  newer order is never overwritten silently; repetitions are dropped and the
+  IDs of Tags the project no longer has are tolerated. Another project keeps an
+  order of its own: the key names this one.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '200'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.body.version'
+      operator: eq
+      value: '1'
+    - expression: 'res.body.tag_ids.length'
+      operator: eq
+      value: '1'
+    - expression: 'res.body.tag_ids[0]'
+      operator: eq
+      value: '"{{TAG_EDIT_ID}}"'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

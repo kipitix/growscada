@@ -101,9 +101,7 @@ func findSnapshot(list []Snapshot, wanted Snapshot) (Snapshot, bool) {
 func sameState(a, b State) bool { return reflect.DeepEqual(a, b) }
 
 // snapshotEvents is the events publishing snapshot with change: the restored
-// row names the same entity, Scene and WidgetType as the row it replaces. A
-// Tag definition has no update event, so a Tag that changed in place is a
-// deletion and a creation, as the forward write records it.
+// row names the same entity, Scene and WidgetType as the row it replaces.
 func snapshotEvents(scope Scope, snapshot Snapshot, change entityChange) ([]event.Event, error) {
 	projectID := scope.ProjectID()
 	libraryID := scope.LibraryID()
@@ -114,10 +112,7 @@ func snapshotEvents(scope Scope, snapshot Snapshot, change entityChange) ([]even
 		case entityCreated:
 			return []event.Event{tag.NewTagCreatedEvent(tagID, projectID)}, nil
 		case entityUpdated:
-			return []event.Event{
-				tag.NewTagDeletedEvent(tagID, projectID),
-				tag.NewTagCreatedEvent(tagID, projectID),
-			}, nil
+			return []event.Event{tag.NewTagDefinitionUpdatedEvent(tagID, projectID)}, nil
 		case entityDeleted:
 			return []event.Event{tag.NewTagDeletedEvent(tagID, projectID)}, nil
 		}

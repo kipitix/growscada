@@ -110,3 +110,28 @@ func decodeSceneOrder(payload []byte) (settings.Order, error) {
 	}
 	return settings.NewOrder(stored.SceneIDs), nil
 }
+
+// tagOrderPayload is the stored shape of the tag_order setting of one project
+// (task 102): a document of its own, so each key keeps its own field name.
+type tagOrderPayload struct {
+	TagIDs []uuid.UUID `json:"tag_ids"`
+}
+
+// encodeTagOrder encodes the order as the row's payload.
+func encodeTagOrder(order settings.Order) ([]byte, error) {
+	payload, err := json.Marshal(tagOrderPayload{TagIDs: order.IDs()})
+	if err != nil {
+		return nil, fmt.Errorf("cannot encode tag order: %w", err)
+	}
+	return payload, nil
+}
+
+// decodeTagOrder decodes the order of a row's payload. Duplicates and the zero
+// ID are normalized away, as a client's request is.
+func decodeTagOrder(payload []byte) (settings.Order, error) {
+	var stored tagOrderPayload
+	if err := json.Unmarshal(payload, &stored); err != nil {
+		return settings.Order{}, fmt.Errorf("cannot decode tag order: %w", err)
+	}
+	return settings.NewOrder(stored.TagIDs), nil
+}

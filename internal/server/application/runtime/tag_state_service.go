@@ -44,14 +44,18 @@ func invalidInput(err error) error {
 // supplier yet. WrittenAt is when the state was last written, changed or not;
 // nil for a state nobody has written yet.
 type TagState struct {
-	ID        uuid.UUID
-	Name      string
-	Type      string
-	Version   int
-	Value     string
-	Quality   string
-	Seq       int64
-	WrittenAt *time.Time
+	ID          uuid.UUID
+	Name        string
+	Description string
+	Type        string
+	// SupplierDeviceID is the Device that supplies the Tag; nil when people
+	// write it.
+	SupplierDeviceID *uuid.UUID
+	Version          int
+	Value            string
+	Quality          string
+	Seq              int64
+	WrittenAt        *time.Time
 }
 
 // SetTagValueInput is a write of a Tag's state; it states no expected
@@ -210,16 +214,22 @@ func supplierOf(rawDeviceID uuid.UUID) tag.Supplier {
 // tag_updated with it.
 func NewTagState(s tagstate.TagState) TagState {
 	def := s.Definition()
-	return TagState{
-		ID:        def.TagID.UUID(),
-		Name:      def.Name.String(),
-		Type:      def.Type.String(),
-		Version:   def.Version.Number(),
-		Value:     s.Value().String(),
-		Quality:   s.Quality().String(),
-		Seq:       int64(s.Seq()),
-		WrittenAt: s.WrittenAt(),
+	state := TagState{
+		ID:          def.TagID.UUID(),
+		Name:        def.Name.String(),
+		Description: def.Description.String(),
+		Type:        def.Type.String(),
+		Version:     def.Version.Number(),
+		Value:       s.Value().String(),
+		Quality:     s.Quality().String(),
+		Seq:         int64(s.Seq()),
+		WrittenAt:   s.WrittenAt(),
 	}
+	if supplier := def.Supplier; supplier.HasDevice() {
+		deviceID := supplier.DeviceID().UUID()
+		state.SupplierDeviceID = &deviceID
+	}
+	return state
 }
 
 func projectIDOf(raw uuid.UUID) id.ID[project.Project] {

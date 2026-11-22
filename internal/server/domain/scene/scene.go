@@ -107,6 +107,14 @@ type Scene interface {
 	// anything was removed.
 	UnbindTag(tagID id.ID[tag.Tag]) (Scene, bool)
 
+	// UnbindTagAfterTypeChange removes, from the scene's widgets of WidgetType
+	// wt, the PortBindings of the Tag tagID whose port's type hint does not
+	// accept the Tag's new TagType, recording a WidgetUpdatedEvent
+	// ByReconciliation for each widget it changes. A Tag that changed its type
+	// keeps the bindings their ports still accept (ADR 0010, task 102). The
+	// bool reports whether anything was removed.
+	UnbindTagAfterTypeChange(tagID id.ID[tag.Tag], tagType tag.TagType, wt library.WidgetTypeCopy) (Scene, bool)
+
 	// Delete records a WidgetDeletedEvent for each of the scene's widgets,
 	// then a SceneDeletedEvent; the Draft removes the scene with its widgets.
 	Delete() Scene
@@ -295,6 +303,17 @@ func (s *sceneImpl) TagsBoundByType(typeID id.ID[library.WidgetType]) []id.ID[ta
 func (s *sceneImpl) UnbindTag(tagID id.ID[tag.Tag]) (Scene, bool) {
 	return s.removeBindings(func(_ Widget, b PortBinding) bool {
 		return b.TagID() == tagID
+	})
+}
+
+func (s *sceneImpl) UnbindTagAfterTypeChange(tagID id.ID[tag.Tag], tagType tag.TagType, wt library.WidgetTypeCopy) (Scene, bool) {
+	ports := declaredPorts(wt)
+	return s.removeBindings(func(w Widget, b PortBinding) bool {
+		if w.TypeID() != wt.ID() || b.TagID() != tagID {
+			return false
+		}
+		port, ok := ports[b.PortName()]
+		return ok && !port.TypeHint().Accepts(tagType)
 	})
 }
 

@@ -231,7 +231,7 @@ func TestProjectDelete_LiveProject_IsNotRemoved(t *testing.T) {
 func createTagIn(t *testing.T, repo tag.TagRepository, projectID id.ID[project.Project], name string) tag.Tag {
 	t.Helper()
 	tagName, _ := tag.NewTagName(name)
-	created, err := tag.CreateTag(repo.NextID(), projectID, tagName, tag.TagTypeInteger, tag.NoSupplier())
+	created, err := tag.CreateTag(repo.NextID(), projectID, tagName, tag.NoTagDescription(), tag.TagTypeInteger, tag.NoSupplier())
 	if err != nil {
 		t.Fatalf("CreateTag: %v", err)
 	}
@@ -273,7 +273,7 @@ func TestDraftWriteInARemovedProject_IsProjectNotFound(t *testing.T) {
 	gone := id.NewID[project.Project]() // no such row: as if its cleanup had run
 	repo := repositories.NewTagRepositoryPostgres(testDB, gone)
 	tagName, _ := tag.NewTagName("speed")
-	created, _ := tag.CreateTag(repo.NextID(), gone, tagName, tag.TagTypeInteger, tag.NoSupplier())
+	created, _ := tag.CreateTag(repo.NextID(), gone, tagName, tag.NoTagDescription(), tag.TagTypeInteger, tag.NoSupplier())
 
 	_, err := testDrafts().Update(context.Background(), draft.ProjectScope(gone),
 		draftVersionOf(t, gone), "create tag", func(session *draft.Session) error {

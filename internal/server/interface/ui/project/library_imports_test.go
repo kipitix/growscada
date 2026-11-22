@@ -71,25 +71,24 @@ func importOf(t *testing.T, api *testAPI, libraryID uuid.UUID) (apiv0.LibraryImp
 // Library with what the project imports of it, and the saved states of the one
 // opened, newest first, each with its title, Author and number of WidgetTypes
 // (task 85_6).
-func TestImportWindow_ListsTheLibrariesAndTheirSavedStates(t *testing.T) {
+func TestImportsPage_ListsTheLibrariesAndTheirSavedStates(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	libraryID, _ := libraryWithState(t, f.api)
 
-	f.p.openImportDialog(f.p.compoCtx)
+	f.p.showScreen(f.p.compoCtx, screenImports)
 	f.run()
 	f.noToasts()
 	html := app.HTMLString(f.p.Render())
 	for _, want := range []string{
-		`data-import-dialog`, "Import libraries",
+		`data-imports-list`, "Libraries",
 		`data-import-library-row="` + libraryID.String() + `"`,
 		`data-import-state="` + libraryID.String() + `"`,
-		"Not imported",
-		"latest saved state #1",
-		`data-import-filter`, "All labels",
+		"not imported",
+		"Select a library to import its saved state.",
 	} {
 		if !strings.Contains(html, want) {
-			t.Errorf("the window does not show %q: %s", want, html)
+			t.Errorf("the page does not show %q: %s", want, html)
 		}
 	}
 
@@ -98,29 +97,31 @@ func TestImportWindow_ListsTheLibrariesAndTheirSavedStates(t *testing.T) {
 	f.noToasts()
 	html = app.HTMLString(f.p.Render())
 	for _, want := range []string{
+		"latest saved state #1",
+		`data-import-filter`, "All labels",
 		`data-import-saved-states="` + libraryID.String() + `"`,
 		`data-import-saved-state="1"`,
 		"First save", "Ada", "1 widget types",
 		`data-import-saved-state-action="1"`,
 	} {
 		if !strings.Contains(html, want) {
-			t.Errorf("the opened library does not show %q: %s", want, html)
+			t.Errorf("the details of the library do not show %q: %s", want, html)
 		}
 	}
 
-	f.p.closeImportDialog()
+	f.p.backToImportsList()
 	html = app.HTMLString(f.p.Render())
-	if !strings.Contains(html, "No libraries imported yet.") || !strings.Contains(html, "Import libraries…") {
-		t.Errorf("the panel does not offer the import: %s", html)
+	if !strings.Contains(html, `data-imports-list`) {
+		t.Errorf("the page has no list of the Libraries: %s", html)
 	}
 }
 
 // TestImportWindow_NoLibrariesSaysSo: a server without libraries says how the
 // list would fill, rather than showing an empty window (task 85_6).
-func TestImportWindow_NoLibrariesSaysSo(t *testing.T) {
+func TestImportsPage_NoLibrariesSaysSo(t *testing.T) {
 	f := startProject(t)
 	f.run()
-	f.p.openImportDialog(f.p.compoCtx)
+	f.p.showScreen(f.p.compoCtx, screenImports)
 	f.run()
 	f.noToasts()
 	html := app.HTMLString(f.p.Render())
@@ -131,7 +132,7 @@ func TestImportWindow_NoLibrariesSaysSo(t *testing.T) {
 
 // TestImportWindow_LibraryWithoutSavedStatesSaysHowToMakeOne: a Library that
 // was never saved has nothing to import, and the window says so (task 85_6).
-func TestImportWindow_LibraryWithoutSavedStatesSaysHowToMakeOne(t *testing.T) {
+func TestImportsPage_LibraryWithoutSavedStatesSaysHowToMakeOne(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	lib, err := f.api.CreateLibrary(context.Background(), apiv0.CreateLibraryRequest{Name: "lib-" + uuid.NewString()})
@@ -139,7 +140,7 @@ func TestImportWindow_LibraryWithoutSavedStatesSaysHowToMakeOne(t *testing.T) {
 		t.Fatalf("create library: %v", err)
 	}
 
-	f.p.openImportDialog(f.p.compoCtx)
+	f.p.showScreen(f.p.compoCtx, screenImports)
 	f.run()
 	f.p.selectImportLibrary(f.p.compoCtx, lib.ID)
 	f.run()
@@ -155,12 +156,12 @@ func TestImportWindow_LibraryWithoutSavedStatesSaysHowToMakeOne(t *testing.T) {
 // the row of another switches the import and its own names the removal, and
 // every answer rereads the panel, the palette and the Draft's state
 // (task 85_6).
-func TestImportWindow_ImportSwitchAndRemove(t *testing.T) {
+func TestImportsPage_ImportSwitchAndRemove(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	libraryID, typeID := libraryWithState(t, f.api)
 
-	f.p.openImportDialog(f.p.compoCtx)
+	f.p.showScreen(f.p.compoCtx, screenImports)
 	f.run()
 	f.p.selectImportLibrary(f.p.compoCtx, libraryID)
 	f.run()
@@ -206,8 +207,8 @@ func TestImportWindow_ImportSwitchAndRemove(t *testing.T) {
 	f.run()
 	f.noToasts()
 	html = app.HTMLString(f.p.Render())
-	if !strings.Contains(html, `data-import-none`) {
-		t.Errorf("the panel still shows an import: %s", html)
+	if strings.Contains(html, `data-import-dot="`+libraryID.String()+`"`) {
+		t.Errorf("the list still marks the import: %s", html)
 	}
 	if _, ok := importOf(t, f.api, libraryID); ok {
 		t.Error("the server still holds the import")
@@ -220,7 +221,7 @@ func TestImportWindow_ImportSwitchAndRemove(t *testing.T) {
 // TestImportWindow_OrphaningSwitchIsRefusedNamingTheWidgets: a switch that
 // would leave a Widget without its WidgetType writes nothing, and the toast
 // names the Widget (task 85_6, ADR 0012).
-func TestImportWindow_OrphaningSwitchIsRefusedNamingTheWidgets(t *testing.T) {
+func TestImportsPage_OrphaningSwitchIsRefusedNamingTheWidgets(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	libraryID, typeID := libraryWithState(t, f.api)
@@ -237,7 +238,7 @@ func TestImportWindow_OrphaningSwitchIsRefusedNamingTheWidgets(t *testing.T) {
 	}
 	saveLibraryState(t, f.api, libraryID, "Without the gauge")
 
-	f.p.openImportDialog(f.p.compoCtx)
+	f.p.showScreen(f.p.compoCtx, screenImports)
 	f.run()
 	f.p.selectImportLibrary(f.p.compoCtx, libraryID)
 	f.run()
@@ -258,7 +259,7 @@ func TestImportWindow_OrphaningSwitchIsRefusedNamingTheWidgets(t *testing.T) {
 // TestImportWindow_FilterByLabel: the filter is the server's — GET
 // …/saved-states?label=<id> —, All labels asks for every saved state, and the list
 // of the libraries is never narrowed by it (task 85_3, task 85_6).
-func TestImportWindow_FilterByLabel(t *testing.T) {
+func TestImportsPage_FilterByLabel(t *testing.T) {
 	url, api := newServer(t)
 	log := &uriLog{}
 	f := mountWith(t, url, api, &http.Client{Transport: log})
@@ -279,7 +280,7 @@ func TestImportWindow_FilterByLabel(t *testing.T) {
 		t.Fatalf("assign label: %v", err)
 	}
 
-	f.p.openImportDialog(f.p.compoCtx)
+	f.p.showScreen(f.p.compoCtx, screenImports)
 	f.run()
 	f.p.selectImportLibrary(f.p.compoCtx, libraryID)
 	f.run()
@@ -325,7 +326,7 @@ func TestImportWindow_FilterByLabel(t *testing.T) {
 // TestImportWindow_AnotherClientsImportRereadsThePanel: an import another tab
 // makes reaches the panel and the palette through library_import_created
 // (task 85_6).
-func TestImportWindow_AnotherClientsImportRereadsThePanel(t *testing.T) {
+func TestImportsPage_AnotherClientsImportRereadsThePanel(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	libraryID, typeID := libraryWithState(t, f.api)
@@ -337,11 +338,12 @@ func TestImportWindow_AnotherClientsImportRereadsThePanel(t *testing.T) {
 	f.event(apiv0.Event{Type: apiv0.EventLibraryImportCreated, ID: libraryID.String()})
 	f.noToasts()
 	f.p.showScreen(f.p.compoCtx, screenImports)
+	f.p.selectImportLibrary(f.p.compoCtx, libraryID)
 	f.run()
 	html := app.HTMLString(f.p.Render())
-	if !strings.Contains(html, `data-import-row="`+libraryID.String()+`"`) ||
+	if !strings.Contains(html, `data-import-dot="`+libraryID.String()+`"`) ||
 		!strings.Contains(html, `data-import-provenance="1"`) {
-		t.Errorf("the panel did not follow the other tab's import: %s", html)
+		t.Errorf("the page did not follow the other tab's import: %s", html)
 	}
 	if !hasWidgetType(f.p.widgetTypes, typeID) {
 		t.Errorf("the palette did not follow the other tab's import: %+v", f.p.widgetTypes)
@@ -356,4 +358,149 @@ func hasWidgetType(palette []apiv0.WidgetTypeCopyResponse, typeID uuid.UUID) boo
 		}
 	}
 	return false
+}
+
+// TestImportsPage_ArrangesTheLibraries: the list of every Library is the
+// person's order — the setting the selection page arranges —, a drop stores it,
+// and the list keeps it after the stored one is read again (task 103; ADR
+// 0024).
+func TestImportsPage_ArrangesTheLibraries(t *testing.T) {
+	f := startProject(t)
+	f.run()
+	first, err := f.api.CreateLibrary(context.Background(), apiv0.CreateLibraryRequest{Name: "a-library"})
+	if err != nil {
+		t.Fatalf("create library: %v", err)
+	}
+	second, err := f.api.CreateLibrary(context.Background(), apiv0.CreateLibraryRequest{Name: "b-library"})
+	if err != nil {
+		t.Fatalf("create library: %v", err)
+	}
+	f.p.loadLibraries(f.p.compoCtx)
+	f.run()
+
+	if shown := f.p.shownLibraries(); len(shown) < 2 || shown[0].ID != first.ID {
+		t.Fatalf("the list starts as %v, want the server's order", libraryIDs(shown))
+	}
+	f.p.moveLibrary(f.p.compoCtx, 0, 1)
+	f.run()
+	f.noToasts()
+
+	if shown := f.p.shownLibraries(); len(shown) < 2 || shown[0].ID != second.ID || shown[1].ID != first.ID {
+		t.Errorf("the list after the drop is %v, want the second Library first", libraryIDs(shown))
+	}
+	order, err := f.p.client.LibraryOrder(context.Background())
+	if err != nil {
+		t.Fatalf("read the stored order: %v", err)
+	}
+	if order.Version != 1 {
+		t.Errorf("the stored order is at version %d, want 1", order.Version)
+	}
+	if len(order.LibraryIDs) < 2 || order.LibraryIDs[0] != second.ID || order.LibraryIDs[1] != first.ID {
+		t.Errorf("the stored order is %v, want the second Library first", order.LibraryIDs)
+	}
+
+	f.p.loadLibraryOrder(f.p.compoCtx)
+	f.run()
+	if shown := f.p.shownLibraries(); len(shown) < 2 || shown[0].ID != second.ID {
+		t.Errorf("the reread order is %v, want the second Library first", libraryIDs(shown))
+	}
+}
+
+// TestImportsPage_ShowsAImportedLibraryWithADot: the list marks an imported
+// Library with a blue dot and says which saved state it names, and a Library
+// the project does not import carries no dot (task 103).
+func TestImportsPage_ShowsAImportedLibraryWithADot(t *testing.T) {
+	f := startProject(t)
+	f.run()
+	importedID, _ := libraryWithState(t, f.api)
+	other, err := f.api.CreateLibrary(context.Background(), apiv0.CreateLibraryRequest{Name: "lib-" + uuid.NewString()})
+	if err != nil {
+		t.Fatalf("create library: %v", err)
+	}
+	if _, err := f.api.ImportLibrary(context.Background(), importedID, apiv0.PutLibraryImportRequest{SavedState: 1}); err != nil {
+		t.Fatalf("import: %v", err)
+	}
+	f.p.loadLibraries(f.p.compoCtx)
+	f.p.loadImports(f.p.compoCtx)
+	f.p.showScreen(f.p.compoCtx, screenImports)
+	f.run()
+	f.noToasts()
+
+	html := app.HTMLString(f.p.Render())
+	if !strings.Contains(html, `data-import-dot="`+importedID.String()+`"`) {
+		t.Errorf("the imported Library carries no dot: %s", html)
+	}
+	if strings.Contains(html, `data-import-dot="`+other.ID.String()+`"`) {
+		t.Errorf("a Library the project does not import carries the dot: %s", html)
+	}
+	if !strings.Contains(html, "saved state #1") {
+		t.Errorf("the row does not name the imported saved state: %s", html)
+	}
+}
+
+// TestImportsPage_PhoneShowsTheListThenTheDetails: a phone shows the list of
+// the Libraries, then the details of the one chosen, and the way back returns
+// to the list (task 103).
+func TestImportsPage_PhoneShowsTheListThenTheDetails(t *testing.T) {
+	f := startProject(t)
+	f.run()
+	libraryID, _ := libraryWithState(t, f.api)
+	f.p.showScreen(f.p.compoCtx, screenImports)
+	f.run()
+
+	page := func() app.UI { return f.p.Render() }
+	html := app.HTMLString(page())
+	if !strings.Contains(html, `data-screen="list"`) {
+		t.Errorf("the Imports page opens on %q, want the list", importsScreenOf(html))
+	}
+	f.p.selectImportLibrary(f.p.compoCtx, libraryID)
+	f.run()
+	html = app.HTMLString(page())
+	if !strings.Contains(html, `data-screen="details"`) {
+		t.Errorf("choosing a Library leaves the phone on %q", importsScreenOf(html))
+	}
+	if strings.Contains(html, `data-imports-back`) {
+		t.Errorf("the details draw their own back arrow: %s", html)
+	}
+	// A phone's way back is the panel's arrow: it closes the details to the
+	// list, and only then the page to the scenes.
+	f.p.compact = true
+	f.p.closeScreen()
+	f.run()
+	if html := app.HTMLString(page()); !strings.Contains(html, `data-screen="list"`) {
+		t.Errorf("the panel's arrow left the phone on %q, want the list", importsScreenOf(html))
+	}
+	if f.p.screen != screenImports {
+		t.Errorf("the panel's arrow closed the page %q, want the list of the Libraries", f.p.screen)
+	}
+	f.p.closeScreen()
+	f.run()
+	if f.p.screen != screenScenes {
+		t.Errorf("the second press of the panel's arrow left %q, want the scenes", f.p.screen)
+	}
+}
+
+// importsScreenOf is the data-screen attribute the Imports page states.
+func importsScreenOf(html string) string {
+	const marker = `data-screen="`
+	i := strings.Index(html, marker)
+	if i < 0 {
+		return "no data-screen"
+	}
+	rest := html[i+len(marker):]
+	j := strings.IndexByte(rest, '"')
+	if j < 0 {
+		return "unterminated data-screen"
+	}
+	return rest[:j]
+}
+
+// libraryIDs is the IDs of the Libraries in shown order, for a failure
+// message.
+func libraryIDs(libs []apiv0.LibraryResponse) []string {
+	ids := make([]string, len(libs))
+	for i, l := range libs {
+		ids[i] = l.Name
+	}
+	return ids
 }

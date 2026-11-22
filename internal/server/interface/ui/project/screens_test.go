@@ -38,8 +38,8 @@ func TestScreens_ImportsAndTagsToggleTheScenes(t *testing.T) {
 	html = app.HTMLString(f.p.Render())
 	for _, want := range []string{
 		`data-imports-page`,
-		"Imported libraries",
-		"Import libraries…",
+		`data-imports-list`,
+		"Libraries",
 		` aria-pressed`,
 		`aria-label="Close the Imports page"`,
 		`aria-label="Back to the scenes"`,
@@ -247,9 +247,9 @@ func TestScreens_WidgetTypesPageHasNoImportsPanel(t *testing.T) {
 	f.p.toggleImports(f.p.compoCtx)
 	f.run()
 	html = app.HTMLString(f.p.Render())
-	if !strings.Contains(html, `data-import-row="`+libraryID.String()+`"`) ||
-		!strings.Contains(html, `data-import-provenance="1"`) {
-		t.Errorf("the Imports page does not list the import: %s", html)
+	if !strings.Contains(html, `data-import-library-row="`+libraryID.String()+`"`) ||
+		!strings.Contains(html, `data-import-dot="`+libraryID.String()+`"`) {
+		t.Errorf("the Imports page does not mark the import: %s", html)
 	}
 }
 
@@ -272,8 +272,8 @@ func TestScreens_TagsPhoneShowsTheListThenTheDetails(t *testing.T) {
 	if !strings.Contains(html, `data-tag-row="`+tagID.String()+`"`) {
 		t.Errorf("the list does not show the tag: %s", html)
 	}
-	if !strings.Contains(html, `aria-label="Back to the tags"`) {
-		t.Errorf("the properties pane has no way back to the list: %s", html)
+	if strings.Contains(html, `data-tags-back`) {
+		t.Errorf("the properties pane draws its own back arrow: %s", html)
 	}
 
 	f.p.selectTag(f.p.compoCtx, tagID)
@@ -288,12 +288,24 @@ func TestScreens_TagsPhoneShowsTheListThenTheDetails(t *testing.T) {
 		}
 	}
 
-	f.p.backToTagList()
+	// A phone's way back is the panel's arrow: it closes the details to the
+	// list, and only then the page to the scenes.
+	f.p.compact = true
+	f.p.closeScreen()
 	f.run()
 	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, `data-screen="list"`) {
-		t.Errorf("the way back left the phone on %q", screenOf(html))
+		t.Errorf("the panel's arrow left the phone on %q, want the list", screenOf(html))
+	}
+	if f.p.screen != screenTags {
+		t.Errorf("the panel's arrow closed the page %q, want the list of the Tags", f.p.screen)
+	}
+	f.p.closeScreen()
+	f.run()
+	if f.p.screen != screenScenes {
+		t.Errorf("the second press of the panel's arrow left %q, want the scenes", f.p.screen)
 	}
 
+	f.p.toggleTags(f.p.compoCtx)
 	f.p.startTagCreation(f.p.compoCtx)
 	f.run()
 	html = app.HTMLString(f.p.Render())
@@ -325,12 +337,12 @@ func TestScreens_OpenShowsTheScenes(t *testing.T) {
 	}
 
 	f.p.toggleImports(f.p.compoCtx)
-	f.p.openImportDialog(f.p.compoCtx)
+	f.p.selectImportLibrary(f.p.compoCtx, uuid.New())
 	f.run()
 	f.p.SetProject(servertest.MainProject)
 	f.run()
-	if f.p.screen != screenScenes || f.p.importDialog {
-		t.Errorf("Open left screen %q with the window open %t", f.p.screen, f.p.importDialog)
+	if f.p.screen != screenScenes {
+		t.Errorf("Open left screen %q, want the scenes", f.p.screen)
 	}
 }
 
@@ -400,8 +412,7 @@ func TestPanel_OrderAndThePageShown(t *testing.T) {
 		`aria-label="Details"`,
 		`aria-label="Canvas"`,
 		`aria-label="Widget Types"`,
-		`aria-label="Scene properties"`,
-		`aria-label="Widget properties"`,
+		`aria-label="Properties"`,
 		"data-panel-right",
 	} {
 		i := strings.Index(html, want)

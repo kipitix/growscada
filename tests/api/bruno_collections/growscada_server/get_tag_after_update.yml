@@ -1,0 +1,36 @@
+info:
+  name: get tag after update
+  type: http
+  seq: 2044
+
+http:
+  method: GET
+  url: http://{{API_SERVER}}/api/v0/projects/{{PROJECT_ID}}/tags/{{TAG_EDIT_ID}}
+  auth: inherit
+
+docs: |
+  The Tag after the update: its definition is the one the write stated, with
+  its state as the supplier left it (task 102).
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '200'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.body.name'
+      operator: eq
+      value: '"editable-renamed"'
+    - expression: 'res.body.description'
+      operator: eq
+      value: '"updated by the collection"'
+    - expression: 'res.body.type'
+      operator: eq
+      value: '"boolean"'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

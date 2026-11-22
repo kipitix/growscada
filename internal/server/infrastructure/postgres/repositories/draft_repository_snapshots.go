@@ -151,12 +151,13 @@ func upsertSnapshot(ctx context.Context, tx *sql.Tx, scope draft.Scope, snapshot
 	switch state := snapshot.State.(type) {
 	case draft.TagState:
 		_, err := tx.ExecContext(ctx,
-			`INSERT INTO engineering.tags (id, project_id, name, type, device_id)
-			 VALUES ($1, $2, $3, $4, $5)
+			`INSERT INTO engineering.tags (id, project_id, name, description, type, device_id)
+			 VALUES ($1, $2, $3, $4, $5, $6)
 			 ON CONFLICT (id) DO UPDATE
-			 SET name = EXCLUDED.name, type = EXCLUDED.type, device_id = EXCLUDED.device_id
+			 SET name = EXCLUDED.name, description = EXCLUDED.description,
+			     type = EXCLUDED.type, device_id = EXCLUDED.device_id
 			 WHERE engineering.tags.project_id = EXCLUDED.project_id`,
-			snapshot.ID, projectID, state.Name, state.Type, state.Supplier)
+			snapshot.ID, projectID, state.Name, state.Description, state.Type, state.Supplier)
 		if isUniqueViolation(err, constraintTagsName) {
 			return tag.ErrTagNameTaken
 		}
@@ -322,10 +323,11 @@ var _ draft.Loader = (*draftLoader)(nil)
 
 func (l *draftLoader) Tag(ctx context.Context, tagID id.ID[tag.Tag]) (tag.Tag, error) {
 	var (
-		rawID    uuid.UUID
-		name     string
-		tagType  string
-		deviceID *uuid.UUID
+		rawID       uuid.UUID
+		name        string
+		description string
+		tagType     string
+		deviceID    *uuid.UUID
 	)
 	err := l.tx.QueryRowContext(ctx,
 		`SELECT id, name, type, device_id FROM engineering.tags WHERE id = $1 AND project_id = $2`,
@@ -344,7 +346,8 @@ func (l *draftLoader) Tag(ctx context.Context, tagID id.ID[tag.Tag]) (tag.Tag, e
 	if err != nil {
 		return nil, err
 	}
-	return tag.ReconstituteTag(id.NewID(id.IDWithUUID[tag.Tag](rawID)), l.project, tagName, typeName, supplierOf(deviceID))
+	return tag.ReconstituteTag(id.NewID(id.IDWithUUID[tag.Tag](rawID)), l.project, tagName,
+		tag.TagDescriptionFromStorage(description), typeName, supplierOf(deviceID))
 }
 
 func (l *draftLoader) TagTypes(ctx context.Context, tagIDs []id.ID[tag.Tag]) (scene.TagTypes, error) {
@@ -415,7 +418,7 @@ func (l *draftLoader) TagsOfDevice(ctx context.Context, deviceID id.ID[device.De
 
 func (l *draftLoader) AllTags(ctx context.Context) ([]tag.Tag, error) {
 	rows, err := l.tx.QueryContext(ctx,
-		`SELECT id, name, type, device_id FROM engineering.tags WHERE project_id = $1 ORDER BY name`, l.project.UUID())
+		`SELECT id, name, description, type, device_id FROM engineering.tags WHERE project_id = $1 ORDER BY name`, l.project.UUID())
 	if err != nil {
 		return nil, fmt.Errorf("cannot read tags: %w", err)
 	}
@@ -423,12 +426,13 @@ func (l *draftLoader) AllTags(ctx context.Context) ([]tag.Tag, error) {
 	found := []tag.Tag{}
 	for rows.Next() {
 		var (
-			rawID    uuid.UUID
-			name     string
-			tagType  string
-			deviceID *uuid.UUID
+			rawID       uuid.UUID
+			name        string
+			description string
+			tagType     string
+			deviceID    *uuid.UUID
 		)
-		if err := rows.Scan(&rawID, &name, &tagType, &deviceID); err != nil {
+		if err := rows.Scan(&rawID, &name, &description, &tagType, &deviceID); err != nil {
 			return nil, err
 		}
 		typeName, err := tag.NewTagType(tagType)
@@ -439,7 +443,8 @@ func (l *draftLoader) AllTags(ctx context.Context) ([]tag.Tag, error) {
 		if err != nil {
 			return nil, err
 		}
-		reconstituted, err := tag.ReconstituteTag(id.NewID(id.IDWithUUID[tag.Tag](rawID)), l.project, tagName, typeName, supplierOf(deviceID))
+		reconstituted, err := tag.ReconstituteTag(id.NewID(id.IDWithUUID[tag.Tag](rawID)), l.project, tagName,
+			tag.TagDescriptionFromStorage(description), typeName, supplierOf(deviceID))
 		if err != nil {
 			return nil, err
 		}

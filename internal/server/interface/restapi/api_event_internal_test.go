@@ -63,6 +63,8 @@ func TestNewAPIEvent_TranslatesEveryEventType(t *testing.T) {
 			apiv0.Event{Type: "tag_updated", ID: tagID.String(), Tag: &apiv0.TagResponse{
 				ID: tagID.UUID(), Name: "pressure", Type: "integer", Value: "42", Quality: "good", Version: 7, Seq: 31,
 			}}},
+		event.EventTypeTagDefinitionUpdated: {tag.NewTagDefinitionUpdatedEvent(tagID, projectID, ts),
+			apiv0.Event{Type: "tag_definition_updated", ID: tagID.String()}},
 		event.EventTypeTagDeleted: {tag.NewTagDeletedEvent(tagID, projectID, ts),
 			apiv0.Event{Type: "tag_deleted", ID: tagID.String()}},
 		event.EventTypeWidgetTypeCreated: {library.NewWidgetTypeCreatedEvent(widgetTypeID, libraryID, ts),

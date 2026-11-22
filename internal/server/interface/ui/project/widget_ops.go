@@ -138,14 +138,6 @@ func (p *Project) deleteWidget(ctx app.Context, widgetID uuid.UUID) {
 			}
 		}
 		p.widgets = filtered
-		// The page edited a Widget that is gone: the canvas is back, where the
-		// next Widget can be chosen (task 101).
-		if p.sceneShown() == sceneWidgetProperties {
-			p.sceneScreen = sceneCanvas
-			if p.mounted {
-				ctx.Update()
-			}
-		}
 	}, p.rejectedSceneEdit(nil))
 }
 

@@ -1,0 +1,44 @@
+info:
+  name: post a tag for an update
+  type: http
+  seq: 2041
+
+http:
+  method: POST
+  url: http://{{API_SERVER}}/api/v0/projects/{{PROJECT_ID}}/tags
+  body:
+    type: json
+    data: |-
+      {
+        "name": "editable",
+        "description": "written by the collection",
+        "type": "integer",
+        "version": {{TAG_UPDATE_DRAFT_VERSION}}
+      }
+  auth: inherit
+
+docs: |
+  A Tag named for the update below: its definition carries a description, part
+  of it since task 102. The response names the Tag, whose whole definition the
+  update states.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '201'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.body.id'
+      operator: isString
+
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("TAG_EDIT_ID", res.body.id)
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

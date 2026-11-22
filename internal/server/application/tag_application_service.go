@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/kipitix/growscada/internal/server/application/appdto"
+	"github.com/kipitix/growscada/internal/server/domain/device"
 	"github.com/kipitix/growscada/internal/server/domain/draft"
 	"github.com/kipitix/growscada/internal/server/domain/id"
 	"github.com/kipitix/growscada/internal/server/domain/tag"
@@ -27,6 +28,9 @@ type TagService interface {
 	FindTagsByNamePattern(ctx context.Context, projectID uuid.UUID, pattern string) ([]appdto.Tag, error)
 	FindTagsByNameRegex(ctx context.Context, projectID uuid.UUID, expr string) ([]appdto.Tag, error)
 	CreateTag(ctx context.Context, projectID uuid.UUID, input appdto.CreateTagInput) (appdto.Tag, error)
+	// UpdateTag changes a Tag's definition — its name, description, TagType and
+	// supplier — expecting the Version of the Draft (task 102).
+	UpdateTag(ctx context.Context, projectID, tagID uuid.UUID, version int, input appdto.UpdateTagInput) (appdto.Tag, error)
 	DeleteTagByID(ctx context.Context, projectID, tagID uuid.UUID, version int) (appdto.Tag, error)
 }
 
@@ -208,20 +212,17 @@ func (t tagServiceImpl) CreateTag(ctx context.Context, rawProjectID uuid.UUID, n
 	if err != nil {
 		return appdto.Tag{}, err
 	}
-	newTagName, err := tag.NewTagName(newTagData.Name)
+	newTagName, newDescription, newTagType, supplier, err := parseTagDefinition(
+		newTagData.Name, newTagData.Description, newTagData.Type, newTagData.SupplierDeviceID)
 	if err != nil {
-		return appdto.Tag{}, fmt.Errorf("cannot create tag because of name: %w", invalidInput(err))
-	}
-	newTagType, err := tag.NewTagType(newTagData.Type)
-	if err != nil {
-		return appdto.Tag{}, fmt.Errorf("cannot create tag because of type: %w", invalidInput(err))
+		return appdto.Tag{}, fmt.Errorf("cannot create tag because of %w", err)
 	}
 	expected, err := draftVersion(newTagData.Version)
 	if err != nil {
 		return appdto.Tag{}, err
 	}
 	newTagID := id.NewID[tag.Tag]()
-	newTag, err := tag.CreateTag(newTagID, projectID, newTagName, newTagType, tag.NoSupplier())
+	newTag, err := tag.CreateTag(newTagID, projectID, newTagName, newDescription, newTagType, supplier)
 	if err != nil {
 		return appdto.Tag{}, fmt.Errorf("cannot create tag: %w", err)
 	}
@@ -234,6 +235,43 @@ func (t tagServiceImpl) CreateTag(ctx context.Context, rawProjectID uuid.UUID, n
 		return appdto.Tag{}, fmt.Errorf("cannot save tag: %w", err)
 	}
 	return appdto.NewTag(newTag, appdto.InitialTagState(newTag), result.Version().Number()), nil
+}
+
+// UpdateTag changes a Tag's definition and returns it with its state. The write
+// states the Version of the Draft the client saw and, when the TagType changes,
+// removes in the same change the PortBindings the new type no longer satisfies
+// (ADR 0010). The Runtime node's copy of the definition stays until the next
+// Deploy, which resets the state of a Tag that changed its type (ADR 0011,
+// task 102).
+func (t tagServiceImpl) UpdateTag(ctx context.Context, rawProjectID, rawID uuid.UUID, rawVersion int, input appdto.UpdateTagInput) (appdto.Tag, error) {
+	projectID, scope, err := t.content.open(ctx, rawProjectID)
+	if err != nil {
+		return appdto.Tag{}, err
+	}
+	tagID := id.NewID(id.IDWithUUID[tag.Tag](rawID))
+	if _, err := scope.Tags().FindByID(ctx, tagID); err != nil {
+		return appdto.Tag{}, fmt.Errorf("error on find tag by id in repository: %w", err)
+	}
+	name, description, tagType, supplier, err := parseTagDefinition(
+		input.Name, input.Description, input.Type, input.SupplierDeviceID)
+	if err != nil {
+		return appdto.Tag{}, fmt.Errorf("cannot update tag because of %w", err)
+	}
+	expected, err := draftVersion(rawVersion)
+	if err != nil {
+		return appdto.Tag{}, err
+	}
+	var updated tag.Tag
+	result, err := t.content.Drafts().Update(ctx, t.content.ScopeOf(projectID), expected, "Update tag "+name.String(),
+		func(session *draft.Session) error {
+			var err error
+			updated, err = session.UpdateTag(ctx, tagID, name, description, tagType, supplier)
+			return err
+		})
+	if err != nil {
+		return appdto.Tag{}, fmt.Errorf("cannot update tag: %w", err)
+	}
+	return t.withState(ctx, rawProjectID, updated, result.Version().Number()), nil
 }
 
 // DeleteTagByID deletes a tag by its identifier and returns the deleted tag,
@@ -267,6 +305,32 @@ func (t tagServiceImpl) DeleteTagByID(ctx context.Context, rawProjectID, rawID u
 		return appdto.Tag{}, fmt.Errorf("cannot delete tag: %w", err)
 	}
 	return t.withState(ctx, rawProjectID, deleted, result.Version().Number()), nil
+}
+
+// parseTagDefinition parses the fields of a Tag definition a client states; an
+// error marks invalid input. A nil supplierDeviceID means people write the Tag;
+// the repository checks that the Device is one of the Tag's Project (task 102).
+func parseTagDefinition(rawName, rawDescription, rawType string, supplierDeviceID *uuid.UUID) (tag.TagName, tag.TagDescription, tag.TagType, tag.Supplier, error) {
+	name, err := tag.NewTagName(rawName)
+	if err != nil {
+		return tag.TagName{}, tag.TagDescription{}, tag.TagType{}, tag.Supplier{},
+			invalidInput(fmt.Errorf("name: %w", err))
+	}
+	description, err := tag.NewTagDescription(rawDescription)
+	if err != nil {
+		return tag.TagName{}, tag.TagDescription{}, tag.TagType{}, tag.Supplier{},
+			invalidInput(fmt.Errorf("description: %w", err))
+	}
+	tagType, err := tag.NewTagType(rawType)
+	if err != nil {
+		return tag.TagName{}, tag.TagDescription{}, tag.TagType{}, tag.Supplier{},
+			invalidInput(fmt.Errorf("type: %w", err))
+	}
+	supplier := tag.NoSupplier()
+	if supplierDeviceID != nil {
+		supplier = tag.SuppliedByDevice(id.NewID(id.IDWithUUID[device.Device](*supplierDeviceID)))
+	}
+	return name, description, tagType, supplier, nil
 }
 
 // draftVersion parses the Version of the Draft a client states; a negative

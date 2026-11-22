@@ -11,7 +11,7 @@ import (
 func makeCreatedTag(t *testing.T) Tag {
 	t.Helper()
 	name, _ := NewTagName("pressure")
-	aTag, err := CreateTag(id.NewID[Tag](), testProject, name, TagTypeInteger, NoSupplier())
+	aTag, err := CreateTag(id.NewID[Tag](), testProject, name, NoTagDescription(), TagTypeInteger, NoSupplier())
 	if err != nil {
 		t.Fatalf("CreateTag: %v", err)
 	}
@@ -102,5 +102,29 @@ func TestTagEvents_NameTheTagsProject(t *testing.T) {
 		if !ok || tagEvent.ProjectID() != testProject {
 			t.Errorf("%s does not name the tag's project %s", e.Type(), testProject)
 		}
+	}
+}
+
+func TestTag_Update_RecordsDefinitionUpdatedEvent(t *testing.T) {
+	aTag := makeCreatedTag(t)
+	name, _ := NewTagName("pressure-2")
+	description, _ := NewTagDescription("what it measures")
+	updated, err := aTag.Update(name, description, TagTypeString, NoSupplier())
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	var definitions []event.Event
+	for _, e := range updated.PendingEvents() {
+		if e.Type() == event.EventTypeTagDefinitionUpdated {
+			definitions = append(definitions, e)
+		}
+	}
+	if len(definitions) != 1 {
+		t.Fatalf("expected 1 tag_definition_updated, got %d", len(definitions))
+	}
+	definition := definitions[0].(TagDefinitionUpdatedEvent)
+	if definition.TagID() != aTag.ID() {
+		t.Errorf("unexpected event %s for tag %s", definition, definition.TagID())
 	}
 }

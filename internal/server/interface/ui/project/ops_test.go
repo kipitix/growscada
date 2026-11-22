@@ -844,10 +844,11 @@ func TestNoServer_ShowsNetworkErrors(t *testing.T) {
 
 	f := mount(t, url, nil)
 
-	// One toast per list: libraries, pins, widget types, the scene order,
-	// scenes, tags, the deployment state, the Draft and the saved states.
+	// One toast per list: libraries, pins, widget types, the library, scene
+	// and tag orders, scenes, tags, the deployment state, the Draft and the
+	// saved states.
 	toasts := f.e.TakeToasts()
-	if len(toasts) != 9 {
+	if len(toasts) != 11 {
 		t.Fatalf("want a toast per list, got %+v", toasts)
 	}
 	for _, got := range toasts {

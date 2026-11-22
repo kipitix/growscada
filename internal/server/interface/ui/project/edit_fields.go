@@ -104,3 +104,52 @@ func (p *Project) syncSceneEditingFields() {
 func (p *Project) mergeSceneEditingFields(old, current apiv0.SceneResponse) {
 	p.sceneEdit = mergeSceneEditFields(p.sceneEdit, sceneEditFieldsOf(old), sceneEditFieldsOf(current))
 }
+
+// ── Tag (task 102) ───────────────────────────────────────────────────────────
+
+// tagEditFields is the Tag properties editor's text: the definition the person
+// sees and types. supplierID is the ID of the supplying Device, "" for none;
+// type is one of tagTypes.
+type tagEditFields struct {
+	name, description, tagType, supplierID string
+}
+
+func tagEditFieldsOf(t apiv0.TagResponse) tagEditFields {
+	supplierID := ""
+	if t.SupplierDeviceID != nil {
+		supplierID = t.SupplierDeviceID.String()
+	}
+	return tagEditFields{
+		name:        t.Name,
+		description: t.Description,
+		tagType:     t.Type,
+		supplierID:  supplierID,
+	}
+}
+
+func mergeTagEditFields(local, old, current tagEditFields) tagEditFields {
+	m := uiutil.MergeField[string]
+	return tagEditFields{
+		name:        m(local.name, old.name, current.name),
+		description: m(local.description, old.description, current.description),
+		tagType:     m(local.tagType, old.tagType, current.tagType),
+		supplierID:  m(local.supplierID, old.supplierID, current.supplierID),
+	}
+}
+
+// syncTagEditingFields populates the Tag properties editor from the selected
+// Tag; with none, empties it.
+func (p *Project) syncTagEditingFields() {
+	t, ok := p.findTag(p.selectedTagID)
+	if !ok {
+		p.tagEdit = tagEditFields{}
+		return
+	}
+	p.tagEdit = tagEditFieldsOf(t)
+}
+
+// mergeTagEditingFields updates each Tag property field that still holds the
+// old server value.
+func (p *Project) mergeTagEditingFields(old, current apiv0.TagResponse) {
+	p.tagEdit = mergeTagEditFields(p.tagEdit, tagEditFieldsOf(old), tagEditFieldsOf(current))
+}

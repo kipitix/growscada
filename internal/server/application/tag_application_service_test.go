@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ import (
 	"github.com/kipitix/growscada/internal/server/application"
 	"github.com/kipitix/growscada/internal/server/application/appdto"
 	runtimeapp "github.com/kipitix/growscada/internal/server/application/runtime"
+	"github.com/kipitix/growscada/internal/server/domain/draft"
 	"github.com/kipitix/growscada/internal/server/domain/event"
 	"github.com/kipitix/growscada/internal/server/domain/tag"
 	"github.com/kipitix/growscada/internal/server/infrastructure/postgres/migrations"
@@ -673,5 +675,96 @@ func TestFindTagsByNameRegex_Invalid_ReturnsErrInvalidTagNameMatcher(t *testing.
 	}
 	if !errors.Is(err, application.ErrInvalidInput) {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
+	}
+}
+
+// --- UpdateTag ---
+
+func TestUpdateTag_ChangesTheDefinition(t *testing.T) {
+	cleanTags(t)
+	svc := newService()
+	ctx := context.Background()
+
+	created, err := svc.CreateTag(ctx, mainProject, appdto.CreateTagInput{
+		Name: "speed", Description: "before", Type: "integer", Version: draftVersionOf(t, mainProject)})
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	before := created.Version
+
+	updated, err := svc.UpdateTag(ctx, mainProject, created.ID, created.Version, appdto.UpdateTagInput{
+		Name: "speed-2", Description: "after", Type: "boolean", Version: created.Version})
+	if err != nil {
+		t.Fatalf("UpdateTag: %v", err)
+	}
+	if updated.Name != "speed-2" || updated.Description != "after" || updated.Type != "boolean" {
+		t.Errorf("the definition was not written: %+v", updated)
+	}
+	if updated.Version <= before {
+		t.Errorf("the Draft Version did not rise: %d, then %d", before, updated.Version)
+	}
+	// A Tag that changed its type has the initial state of the new type: the
+	// Runtime node's copy reaches it with the next Deploy (ADR 0011).
+	if updated.Value != "false" || updated.Quality != "bad" {
+		t.Errorf("state after the type change: %q %q, want false bad", updated.Value, updated.Quality)
+	}
+
+	stored, err := svc.FindTagByID(ctx, mainProject, created.ID)
+	if err != nil {
+		t.Fatalf("FindTagByID: %v", err)
+	}
+	if stored.Description != "after" || stored.Type != "boolean" {
+		t.Errorf("the stored definition: %+v", stored)
+	}
+}
+
+func TestUpdateTag_StaleVersion_IsAConflict(t *testing.T) {
+	cleanTags(t)
+	svc := newService()
+	ctx := context.Background()
+
+	created, err := svc.CreateTag(ctx, mainProject, appdto.CreateTagInput{
+		Name: "speed", Type: "integer", Version: draftVersionOf(t, mainProject)})
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	if _, err := svc.UpdateTag(ctx, mainProject, created.ID, created.Version, appdto.UpdateTagInput{
+		Name: "speed-2", Type: "integer", Version: created.Version}); err != nil {
+		t.Fatalf("UpdateTag: %v", err)
+	}
+	_, err = svc.UpdateTag(ctx, mainProject, created.ID, created.Version, appdto.UpdateTagInput{
+		Name: "speed-3", Type: "integer", Version: created.Version})
+	if !errors.Is(err, draft.ErrDraftConflict) {
+		t.Errorf("a stale write: %v, want ErrDraftConflict", err)
+	}
+}
+
+func TestUpdateTag_InvalidDescription_ReturnsInvalidInput(t *testing.T) {
+	cleanTags(t)
+	svc := newService()
+	ctx := context.Background()
+
+	created, err := svc.CreateTag(ctx, mainProject, appdto.CreateTagInput{
+		Name: "speed", Type: "integer", Version: draftVersionOf(t, mainProject)})
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	_, err = svc.UpdateTag(ctx, mainProject, created.ID, created.Version, appdto.UpdateTagInput{
+		Name: "speed", Description: strings.Repeat("x", tag.MaxTagDescriptionLength+1),
+		Type: "integer", Version: created.Version})
+	if !errors.Is(err, application.ErrInvalidInput) {
+		t.Errorf("a too long description: %v, want ErrInvalidInput", err)
+	}
+}
+
+func TestUpdateTag_UnknownTag_ReturnsNotFound(t *testing.T) {
+	cleanTags(t)
+	svc := newService()
+	ctx := context.Background()
+
+	_, err := svc.UpdateTag(ctx, mainProject, uuid.New(), draftVersionOf(t, mainProject), appdto.UpdateTagInput{
+		Name: "speed", Type: "integer", Version: draftVersionOf(t, mainProject)})
+	if !errors.Is(err, tag.ErrTagNotFound) {
+		t.Errorf("an unknown tag: %v, want ErrTagNotFound", err)
 	}
 }

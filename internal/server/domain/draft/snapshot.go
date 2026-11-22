@@ -51,11 +51,14 @@ type State interface {
 	kind() Kind
 }
 
-// TagState is a Tag definition's row.
+// TagState is a Tag definition's row. Description is the Tag's optional
+// description, part of its definition (task 102); a change written before it
+// reads as the empty one.
 type TagState struct {
-	Name     string     `json:"name"`
-	Type     string     `json:"type"`
-	Supplier *uuid.UUID `json:"supplier_device_id,omitempty"`
+	Name        string     `json:"name"`
+	Description string     `json:"description,omitempty"`
+	Type        string     `json:"type"`
+	Supplier    *uuid.UUID `json:"supplier_device_id,omitempty"`
 }
 
 func (TagState) kind() Kind { return KindTag }
@@ -164,7 +167,11 @@ func (LibraryImportState) kind() Kind { return KindLibraryImport }
 
 // SnapshotOfTag is the snapshot of a Tag definition.
 func SnapshotOfTag(aTag tag.Tag) Snapshot {
-	state := TagState{Name: aTag.Name().String(), Type: aTag.Type().String()}
+	state := TagState{
+		Name:        aTag.Name().String(),
+		Description: aTag.Description().String(),
+		Type:        aTag.Type().String(),
+	}
 	if supplier := aTag.Supplier(); supplier.HasDevice() {
 		deviceID := supplier.DeviceID().UUID()
 		state.Supplier = &deviceID
@@ -281,7 +288,8 @@ func (s Snapshot) Tag(projectID id.ID[project.Project]) (tag.Tag, error) {
 	if state.Supplier != nil {
 		supplier = tag.SuppliedByDevice(id.NewID(id.IDWithUUID[device.Device](*state.Supplier)))
 	}
-	return tag.ReconstituteTag(id.NewID(id.IDWithUUID[tag.Tag](s.ID)), projectID, name, tagType, supplier)
+	return tag.ReconstituteTag(id.NewID(id.IDWithUUID[tag.Tag](s.ID)), projectID, name,
+		tag.TagDescriptionFromStorage(state.Description), tagType, supplier)
 }
 
 // Device returns the Device the snapshot carries, at the Project projectID.

@@ -69,6 +69,11 @@ var (
 
 	EventTypeLabelAssigned   = EventType{eventType: 45}
 	EventTypeLabelUnassigned = EventType{eventType: 46}
+
+	// EventTypeTagDefinitionUpdated is a change of a Tag definition — its
+	// name, description, TagType or supplier (task 102). tag_updated stays
+	// the write of the Tag's state (ADR 0011).
+	EventTypeTagDefinitionUpdated = EventType{eventType: 47}
 )
 
 // eventTypeNames is the single source of truth for known event types:
@@ -82,6 +87,7 @@ var eventTypeNames = []struct {
 	{EventTypeTagCreated, "tag_created"},
 	{EventTypeTagUpdated, "tag_updated"},
 	{EventTypeTagDeleted, "tag_deleted"},
+	{EventTypeTagDefinitionUpdated, "tag_definition_updated"},
 	{EventTypeWidgetTypeCreated, "widget_type_created"},
 	{EventTypeWidgetTypeUpdated, "widget_type_updated"},
 	{EventTypeWidgetTypeDeleted, "widget_type_deleted"},

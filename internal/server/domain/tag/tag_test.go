@@ -14,7 +14,7 @@ var testProject = id.NewID[project.Project]()
 func makeTestTag(t *testing.T) Tag {
 	t.Helper()
 	name, _ := NewTagName("temperature")
-	tag, err := ReconstituteTag(id.NewID[Tag](), testProject, name, TagTypeInteger, NoSupplier())
+	tag, err := ReconstituteTag(id.NewID[Tag](), testProject, name, NoTagDescription(), TagTypeInteger, NoSupplier())
 	if err != nil {
 		t.Fatalf("ReconstituteTag returned unexpected error: %v", err)
 	}
@@ -24,7 +24,7 @@ func makeTestTag(t *testing.T) Tag {
 func TestReconstituteTag_FieldsAreSet(t *testing.T) {
 	tagID := id.NewID[Tag]()
 	name, _ := NewTagName("pressure")
-	tag, err := ReconstituteTag(tagID, testProject, name, TagTypeString, NoSupplier())
+	tag, err := ReconstituteTag(tagID, testProject, name, NoTagDescription(), TagTypeString, NoSupplier())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestTag_KeepsItsSupplier(t *testing.T) {
 	supplier := SuppliedByDevice(deviceID)
 	name, _ := NewTagName("pressure")
 
-	created, err := CreateTag(id.NewID[Tag](), testProject, name, TagTypeInteger, supplier)
+	created, err := CreateTag(id.NewID[Tag](), testProject, name, NoTagDescription(), TagTypeInteger, supplier)
 	if err != nil {
 		t.Fatalf("CreateTag: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestTag_KeepsItsSupplier(t *testing.T) {
 		t.Errorf("Supplier = %s, want the supplier %s", created.Supplier(), supplier)
 	}
 
-	stored, err := ReconstituteTag(id.NewID[Tag](), testProject, name, TagTypeInteger, supplier)
+	stored, err := ReconstituteTag(id.NewID[Tag](), testProject, name, NoTagDescription(), TagTypeInteger, supplier)
 	if err != nil {
 		t.Fatalf("ReconstituteTag: %v", err)
 	}
@@ -70,14 +70,61 @@ func TestTag_KeepsItsSupplier(t *testing.T) {
 
 func TestReconstituteTag_InvalidType_ReturnsError(t *testing.T) {
 	name, _ := NewTagName("temperature")
-	if _, err := ReconstituteTag(id.NewID[Tag](), testProject, name, TagType{}, NoSupplier()); err == nil {
+	if _, err := ReconstituteTag(id.NewID[Tag](), testProject, name, NoTagDescription(), TagType{}, NoSupplier()); err == nil {
 		t.Error("expected error, got nil")
 	}
 }
 
 func TestCreateTag_InvalidType_ReturnsError(t *testing.T) {
 	name, _ := NewTagName("temperature")
-	if _, err := CreateTag(id.NewID[Tag](), testProject, name, TagType{}, NoSupplier()); err == nil {
+	if _, err := CreateTag(id.NewID[Tag](), testProject, name, NoTagDescription(), TagType{}, NoSupplier()); err == nil {
 		t.Error("expected error, got nil")
+	}
+}
+
+func TestCreateTag_KeepsItsDescription(t *testing.T) {
+	name, _ := NewTagName("pressure")
+	description, _ := NewTagDescription("  water pressure at the pump  ")
+	created, err := CreateTag(id.NewID[Tag](), testProject, name, description, TagTypeInteger, NoSupplier())
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	if got, want := created.Description().String(), "water pressure at the pump"; got != want {
+		t.Errorf("Description = %q, want %q", got, want)
+	}
+}
+
+func TestTag_Update_ChangesTheWholeDefinition(t *testing.T) {
+	supplier := SuppliedByDevice(id.NewID[device.Device]())
+	name, _ := NewTagName("pressure")
+	description, _ := NewTagDescription("before")
+	aTag, err := CreateTag(id.NewID[Tag](), testProject, name, description, TagTypeInteger, NoSupplier())
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+
+	newName, _ := NewTagName("pressure-2")
+	newDescription, _ := NewTagDescription("after")
+	updated, err := aTag.Update(newName, newDescription, TagTypeBoolean, supplier)
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if updated.Name() != newName || updated.Description() != newDescription ||
+		updated.Type() != TagTypeBoolean || updated.Supplier() != supplier {
+		t.Errorf("updated definition: %s %q %s %s", updated.Name(), updated.Description(), updated.Type(), updated.Supplier())
+	}
+	if updated.ID() != aTag.ID() || updated.ProjectID() != testProject {
+		t.Errorf("Update changed the identity: %s of %s", updated.ID(), updated.ProjectID())
+	}
+	if got := aTag.Description().String(); got != "before" {
+		t.Errorf("Update changed the tag it was called on: %q", got)
+	}
+}
+
+func TestTag_Update_InvalidType_ReturnsError(t *testing.T) {
+	aTag := makeTestTag(t)
+	name, _ := NewTagName("pressure")
+	if _, err := aTag.Update(name, NoTagDescription(), TagType{}, NoSupplier()); err == nil {
+		t.Error("expected an error for the invalid type, got nil")
 	}
 }

@@ -119,3 +119,35 @@ type SetSceneOrderRequest struct {
 	Version  int         `json:"version"`
 	SceneIDs []uuid.UUID `json:"scene_ids"`
 }
+
+// TagOrderPath is the path, under PathPrefix, of the order of the Tags of the
+// project with the given ID (task 102): a per-user setting per project, stored
+// apart from the Draft whose Tags it orders (ADR 0024). The person is never
+// named by the path; the project is, because the order is one project's.
+func TagOrderPath(projectID string) string {
+	return "/settings/projects/" + projectID + "/tag-order"
+}
+
+// TagOrderResponse is the HTTP DTO of a person's order of one project's Tags:
+// the Version every write of it states, and the IDs of the Tags the person
+// placed, first to last. It holds only the Tags they moved: the rest follow
+// them in the server's order, and the client merges the two — a Tag the order
+// does not name is not an error. Version 0 with an empty list is a person who
+// never arranged this project.
+type TagOrderResponse struct {
+	Version int         `json:"version"`
+	TagIDs  []uuid.UUID `json:"tag_ids"`
+}
+
+// SetTagOrderRequest is the HTTP DTO of
+// PUT /settings/projects/{project_id}/tag-order: the whole order the client
+// shows and the Version it read (0 when there was none). TagIDs is required
+// and always an array: an absent list is 400, and [] places no Tag.
+// Repetitions are dropped and the IDs of Tags the project no longer has are
+// tolerated, as the library order's are: an order is a view of the list, never
+// an invariant about it (ADR 0024). A stale Version is 409, so a newer order is
+// not overwritten silently.
+type SetTagOrderRequest struct {
+	Version int         `json:"version"`
+	TagIDs  []uuid.UUID `json:"tag_ids"`
+}

@@ -81,3 +81,24 @@ person like the others, and everything above holds unchanged.
   Project: deleting a Project or a Scene leaves a harmless entry, as the other
   orders do. Delete stays on the page of the Scene; the list carries no action
   of its own.
+
+## Amendment 2026-11-22: the Tags have their order too (task 102)
+
+The Tags of a Project are listed beside the form of the Tag selected, and the
+Engineer arranges them as the Scenes are arranged. Everything above holds
+unchanged.
+
+- **A key that names the Project.** The setting's key is `tag_order:<project_id>`:
+  the Project whose Tags it orders is part of the key, so every Project keeps
+  its own row, its own payload `{"tag_ids": [...]}`, its own codec and its own
+  Version.
+- **Its own routes.** `GET`/`PUT /api/v0/settings/projects/{project_id}/tag-order`,
+  with `tag_ids` required as `scene_ids` is and a stale Version a 409 as
+  everywhere. The path names the Project, never the person. `api/v0` MINOR
+  0.46 → 0.47.
+- **The client merges.** The Tags list puts the stored IDs first, then the Tags
+  the order does not name in the server's order; a drop sends the whole merged
+  order.
+- **No invariant, and no cleanup.** The row carries no foreign key: deleting a
+  Project or a Tag leaves a harmless entry, as the other orders do. Delete stays
+  in the Tag's form; the list carries no action of its own.

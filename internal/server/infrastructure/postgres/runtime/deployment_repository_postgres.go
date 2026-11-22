@@ -625,13 +625,14 @@ func refreshTags(ctx context.Context, tx *sql.Tx, projectID uuid.UUID, defs []pr
 		supplier := supplierOf(d.SupplierDeviceID)
 		var touched int
 		err = tx.QueryRowContext(ctx,
-			`INSERT INTO runtime.tags (id, project_id, name, type, device_id, version)
-			 VALUES ($1, $2, $3, $4, $5, $6)
+			`INSERT INTO runtime.tags (id, project_id, name, description, type, device_id, version)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7)
 			 ON CONFLICT (id) DO UPDATE
-			 SET name = EXCLUDED.name, type = EXCLUDED.type, device_id = EXCLUDED.device_id
+			 SET name = EXCLUDED.name, description = EXCLUDED.description,
+			     type = EXCLUDED.type, device_id = EXCLUDED.device_id
 			 WHERE runtime.tags.project_id = EXCLUDED.project_id
 			 RETURNING 1`,
-			d.ID, projectID, name.String(), tagType.String(), supplierValue(supplier), 0,
+			d.ID, projectID, name.String(), d.Description, tagType.String(), supplierValue(supplier), 0,
 		).Scan(&touched)
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("cannot upsert tag definition %s: its copy is of another project than %s", d.ID, projectID)
@@ -641,12 +642,13 @@ func refreshTags(ctx context.Context, tx *sql.Tx, projectID uuid.UUID, defs []pr
 		}
 		storedType, known := existing[d.ID]
 		initial, err := tagstate.Initial(tagstate.Definition{
-			TagID:     id.NewID(id.IDWithUUID[tag.Tag](d.ID)),
-			ProjectID: id.NewID(id.IDWithUUID[project.Project](projectID)),
-			Name:      name,
-			Type:      tagType,
-			Supplier:  supplier,
-			Version:   version.Initial[tag.Tag](),
+			TagID:       id.NewID(id.IDWithUUID[tag.Tag](d.ID)),
+			ProjectID:   id.NewID(id.IDWithUUID[project.Project](projectID)),
+			Name:        name,
+			Description: tag.TagDescriptionFromStorage(d.Description),
+			Type:        tagType,
+			Supplier:    supplier,
+			Version:     version.Initial[tag.Tag](),
 		})
 		if err != nil {
 			return fmt.Errorf("cannot create the initial state of tag %s: %w", d.ID, err)

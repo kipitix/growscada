@@ -33,15 +33,17 @@ func TestReloadTargetsFor(t *testing.T) {
 		{apiv0.Event{Type: apiv0.EventTagUpdated, Tag: &apiv0.TagResponse{ID: sceneID}}, ReloadTargets{}},
 		{apiv0.Event{Type: apiv0.EventTagUpdated}, ReloadTargets{Tags: true}},
 		{apiv0.Event{Type: apiv0.EventTagDeleted}, ReloadTargets{Tags: true}},
+		{apiv0.Event{Type: apiv0.EventTagDefinitionUpdated}, ReloadTargets{Tags: true}},
 		{apiv0.Event{Type: EventResync}, ReloadTargets{Projects: true, Libraries: true, WidgetTypes: true, SavedStates: true, Labels: true}},
-		{apiv0.Event{Type: EventProjectResync}, ReloadTargets{LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Deploy: true, SavedStates: true}},
+		{apiv0.Event{Type: EventProjectResync}, ReloadTargets{LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Devices: true, Deploy: true, SavedStates: true}},
 		{apiv0.Event{Type: apiv0.EventProjectCreated}, ReloadTargets{Projects: true, Deploy: true}},
 		{apiv0.Event{Type: apiv0.EventProjectUpdated}, ReloadTargets{Projects: true, Deploy: true}},
 		{apiv0.Event{Type: apiv0.EventProjectDeleted}, ReloadTargets{Projects: true, Deploy: true}},
-		// The UI shows no Devices, Environments and pairs yet (task 66): a
-		// write of the Draft changes no list, and the Deployment it runs
-		// changes on deployment_created alone (task 72_4).
-		{apiv0.Event{Type: apiv0.EventDeviceCreated}, ReloadTargets{}},
+		// The UI shows no Environments and pairs yet (task 66): a write of them
+		// changes no list, and the Deployment it runs changes on
+		// deployment_created alone (task 72_4). A Device is the choice of a
+		// Tag's supplier (task 102).
+		{apiv0.Event{Type: apiv0.EventDeviceCreated}, ReloadTargets{Devices: true}},
 		{apiv0.Event{Type: apiv0.EventEnvironmentUpdated}, ReloadTargets{}},
 		{apiv0.Event{Type: apiv0.EventEnvironmentDeviceDeleted}, ReloadTargets{}},
 		{apiv0.Event{Type: apiv0.EventDeploymentCreated}, ReloadTargets{Deploy: true}},
@@ -72,9 +74,6 @@ func TestReloadTargetsFor(t *testing.T) {
 // 0020), or they belong to content it does not show yet (task 66 shows
 // Devices, Environments and their pairs).
 var notShownYet = map[string]bool{
-	apiv0.EventDeviceCreated:            true,
-	apiv0.EventDeviceUpdated:            true,
-	apiv0.EventDeviceDeleted:            true,
 	apiv0.EventEnvironmentCreated:       true,
 	apiv0.EventEnvironmentUpdated:       true,
 	apiv0.EventEnvironmentDeleted:       true,
@@ -115,6 +114,8 @@ func TestReloadTargets_DraftChanged(t *testing.T) {
 		{Type: apiv0.EventWidgetCreated},
 		{Type: apiv0.EventLibraryImportDeleted},
 		{Type: apiv0.EventWidgetTypeUpdated},
+		{Type: apiv0.EventTagDefinitionUpdated},
+		{Type: apiv0.EventDeviceCreated},
 		{Type: EventResync},
 	}
 	for _, ev := range changes {
@@ -125,7 +126,7 @@ func TestReloadTargets_DraftChanged(t *testing.T) {
 	unchanged := []apiv0.Event{
 		{Type: apiv0.EventTagUpdated, Tag: &apiv0.TagResponse{}}, // a value, not a DraftChange
 		{Type: apiv0.EventDeploymentCreated},                     // a Deploy takes a saved state (task 85_4)
-		{Type: apiv0.EventDeviceCreated},                         // no Device list yet (task 66)
+		{Type: apiv0.EventEnvironmentCreated},                    // no Environment list yet (task 66)
 		{Type: apiv0.EventClientConnected},
 		{Type: apiv0.EventSystemReady},
 	}

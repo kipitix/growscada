@@ -41,7 +41,7 @@ func NewTagStateRepositoryPostgres(aDb *sql.DB) tagstate.Repository {
 	return &tagStateRepositoryPostgres{db: aDb}
 }
 
-const selectTagStateColumns = `t.id, t.name, t.type, t.device_id, t.version, s.value, s.quality, s.seq, s.last_write_at`
+const selectTagStateColumns = `t.id, t.name, t.description, t.type, t.device_id, t.version, s.value, s.quality, s.seq, s.last_write_at`
 
 func (r tagStateRepositoryPostgres) FindInLiveProject(ctx context.Context, projectID id.ID[project.Project], tagID id.ID[tag.Tag], orgID id.ID[organization.Organization]) (tagstate.TagState, error) {
 	row := r.db.QueryRowContext(ctx,
@@ -228,12 +228,13 @@ func (r tagStateRepositoryPostgres) UpsertDefinitions(ctx context.Context, proje
 		// RETURNING yields no row, and Scan answers ErrNoRows.
 		var touched int
 		err = tx.QueryRowContext(ctx,
-			`INSERT INTO runtime.tags (id, project_id, name, type, device_id, version)
-			 VALUES ($1, $2, $3, $4, $5, $6)
-			 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, device_id = EXCLUDED.device_id, version = EXCLUDED.version
+			`INSERT INTO runtime.tags (id, project_id, name, description, type, device_id, version)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7)
+			 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description,
+			     device_id = EXCLUDED.device_id, version = EXCLUDED.version
 			 WHERE runtime.tags.project_id = EXCLUDED.project_id AND runtime.tags.type = EXCLUDED.type
 			 RETURNING 1`,
-			def.TagID.UUID(), projectID.UUID(), def.Name.String(), def.Type.String(), supplierValue(def.Supplier), def.Version.Number(),
+			def.TagID.UUID(), projectID.UUID(), def.Name.String(), def.Description.String(), def.Type.String(), supplierValue(def.Supplier), def.Version.Number(),
 		).Scan(&touched)
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("cannot upsert tag definition %s: its copy is of another project or type than %s %s", def.TagID, projectID, def.Type)
@@ -318,13 +319,15 @@ func scanTagState(projectID id.ID[project.Project], scan func(...any) error) (ta
 	var (
 		tagUUID              uuid.UUID
 		rawName, rawType     string
+		rawDescription       string
 		rawDeviceID          *uuid.UUID
 		rawVersion           int
 		rawValue, rawQuality string
 		seq                  int64
 		writtenAt            *time.Time
 	)
-	if err := scan(&tagUUID, &rawName, &rawType, &rawDeviceID, &rawVersion, &rawValue, &rawQuality, &seq, &writtenAt); err != nil {
+	if err := scan(&tagUUID, &rawName, &rawDescription, &rawType, &rawDeviceID, &rawVersion,
+		&rawValue, &rawQuality, &seq, &writtenAt); err != nil {
 		return tagstate.TagState{}, err
 	}
 	name, err := tag.NewTagName(rawName)
@@ -348,12 +351,13 @@ func scanTagState(projectID id.ID[project.Project], scan func(...any) error) (ta
 		return tagstate.TagState{}, fmt.Errorf("cannot create tag quality: %w", err)
 	}
 	def := tagstate.Definition{
-		TagID:     id.NewID(id.IDWithUUID[tag.Tag](tagUUID)),
-		ProjectID: projectID,
-		Name:      name,
-		Type:      tagType,
-		Supplier:  supplierOf(rawDeviceID),
-		Version:   ver,
+		TagID:       id.NewID(id.IDWithUUID[tag.Tag](tagUUID)),
+		ProjectID:   projectID,
+		Name:        name,
+		Description: tag.TagDescriptionFromStorage(rawDescription),
+		Type:        tagType,
+		Supplier:    supplierOf(rawDeviceID),
+		Version:     ver,
 	}
 	return tagstate.Reconstitute(def, value, quality, tagstate.Seq(seq), writtenAt)
 }

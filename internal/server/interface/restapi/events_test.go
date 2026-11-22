@@ -298,7 +298,7 @@ func TestEventsHandlers_GetProjectEvents_TagUpdatedCarriesTagState(t *testing.T)
 	waitFor(t, time.Second, func() bool { return strings.Contains(rec.body(), ": connected") })
 
 	name, _ := tag.NewTagName("pressure")
-	aTag, err := tag.ReconstituteTag(id.NewID[tag.Tag](), mainProjectID, name, tag.TagTypeInteger, tag.NoSupplier())
+	aTag, err := tag.ReconstituteTag(id.NewID[tag.Tag](), mainProjectID, name, tag.NoTagDescription(), tag.TagTypeInteger, tag.NoSupplier())
 	if err != nil {
 		t.Fatalf("NewTag: %v", err)
 	}

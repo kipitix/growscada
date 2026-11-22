@@ -137,6 +137,50 @@ func (h SettingsHandlers) PutWidgetTypeOrder(w http.ResponseWriter, r *http.Requ
 	sendJSONResponse(w, http.StatusOK, newWidgetTypeOrderResponse(order))
 }
 
+// GetTagOrder handles GET /settings/projects/{project_id}/tag-order: the order
+// of one project's Tags the person stated, and the Version their next write
+// states (task 102). A person who never arranged this project is 200 with
+// Version 0 and no Tag, never a 404.
+func (h SettingsHandlers) GetTagOrder(w http.ResponseWriter, r *http.Request) {
+	projectID, ok := pathUUID(w, r, projectResource)
+	if !ok {
+		return
+	}
+	order, err := h.service.TagOrder(r.Context(), projectID)
+	if err != nil {
+		sendError(w, r, err)
+		return
+	}
+	sendJSONResponse(w, http.StatusOK, newTagOrderResponse(order))
+}
+
+// PutTagOrder handles PUT /settings/projects/{project_id}/tag-order: the whole
+// order of that project's Tags the client shows, stored at the Version the
+// request states (task 102). A stale Version is 409; repetitions are dropped
+// and the IDs of Tags the project no longer has are tolerated (ADR 0024).
+func (h SettingsHandlers) PutTagOrder(w http.ResponseWriter, r *http.Request) {
+	projectID, ok := pathUUID(w, r, projectResource)
+	if !ok {
+		return
+	}
+	var request apiv0.SetTagOrderRequest
+	if !decodeRequest(w, r, &request) {
+		return
+	}
+	// tag_ids is required, as scene_ids is: a client that forgets the field
+	// must not wipe the order. [] is a person who placed no Tag.
+	if request.TagIDs == nil {
+		sendProblem(w, NewBadRequest("tag_ids is required: send the whole order, [] for none", r.URL.Path))
+		return
+	}
+	order, err := h.service.SetTagOrder(r.Context(), projectID, request.Version, request.TagIDs)
+	if err != nil {
+		sendError(w, r, err)
+		return
+	}
+	sendJSONResponse(w, http.StatusOK, newTagOrderResponse(order))
+}
+
 // GetSceneOrder handles GET /settings/projects/{project_id}/scene-order: the
 // order of one project's Scenes the person stated, and the Version their next
 // write states (task 101). A person who never arranged this project is 200

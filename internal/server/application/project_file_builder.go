@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/kipitix/growscada/contract"
 	projectv0 "github.com/kipitix/growscada/contract/project/v0"
 	"github.com/kipitix/growscada/internal/server/domain/device"
 	"github.com/kipitix/growscada/internal/server/domain/draft"
@@ -200,7 +201,12 @@ func projectFileOfContent(projectID id.ID[project.Project], content draft.Conten
 }
 
 func newProjectFileTag(t tag.Tag) projectv0.TagDefinition {
-	def := projectv0.TagDefinition{ID: t.ID().UUID(), Name: t.Name().String(), Type: t.Type().String()}
+	def := projectv0.TagDefinition{
+		ID:          t.ID().UUID(),
+		Name:        t.Name().String(),
+		Description: t.Description().String(),
+		Type:        t.Type().String(),
+	}
 	if supplier := t.Supplier(); supplier.HasDevice() {
 		deviceID := supplier.DeviceID().UUID()
 		def.SupplierDeviceID = &deviceID
@@ -343,7 +349,12 @@ func canonicalJSONObject(obj projectv0.JSONObject) projectv0.JSONObject {
 
 // sameProjectFile reports whether two documents are the same configuration:
 // their canonical forms are the same bytes.
+// sameProjectFile reports whether two documents describe the same content. The
+// schema version is not content: a document of an older MINOR of the same MAJOR
+// describes the same Draft, and a saved state written before a bump is the same
+// file, so the version is left out of the comparison.
 func sameProjectFile(a, b projectv0.ProjectFile) (bool, error) {
+	a.SchemaVersion, b.SchemaVersion = contract.SchemaVersion{}, contract.SchemaVersion{}
 	left, err := json.Marshal(canonicalProjectFile(a))
 	if err != nil {
 		return false, fmt.Errorf("cannot encode the project file of %s: %w", a.ProjectID, err)

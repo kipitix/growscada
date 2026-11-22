@@ -271,6 +271,10 @@ func contentOfProjectFile(projectID id.ID[project.Project], file projectv0.Proje
 		if err != nil {
 			return draft.Content{}, err
 		}
+		description, err := tag.NewTagDescription(t.Description)
+		if err != nil {
+			return draft.Content{}, err
+		}
 		tagType, err := tag.NewTagType(t.Type)
 		if err != nil {
 			return draft.Content{}, err
@@ -279,7 +283,7 @@ func contentOfProjectFile(projectID id.ID[project.Project], file projectv0.Proje
 		if t.SupplierDeviceID != nil {
 			supplier = tag.SuppliedByDevice(id.NewID(id.IDWithUUID[device.Device](*t.SupplierDeviceID)))
 		}
-		created, err := tag.CreateTag(id.NewID(id.IDWithUUID[tag.Tag](t.ID)), projectID, name, tagType, supplier)
+		created, err := tag.CreateTag(id.NewID(id.IDWithUUID[tag.Tag](t.ID)), projectID, name, description, tagType, supplier)
 		if err != nil {
 			return draft.Content{}, err
 		}

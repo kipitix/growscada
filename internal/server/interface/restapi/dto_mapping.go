@@ -42,14 +42,16 @@ func newDraftStateResponse(state appdto.DraftState) apiv0.DraftStateResponse {
 // newTagResponse converts an app-level Tag DTO to an apiv0.TagResponse DTO.
 func newTagResponse(t appdto.Tag) apiv0.TagResponse {
 	return apiv0.TagResponse{
-		ID:        t.ID,
-		Name:      t.Name,
-		Type:      t.Type,
-		Value:     t.Value,
-		Quality:   t.Quality,
-		Version:   t.Version,
-		Seq:       t.Seq,
-		WrittenAt: writtenAt(t.WrittenAt),
+		ID:               t.ID,
+		Name:             t.Name,
+		Description:      t.Description,
+		Type:             t.Type,
+		SupplierDeviceID: t.SupplierDeviceID,
+		Value:            t.Value,
+		Quality:          t.Quality,
+		Version:          t.Version,
+		Seq:              t.Seq,
+		WrittenAt:        writtenAt(t.WrittenAt),
 	}
 }
 
@@ -57,14 +59,16 @@ func newTagResponse(t appdto.Tag) apiv0.TagResponse {
 // definition's copy included, to an apiv0.TagResponse DTO.
 func newTagStateResponse(s runtimeapp.TagState) apiv0.TagResponse {
 	return apiv0.TagResponse{
-		ID:        s.ID,
-		Name:      s.Name,
-		Type:      s.Type,
-		Value:     s.Value,
-		Quality:   s.Quality,
-		Version:   s.Version,
-		Seq:       s.Seq,
-		WrittenAt: writtenAt(s.WrittenAt),
+		ID:               s.ID,
+		Name:             s.Name,
+		Description:      s.Description,
+		Type:             s.Type,
+		SupplierDeviceID: s.SupplierDeviceID,
+		Value:            s.Value,
+		Quality:          s.Quality,
+		Version:          s.Version,
+		Seq:              s.Seq,
+		WrittenAt:        writtenAt(s.WrittenAt),
 	}
 }
 
@@ -89,7 +93,31 @@ func newUpdateTagResponse(s runtimeapp.TagState) apiv0.UpdateTagResponse {
 
 // newCreateTagInput converts an apiv0.CreateTagRequest DTO to an app-level CreateTagInput DTO.
 func newCreateTagInput(r apiv0.CreateTagRequest) appdto.CreateTagInput {
-	return appdto.CreateTagInput{Name: r.Name, Type: r.Type, Version: r.Version}
+	return appdto.CreateTagInput{
+		Name:             r.Name,
+		Description:      r.Description,
+		Type:             r.Type,
+		SupplierDeviceID: r.SupplierDeviceID,
+		Version:          r.Version,
+	}
+}
+
+// newUpdateTagDefinitionInput converts an apiv0.UpdateTagDefinitionRequest DTO
+// to an app-level UpdateTagInput DTO (task 102).
+func newUpdateTagDefinitionInput(r apiv0.UpdateTagDefinitionRequest) appdto.UpdateTagInput {
+	return appdto.UpdateTagInput{
+		Name:             r.Name,
+		Description:      r.Description,
+		Type:             r.Type,
+		SupplierDeviceID: r.SupplierDeviceID,
+		Version:          r.Version,
+	}
+}
+
+// newUpdateTagDefinitionResponse converts the Version a definition write left
+// the Draft at to its contract body.
+func newUpdateTagDefinitionResponse(t appdto.Tag) apiv0.UpdateTagDefinitionResponse {
+	return apiv0.UpdateTagDefinitionResponse{Version: t.Version}
 }
 
 // newSetTagValueInput converts an apiv0.UpdateTagRequest DTO to the Runtime
@@ -741,6 +769,12 @@ func newProjectOrderResponse(order appdto.Order) apiv0.ProjectOrderResponse {
 // (task 99).
 func newWidgetTypeOrderResponse(order appdto.Order) apiv0.WidgetTypeOrderResponse {
 	return apiv0.WidgetTypeOrderResponse{Version: order.Version, WidgetTypeIDs: order.IDs}
+}
+
+// newTagOrderResponse maps a person's order of one project's Tags to its
+// contract body, as the scene order's does (task 102).
+func newTagOrderResponse(order appdto.Order) apiv0.TagOrderResponse {
+	return apiv0.TagOrderResponse{Version: order.Version, TagIDs: order.IDs}
 }
 
 // newSceneOrderResponse maps a person's order of one project's Scenes to its

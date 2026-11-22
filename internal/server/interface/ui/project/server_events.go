@@ -71,6 +71,9 @@ func (p *Project) handleServerEvents(ctx app.Context) {
 		case targets.Scene != uuid.Nil:
 			p.loadScene(ctx, targets.Scene)
 		}
+		if targets.Devices {
+			p.loadDevices(ctx)
+		}
 		if targets.Tags {
 			p.loadTags(ctx)
 		}

@@ -12,7 +12,7 @@ import (
 
 // SchemaVersion is the version of the project format this package describes.
 // A function rather than a variable, so no importer can change it.
-func SchemaVersion() contract.SchemaVersion { return contract.SchemaVersion{Major: 0, Minor: 5} }
+func SchemaVersion() contract.SchemaVersion { return contract.SchemaVersion{Major: 0, Minor: 6} }
 
 // Header is the root of every project document: the SchemaVersion the rest
 // of the document follows, and the Project the document configures. A reader
@@ -46,11 +46,14 @@ type ProjectFile struct {
 }
 
 // TagDefinition is a Tag as the Draft defines it: its identity, its name
-// unique in the Project, its TagType and the Device that supplies its
-// values. SupplierDeviceID is nil when people write the Tag.
+// unique in the Project, its optional description, its TagType and the Device
+// that supplies its values. SupplierDeviceID is nil when people write the Tag;
+// Description is empty when the Tag has none (task 102). A document written
+// before the description reads as the empty one.
 type TagDefinition struct {
 	ID               uuid.UUID  `json:"id"`
 	Name             string     `json:"name"`
+	Description      string     `json:"description,omitempty"`
 	Type             string     `json:"type"`
 	SupplierDeviceID *uuid.UUID `json:"supplier_device_id,omitempty"`
 }

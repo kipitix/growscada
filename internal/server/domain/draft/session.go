@@ -153,6 +153,80 @@ func (s *Session) DeleteTag(ctx context.Context, tagID id.ID[tag.Tag]) (tag.Tag,
 	return found, nil
 }
 
+// UpdateTag changes a Tag's definition — its name, description, TagType and
+// supplier (task 102). The name's uniqueness and the supplier being a Device
+// of the Project are the repository's; a Tag that changed its TagType keeps the
+// PortBindings its Widgets' ports still accept and loses the rest in the same
+// change (ADR 0010), as deleting a Tag unbinds it.
+func (s *Session) UpdateTag(ctx context.Context, tagID id.ID[tag.Tag], name tag.TagName, description tag.TagDescription, tagType tag.TagType, supplier tag.Supplier) (tag.Tag, error) {
+	found, err := s.loader.Tag(ctx, tagID)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := found.Update(name, description, tagType, supplier)
+	if err != nil {
+		return nil, err
+	}
+	s.recordBefore(SnapshotOfTag(found))
+	s.recordAfter(SnapshotOfTag(updated))
+	s.recordEvents(updated.PendingEvents()...)
+	if found.Type() == updated.Type() {
+		return updated, nil
+	}
+	if err := s.unbindRejectedType(ctx, tagID, tagType); err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
+// unbindRejectedType removes, from every Scene of the Project, the bindings of
+// tagID that its new TagType breaks (ADR 0010, task 102). A widget type that is
+// no longer imported is skipped: its binding is already invalid, and another
+// reconciliation removes it, never a rename of the Tag.
+func (s *Session) unbindRejectedType(ctx context.Context, tagID id.ID[tag.Tag], tagType tag.TagType) error {
+	scenes, err := s.loader.Scenes(ctx)
+	if err != nil {
+		return err
+	}
+	types := map[id.ID[library.WidgetType]]library.WidgetTypeCopy{}
+	for _, sc := range scenes {
+		current := sc
+		for _, w := range sc.Widgets() {
+			if !bindsTag(w, tagID) {
+				continue
+			}
+			wt, ok := types[w.TypeID()]
+			if !ok {
+				wt, err = s.loader.ImportedWidgetType(ctx, w.TypeID())
+				if err != nil {
+					continue
+				}
+				types[w.TypeID()] = wt
+			}
+			reconciled, changed := current.UnbindTagAfterTypeChange(tagID, tagType, wt)
+			if changed {
+				current = reconciled
+			}
+		}
+		if sameSceneWidgets(sc, current) {
+			continue
+		}
+		s.recordWidgetChanges(sc, current)
+		s.recordEvents(current.PendingEvents()...)
+	}
+	return nil
+}
+
+// bindsTag reports whether the widget binds the Tag.
+func bindsTag(w scene.Widget, tagID id.ID[tag.Tag]) bool {
+	for _, b := range w.PortBindings() {
+		if b.TagID() == tagID {
+			return true
+		}
+	}
+	return false
+}
+
 // CreateScene records a new Scene.
 func (s *Session) CreateScene(_ context.Context, aScene scene.Scene) scene.Scene {
 	s.recordAfter(SnapshotOfScene(aScene))

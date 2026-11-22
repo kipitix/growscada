@@ -57,6 +57,16 @@ func sceneOrderKey(projectID uuid.UUID) settingsKey {
 	}
 }
 
+// tagOrderKey names the order of the Tags of one project (task 102), as
+// sceneOrderKey names its Scenes.
+func tagOrderKey(projectID uuid.UUID) settingsKey {
+	return settingsKey{
+		name:   "tag_order:" + projectID.String(),
+		encode: encodeTagOrder,
+		decode: decodeTagOrder,
+	}
+}
+
 // userSettingsRepositoryPostgres keeps public.user_settings: one row per
 // person, Organization and key. It writes no outbox row: a setting records no
 // event (ADR 0008, ADR 0024).
@@ -143,6 +153,27 @@ func (r userSettingsRepositoryPostgres) SaveSceneOrder(
 	projectID uuid.UUID,
 ) (settings.Settings, error) {
 	return r.save(ctx, s, sceneOrderKey(projectID))
+}
+
+// FindTagOrder returns the order of the Tags of one project of owner in org
+// (see settings.Repository, task 102).
+func (r userSettingsRepositoryPostgres) FindTagOrder(
+	ctx context.Context,
+	owner id.ID[settings.User],
+	org id.ID[organization.Organization],
+	projectID uuid.UUID,
+) (settings.Settings, bool, error) {
+	return r.find(ctx, owner, org, tagOrderKey(projectID))
+}
+
+// SaveTagOrder writes the order of the Tags of one project (see
+// settings.Repository).
+func (r userSettingsRepositoryPostgres) SaveTagOrder(
+	ctx context.Context,
+	s settings.Settings,
+	projectID uuid.UUID,
+) (settings.Settings, error) {
+	return r.save(ctx, s, tagOrderKey(projectID))
 }
 
 // find reads the row of one setting of owner in org.

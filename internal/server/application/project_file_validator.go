@@ -271,6 +271,9 @@ func validateProjectFileShape(file projectv0.ProjectFile, problems *fileProblems
 		if _, err := tag.NewTagName(t.Name); err != nil {
 			problems.add(path+".name", "%s", err)
 		}
+		if _, err := tag.NewTagDescription(t.Description); err != nil {
+			problems.add(path+".description", "%s", err)
+		}
 		if _, ok := tagNames[t.Name]; ok && t.Name != "" {
 			problems.add(path+".name", "the name %q appears more than once", t.Name)
 		}

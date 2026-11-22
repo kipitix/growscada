@@ -11,9 +11,13 @@ import (
 // Draft, with its state, from the Runtime node (ADR 0011). Fields have no
 // JSON tags — serialization is handled at the interface layer.
 type Tag struct {
-	ID   uuid.UUID
-	Name string
-	Type string
+	ID          uuid.UUID
+	Name        string
+	Description string
+	Type        string
+	// SupplierDeviceID is the Device that supplies the Tag's values; nil when
+	// people write the Tag (task 102).
+	SupplierDeviceID *uuid.UUID
 	// Version is the Tag definition's.
 	Version int
 	Value   string
@@ -28,11 +32,25 @@ type Tag struct {
 
 // CreateTagInput holds the input data for creating a tag: its definition and
 // the Version of the Draft the client saw. Its state starts as its TagType's
-// zero value with Quality bad.
+// zero value with Quality bad. A nil SupplierDeviceID means people write the
+// Tag.
 type CreateTagInput struct {
-	Name    string
-	Type    string
-	Version int
+	Name             string
+	Description      string
+	Type             string
+	SupplierDeviceID *uuid.UUID
+	Version          int
+}
+
+// UpdateTagInput holds the input data for changing a tag's definition — its
+// name, description, type and supplier — and the Version of the Draft the
+// client saw (task 102). A nil SupplierDeviceID means people write the Tag.
+type UpdateTagInput struct {
+	Name             string
+	Description      string
+	Type             string
+	SupplierDeviceID *uuid.UUID
+	Version          int
 }
 
 // TagState is a Tag's state as the Runtime node holds it (RuntimeNode).
@@ -56,14 +74,20 @@ func InitialTagState(aTag tag.Tag) TagState {
 
 // NewTag creates a Tag DTO from the tag.Tag domain aggregate and its state.
 func NewTag(aTag tag.Tag, aState TagState, version int) Tag {
-	return Tag{
-		ID:        aTag.ID().UUID(),
-		Name:      aTag.Name().String(),
-		Type:      aTag.Type().String(),
-		Version:   version,
-		Value:     aState.Value,
-		Quality:   aState.Quality,
-		Seq:       aState.Seq,
-		WrittenAt: aState.WrittenAt,
+	dto := Tag{
+		ID:          aTag.ID().UUID(),
+		Name:        aTag.Name().String(),
+		Description: aTag.Description().String(),
+		Type:        aTag.Type().String(),
+		Version:     version,
+		Value:       aState.Value,
+		Quality:     aState.Quality,
+		Seq:         aState.Seq,
+		WrittenAt:   aState.WrittenAt,
 	}
+	if supplier := aTag.Supplier(); supplier.HasDevice() {
+		deviceID := supplier.DeviceID().UUID()
+		dto.SupplierDeviceID = &deviceID
+	}
+	return dto
 }

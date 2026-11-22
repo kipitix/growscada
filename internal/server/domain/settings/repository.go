@@ -65,4 +65,16 @@ type Repository interface {
 	// leaves its row behind, and that is harmless: the order is a view, never
 	// an invariant (ADR 0024).
 	SaveSceneOrder(ctx context.Context, s Settings, projectID uuid.UUID) (Settings, error)
+
+	// FindTagOrder returns the order of the Tags of the project projectID that
+	// owner sees in org (task 102). ok is false when the person never arranged
+	// that project: the key names the project, so every project has its own
+	// row and its own Version.
+	FindTagOrder(ctx context.Context, owner id.ID[User], org id.ID[organization.Organization], projectID uuid.UUID) (Settings, bool, error)
+
+	// SaveTagOrder writes the order of the Tags of the project projectID, with
+	// the guarantees of SaveLibraryOrder. A project deleted elsewhere leaves
+	// its row behind, and that is harmless: the order is a view, never an
+	// invariant (ADR 0024).
+	SaveTagOrder(ctx context.Context, s Settings, projectID uuid.UUID) (Settings, error)
 }

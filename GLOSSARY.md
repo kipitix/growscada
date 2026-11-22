@@ -11,7 +11,7 @@ The atomic process variable — an identifier, name, type, current value, and qu
 _Avoid_: variable, point, signal
 
 **Tag definition**:
-A Tag's name, TagType and supplier: configuration, part of the Draft and of a Deployment.
+A Tag's name, optional description, TagType and supplier: configuration, part of the Draft and of a Deployment. A change of it is one Draft write, `tag_definition_updated`.
 _Avoid_: tag config, tag metadata
 
 **Supplier**:

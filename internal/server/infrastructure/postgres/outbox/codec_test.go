@@ -48,6 +48,7 @@ func sampleEvents(t *testing.T) []event.Event {
 	labelID := id.NewID[label.Label]()
 	return []event.Event{
 		tag.NewTagCreatedEvent(tagID, projectID, ts),
+		tag.NewTagDefinitionUpdatedEvent(tagID, projectID, ts),
 		tag.NewTagDeletedEvent(tagID, projectID, ts),
 		library.NewWidgetTypeCreatedEvent(wtID, libraryID, ts),
 		library.NewWidgetTypeUpdatedEvent(wtID, libraryID, ts),

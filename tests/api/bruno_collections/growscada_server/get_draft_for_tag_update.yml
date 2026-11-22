@@ -1,0 +1,36 @@
+info:
+  name: get the draft before a tag edit
+  type: http
+  seq: 2040
+
+http:
+  method: GET
+  url: http://{{API_SERVER}}/api/v0/projects/{{PROJECT_ID}}/draft
+  auth: inherit
+
+docs: |
+  The Version of the project's Draft, which the tag write below states: the
+  definition is content of the Draft, so a write of it states the Version the
+  client saw (task 102; ADR 0016).
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '200'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.body.version'
+      operator: gt
+      value: '0'
+
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("TAG_UPDATE_DRAFT_VERSION", res.body.version)
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

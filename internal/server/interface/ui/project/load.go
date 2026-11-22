@@ -474,14 +474,42 @@ func (p *Project) loadTags(ctx app.Context) {
 // (uiutil.Versions.KnownAfter), so the selection stays and the next list
 // shows it (task 61).
 func (p *Project) setTags(ctx app.Context, mark tagstate.Mark, tagMark, draftMark uiutil.Mark, tags []apiv0.TagResponse) {
+	old, hadOld := p.findTag(p.selectedTagID)
 	p.tags = p.tags.Merge(mark, tags)
 	for _, found := range tags {
 		p.observeDraftVersion(draftMark, found.Version)
+	}
+	// The Tag form follows the definition the list holds; a field the person
+	// changed since the previous list keeps their text (task 102).
+	if current, ok := p.tags.Find(p.selectedTagID); ok {
+		if hadOld {
+			p.mergeTagEditingFields(old, current)
+		} else {
+			p.tagEdit = tagEditFieldsOf(current)
+		}
 	}
 	if _, ok := p.tags.Find(p.selectedTagID); ok || p.selectedTagID == uuid.Nil ||
 		p.tagVersions.KnownAfter(tagMark, p.selectedTagID) {
 		return
 	}
 	p.selectedTagID = uuid.Nil
+	p.tagEdit = tagEditFields{}
 	uiutil.StoreID(ctx, p.selectionKey(tagIDKey), uuid.Nil)
+}
+
+// loadDevices reads the Devices of the project: the choices of a Tag's
+// supplier (task 102). The Project mode had no Devices page when it was added,
+// so this is the one read of them here.
+func (p *Project) loadDevices(ctx app.Context) {
+	if p.content == nil {
+		p.devices = nil
+		return
+	}
+	uiutil.LoadOfProject(p.compoCtx, &p.devicesReloader, p.projectContent,
+		func(c context.Context, pc *apiclient.ProjectClient) ([]apiv0.DeviceResponse, error) {
+			return pc.ListDevices(c)
+		},
+		func(ctx app.Context, devices []apiv0.DeviceResponse) {
+			p.devices = devices
+		}, p.loadDevices)
 }

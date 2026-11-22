@@ -64,6 +64,17 @@ type SettingsService interface {
 	// has is tolerated: the order is a view of the list, never an invariant
 	// about it (ADR 0024).
 	SetSceneOrder(ctx context.Context, projectID uuid.UUID, version int, sceneIDs []uuid.UUID) (appdto.Order, error)
+
+	// TagOrder is the order of the Tags of one project the person stated,
+	// empty at Version 0 when they never arranged it (task 102). The key names
+	// the project, so every project has its own order and its own Version.
+	TagOrder(ctx context.Context, projectID uuid.UUID) (appdto.Order, error)
+
+	// SetTagOrder stores the whole order of one project's Tags, with the
+	// guarantees of SetLibraryOrder. An ID of a Tag the project no longer has
+	// is tolerated: the order is a view of the list, never an invariant about
+	// it (ADR 0024).
+	SetTagOrder(ctx context.Context, projectID uuid.UUID, version int, tagIDs []uuid.UUID) (appdto.Order, error)
 }
 
 // orderReader reads the settings of one person for one key; orderWriter writes
@@ -125,6 +136,28 @@ func (s settingsServiceImpl) SceneOrder(ctx context.Context, projectID uuid.UUID
 func (s settingsServiceImpl) SetSceneOrder(ctx context.Context, projectID uuid.UUID, version int, sceneIDs []uuid.UUID) (appdto.Order, error) {
 	read, write := s.sceneOrder(projectID)
 	return s.setOrder(ctx, version, sceneIDs, read, write)
+}
+
+func (s settingsServiceImpl) TagOrder(ctx context.Context, projectID uuid.UUID) (appdto.Order, error) {
+	read, _ := s.tagOrder(projectID)
+	return s.order(ctx, read)
+}
+
+func (s settingsServiceImpl) SetTagOrder(ctx context.Context, projectID uuid.UUID, version int, tagIDs []uuid.UUID) (appdto.Order, error) {
+	read, write := s.tagOrder(projectID)
+	return s.setOrder(ctx, version, tagIDs, read, write)
+}
+
+// tagOrder binds the repository's methods of one project's Tag order to the
+// key of that project, as sceneOrder does for its Scenes (task 102).
+func (s settingsServiceImpl) tagOrder(projectID uuid.UUID) (orderReader, orderWriter) {
+	read := func(ctx context.Context, owner id.ID[settings.User], org id.ID[organization.Organization]) (settings.Settings, bool, error) {
+		return s.repository.FindTagOrder(ctx, owner, org, projectID)
+	}
+	write := func(ctx context.Context, st settings.Settings) (settings.Settings, error) {
+		return s.repository.SaveTagOrder(ctx, st, projectID)
+	}
+	return read, write
 }
 
 // sceneOrder binds the repository's methods of one project's order to the key

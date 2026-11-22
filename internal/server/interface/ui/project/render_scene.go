@@ -469,7 +469,7 @@ func (p *Project) renderWidget(w apiv0.WidgetResponse, textMuted string) app.UI 
 	scope := wid.String() // go-app event scope
 	isSelected := p.isWidgetSelected(wid)
 	// The anchor, rotation and resize handles belong to the one Widget the
-	// Widget properties page edits: a group has none (task 40).
+	// Properties page edits: a group has none (task 40).
 	_, single := p.singleSelected()
 
 	// Local pixel position of the origin anchor within the widget.
@@ -477,14 +477,7 @@ func (p *Project) renderWidget(w apiv0.WidgetResponse, textMuted string) app.UI 
 	oy := w.Origin.Y * float64(w.Size.Height)
 
 	// ── Widget content: iframe preview + transparent drag overlay ───────────
-	wt, wtOk := p.widgetTypeByID(w.TypeID)
-	var srcdoc string
-	if wtOk {
-		srcdoc = uiutil.BuildSrcdoc(wt.HtmlTemplate, wt.Script, uiutil.PreviewInputs(p.simInputs[wid], wt.InputPorts), wt.InputPorts, uiutil.SceneWidgetBackground)
-	} else {
-		// Type not loaded yet or deleted — show widget name as a text fallback.
-		srcdoc = uiutil.BuildSrcdoc(uiutil.WidgetNamePlaceholder(w.Name, textMuted), "", nil, nil, uiutil.SceneWidgetBackground)
-	}
+	srcdoc := p.widgetSrcdoc(w, textMuted)
 
 	content := app.Div().
 		Style("position", "absolute").

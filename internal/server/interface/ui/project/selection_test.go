@@ -171,11 +171,11 @@ func TestDeleteWidget_RemovesOnlyThatWidgetFromTheSelection(t *testing.T) {
 	}
 }
 
-func TestWidgetPropertiesPage_SeveralSelectedShowsTheSummary(t *testing.T) {
+func TestPropertiesPage_SeveralSelectedShowsTheSummary(t *testing.T) {
 	f, _, ids := selectionFixture(t, 2)
 	f.p.selectAllWidgets(f.p.compoCtx)
 
-	html := app.HTMLString(f.p.renderWidgetPropertiesPage())
+	html := app.HTMLString(f.p.renderPropertiesPage())
 	if !contains(html, "2 widgets selected") {
 		t.Errorf("the summary is missing: %s", html)
 	}
@@ -189,22 +189,22 @@ func TestWidgetPropertiesPage_SeveralSelectedShowsTheSummary(t *testing.T) {
 	}
 
 	f.p.selectOnly(f.p.compoCtx, ids[0])
-	if !contains(app.HTMLString(f.p.renderWidgetPropertiesPage()), `data-widget-danger="1"`) {
+	if !contains(app.HTMLString(f.p.renderPropertiesPage()), `data-widget-danger="1"`) {
 		t.Error("the single selection has no editors")
 	}
 }
 
-func TestWidgetPropertiesPage_NoSelectionAsksForOne(t *testing.T) {
+func TestPropertiesPage_NoSelectionShowsTheScene(t *testing.T) {
 	f, _, _ := selectionFixture(t, 1)
 	f.p.clearWidgetSelection(f.p.compoCtx)
 
-	html := app.HTMLString(f.p.renderWidgetPropertiesPage())
+	html := app.HTMLString(f.p.renderPropertiesPage())
 	if contains(html, `data-widget-danger`) {
 		t.Errorf("no selection shows widget editors: %s", html)
 	}
-	if !contains(html, "Select a Widget on the canvas") ||
-		!contains(html, `data-widget-properties-page`) {
-		t.Errorf("no selection does not say what to do: %s", html)
+	if !contains(html, "Background HTML") ||
+		!contains(html, `data-scene-properties-page`) {
+		t.Errorf("no selection does not show the Scene's fields: %s", html)
 	}
 }
 

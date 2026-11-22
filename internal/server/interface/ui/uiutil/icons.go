@@ -37,7 +37,6 @@ const (
 	iconCanvasSVG      = `<svg data-icon="canvas" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M4 9h16"/><path d="M9 4v16"/></svg>`
 	iconPaletteSVG     = `<svg data-icon="palette" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>`
 	iconScenePropsSVG  = `<svg data-icon="scene-properties" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8"/><circle cx="15" cy="6" r="2"/><path d="M18 6h2"/><path d="M4 12h2"/><circle cx="9" cy="12" r="2"/><path d="M12 12h8"/><path d="M4 18h12"/><circle cx="19" cy="18" r="2"/></svg>`
-	iconWidgetPropsSVG = `<svg data-icon="widget-properties" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="12" height="14" rx="1"/><path d="M14 13l7 3-3 1-1 3-3-7z"/></svg>`
 )
 
 // IconBack is the way back to a mode's selection page.
@@ -110,9 +109,8 @@ func IconInputData() app.UI { return app.Raw(iconInputDataSVG) }
 
 // The icons of the pages of a Scene (task 101), as the WidgetType's screens
 // have theirs: a grid for the canvas, four shapes for the palette of the
-// WidgetTypes, sliders for the Scene's fields and a selected Widget for the
-// Widget's properties.
-func IconCanvas() app.UI           { return app.Raw(iconCanvasSVG) }
-func IconPalette() app.UI          { return app.Raw(iconPaletteSVG) }
-func IconSceneProperties() app.UI  { return app.Raw(iconScenePropsSVG) }
-func IconWidgetProperties() app.UI { return app.Raw(iconWidgetPropsSVG) }
+// WidgetTypes and sliders for the Properties of the Scene or of the Widget
+// selected.
+func IconCanvas() app.UI          { return app.Raw(iconCanvasSVG) }
+func IconPalette() app.UI         { return app.Raw(iconPaletteSVG) }
+func IconSceneProperties() app.UI { return app.Raw(iconScenePropsSVG) }

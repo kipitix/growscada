@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 
@@ -820,5 +821,151 @@ func TestPatchTagValue_InvalidInput_Returns400(t *testing.T) {
 
 			assertBadRequest(t, rec)
 		})
+	}
+}
+
+// --- PUT /api/v0/projects/{project_id}/tags/{tag_id} ---
+
+func TestPutTag_ChangesTheDefinition(t *testing.T) {
+	cleanTags(t)
+	created, err := newServices().tags.CreateTag(context.Background(), mainProject, appdto.CreateTagInput{
+		Name: "speed", Description: "before", Type: "integer", Version: testDraftVersion(t, mainProject)})
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	router := newRouter()
+
+	rec := callAs(t, router, http.MethodPut, mainPath+"/tags/"+created.ID.String(), apiv0.UpdateTagDefinitionRequest{
+		Name: "speed-2", Description: "after", Type: "boolean", Version: created.Version}, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var updated apiv0.UpdateTagDefinitionResponse
+	if err := json.NewDecoder(rec.Body).Decode(&updated); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if updated.Version <= created.Version {
+		t.Errorf("the Draft Version did not rise: %d, then %d", created.Version, updated.Version)
+	}
+
+	rec = callAs(t, router, http.MethodGet, mainPath+"/tags/"+created.ID.String(), nil, "")
+	var stored apiv0.TagResponse
+	if err := json.NewDecoder(rec.Body).Decode(&stored); err != nil {
+		t.Fatalf("decode tag: %v", err)
+	}
+	if stored.Name != "speed-2" || stored.Description != "after" || stored.Type != "boolean" {
+		t.Errorf("the stored definition: %+v", stored)
+	}
+}
+
+func TestPutTag_StaleVersion_Returns409(t *testing.T) {
+	cleanTags(t)
+	created, err := newServices().tags.CreateTag(context.Background(), mainProject, appdto.CreateTagInput{
+		Name: "speed", Type: "integer", Version: testDraftVersion(t, mainProject)})
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	router := newRouter()
+	if rec := callAs(t, router, http.MethodPut, mainPath+"/tags/"+created.ID.String(), apiv0.UpdateTagDefinitionRequest{
+		Name: "speed-2", Type: "integer", Version: created.Version}, ""); rec.Code != http.StatusOK {
+		t.Fatalf("the first write: %d: %s", rec.Code, rec.Body.String())
+	}
+	rec := callAs(t, router, http.MethodPut, mainPath+"/tags/"+created.ID.String(), apiv0.UpdateTagDefinitionRequest{
+		Name: "speed-3", Type: "integer", Version: created.Version}, "")
+	if rec.Code != http.StatusConflict {
+		t.Errorf("a stale version: %d, want 409: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestPutTag_InvalidDescription_Returns400(t *testing.T) {
+	cleanTags(t)
+	created, err := newServices().tags.CreateTag(context.Background(), mainProject, appdto.CreateTagInput{
+		Name: "speed", Type: "integer", Version: testDraftVersion(t, mainProject)})
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	rec := callAs(t, newRouter(), http.MethodPut, mainPath+"/tags/"+created.ID.String(), apiv0.UpdateTagDefinitionRequest{
+		Name: "speed", Description: strings.Repeat("x", 501), Type: "integer", Version: created.Version}, "")
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("a too long description: %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestPutTag_UnknownTag_Returns404(t *testing.T) {
+	cleanTags(t)
+	rec := callAs(t, newRouter(), http.MethodPut, mainPath+"/tags/"+uuid.NewString(), apiv0.UpdateTagDefinitionRequest{
+		Name: "speed", Type: "integer"}, "")
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("an unknown tag: %d, want 404: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestPutTag_SetsTheSupplier(t *testing.T) {
+	cleanTags(t)
+	router := newRouter()
+	device := createDeviceRest(t, router, "supplier-"+uuid.NewString()[:8])
+	created, err := newServices().tags.CreateTag(context.Background(), mainProject, appdto.CreateTagInput{
+		Name: "speed", Type: "integer", Version: testDraftVersion(t, mainProject)})
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	rec := callAs(t, router, http.MethodPut, mainPath+"/tags/"+created.ID.String(), apiv0.UpdateTagDefinitionRequest{
+		Name: "speed", Type: "integer", SupplierDeviceID: &device.ID, Version: created.Version}, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = callAs(t, router, http.MethodGet, mainPath+"/tags/"+created.ID.String(), nil, "")
+	var stored apiv0.TagResponse
+	if err := json.NewDecoder(rec.Body).Decode(&stored); err != nil {
+		t.Fatalf("decode tag: %v", err)
+	}
+	if stored.SupplierDeviceID == nil || *stored.SupplierDeviceID != device.ID {
+		t.Errorf("supplier = %v, want %s", stored.SupplierDeviceID, device.ID)
+	}
+}
+
+// --- GET/PUT /api/v0/settings/projects/{project_id}/tag-order ---
+
+func TestTagOrder_GetPutAndConflict(t *testing.T) {
+	router := newRouter()
+	path := apiv0.PathPrefix + apiv0.TagOrderPath(mainProject.String())
+
+	rec := callAs(t, router, http.MethodGet, path, nil, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET: %d: %s", rec.Code, rec.Body.String())
+	}
+	var empty apiv0.TagOrderResponse
+	if err := json.NewDecoder(rec.Body).Decode(&empty); err != nil {
+		t.Fatalf("decode the order: %v", err)
+	}
+	if empty.Version != 0 || len(empty.TagIDs) != 0 {
+		t.Fatalf("a person who never arranged the project: %+v", empty)
+	}
+
+	rec = callAs(t, router, http.MethodPut, path, apiv0.SetTagOrderRequest{
+		Version: 0, TagIDs: []uuid.UUID{uuid.MustParse("6ba7b815-9dad-11d1-80b4-00c04fd430c8")}}, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT: %d: %s", rec.Code, rec.Body.String())
+	}
+	var saved apiv0.TagOrderResponse
+	if err := json.NewDecoder(rec.Body).Decode(&saved); err != nil {
+		t.Fatalf("decode the stored order: %v", err)
+	}
+	if saved.Version != 1 || len(saved.TagIDs) != 1 {
+		t.Errorf("the stored order: %+v", saved)
+	}
+
+	rec = callAs(t, router, http.MethodPut, path, apiv0.SetTagOrderRequest{
+		Version: 0, TagIDs: []uuid.UUID{uuid.MustParse("6ba7b818-9dad-11d1-80b4-00c04fd430c8")}}, "")
+	if rec.Code != http.StatusConflict {
+		t.Errorf("a stale version: %d, want 409: %s", rec.Code, rec.Body.String())
+	}
+
+	// A body without tag_ids is a client error, not an empty order.
+	rec = callAs(t, router, http.MethodPut, path, struct {
+		Version int `json:"version"`
+	}{Version: 1}, "")
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("a body without tag_ids: %d, want 400: %s", rec.Code, rec.Body.String())
 	}
 }

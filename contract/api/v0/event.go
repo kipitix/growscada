@@ -56,24 +56,25 @@ type Event struct {
 
 // The types of Event: the names the event stream publishes (ADR 0009).
 const (
-	EventSystemReady        = "system_ready"
-	EventTagCreated         = "tag_created"
-	EventTagUpdated         = "tag_updated"
-	EventTagDeleted         = "tag_deleted"
-	EventWidgetTypeCreated  = "widget_type_created"
-	EventWidgetTypeUpdated  = "widget_type_updated"
-	EventWidgetTypeDeleted  = "widget_type_deleted"
-	EventWidgetCreated      = "widget_created"
-	EventWidgetUpdated      = "widget_updated"
-	EventWidgetDeleted      = "widget_deleted"
-	EventSceneCreated       = "scene_created"
-	EventSceneUpdated       = "scene_updated"
-	EventSceneDeleted       = "scene_deleted"
-	EventClientConnected    = "client_connected"
-	EventClientDisconnected = "client_disconnected"
-	EventProjectCreated     = "project_created"
-	EventProjectUpdated     = "project_updated"
-	EventProjectDeleted     = "project_deleted"
+	EventSystemReady          = "system_ready"
+	EventTagCreated           = "tag_created"
+	EventTagUpdated           = "tag_updated"
+	EventTagDeleted           = "tag_deleted"
+	EventTagDefinitionUpdated = "tag_definition_updated"
+	EventWidgetTypeCreated    = "widget_type_created"
+	EventWidgetTypeUpdated    = "widget_type_updated"
+	EventWidgetTypeDeleted    = "widget_type_deleted"
+	EventWidgetCreated        = "widget_created"
+	EventWidgetUpdated        = "widget_updated"
+	EventWidgetDeleted        = "widget_deleted"
+	EventSceneCreated         = "scene_created"
+	EventSceneUpdated         = "scene_updated"
+	EventSceneDeleted         = "scene_deleted"
+	EventClientConnected      = "client_connected"
+	EventClientDisconnected   = "client_disconnected"
+	EventProjectCreated       = "project_created"
+	EventProjectUpdated       = "project_updated"
+	EventProjectDeleted       = "project_deleted"
 
 	EventLibraryCreated       = "library_created"
 	EventLibraryUpdated       = "library_updated"
@@ -111,7 +112,7 @@ const (
 func EventTypes() []string {
 	return []string{
 		EventSystemReady,
-		EventTagCreated, EventTagUpdated, EventTagDeleted,
+		EventTagCreated, EventTagUpdated, EventTagDeleted, EventTagDefinitionUpdated,
 		EventWidgetTypeCreated, EventWidgetTypeUpdated, EventWidgetTypeDeleted,
 		EventWidgetCreated, EventWidgetUpdated, EventWidgetDeleted,
 		EventSceneCreated, EventSceneUpdated, EventSceneDeleted,

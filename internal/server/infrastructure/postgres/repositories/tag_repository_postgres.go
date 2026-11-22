@@ -39,7 +39,7 @@ func (r tagRepositoryPostgresImpl) NextID() id.ID[tag.Tag] {
 
 func (r tagRepositoryPostgresImpl) FindByID(ctx context.Context, tagID id.ID[tag.Tag]) (tag.Tag, error) {
 	found, err := r.scanTag(r.db.QueryRowContext(ctx,
-		`SELECT id, name, type, device_id FROM engineering.tags WHERE id = $1 AND project_id = $2`,
+		`SELECT id, name, description, type, device_id FROM engineering.tags WHERE id = $1 AND project_id = $2`,
 		tagID.UUID(), r.project.UUID(),
 	))
 	if errors.Is(err, tag.ErrTagNotFound) {
@@ -85,22 +85,23 @@ func (r tagRepositoryPostgresImpl) FindTypesByIDs(ctx context.Context, tagIDs []
 
 func (r tagRepositoryPostgresImpl) FindByName(ctx context.Context, aName tag.TagName) (tag.Tag, error) {
 	return r.scanTag(r.db.QueryRowContext(ctx,
-		`SELECT id, name, type, device_id FROM engineering.tags WHERE name = $1 AND project_id = $2`,
+		`SELECT id, name, description, type, device_id FROM engineering.tags WHERE name = $1 AND project_id = $2`,
 		aName.String(), r.project.UUID(),
 	))
 }
 
-// scanTag reads a single `id, name, type, device_id` row; no row is
-// tag.ErrTagNotFound.
+// scanTag reads a single `id, name, description, type, device_id` row; no row
+// is tag.ErrTagNotFound.
 func (r tagRepositoryPostgresImpl) scanTag(row *sql.Row) (tag.Tag, error) {
 	var (
-		tagUUID  uuid.UUID
-		name     string
-		tagType  string
-		deviceID *uuid.UUID
+		tagUUID     uuid.UUID
+		name        string
+		description string
+		tagType     string
+		deviceID    *uuid.UUID
 	)
 
-	err := row.Scan(&tagUUID, &name, &tagType, &deviceID)
+	err := row.Scan(&tagUUID, &name, &description, &tagType, &deviceID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, tag.ErrTagNotFound
@@ -108,19 +109,19 @@ func (r tagRepositoryPostgresImpl) scanTag(row *sql.Row) (tag.Tag, error) {
 		return nil, fmt.Errorf("error scanning tag: %w", err)
 	}
 
-	return r.reconstruct(tagUUID, name, tagType, deviceID)
+	return r.reconstruct(tagUUID, name, description, tagType, deviceID)
 }
 
 func (r tagRepositoryPostgresImpl) FindAll(ctx context.Context) ([]tag.Tag, error) {
 	return r.readTags(ctx,
-		`SELECT id, name, type, device_id FROM engineering.tags WHERE project_id = $1 ORDER BY name`,
+		`SELECT id, name, description, type, device_id FROM engineering.tags WHERE project_id = $1 ORDER BY name`,
 		r.project.UUID(),
 	)
 }
 
 func (r tagRepositoryPostgresImpl) FindAllInLiveProject(ctx context.Context, orgID id.ID[organization.Organization]) ([]tag.Tag, error) {
 	return r.readTags(ctx,
-		`SELECT t.id, t.name, t.type, t.device_id
+		`SELECT t.id, t.name, t.description, t.type, t.device_id
 		 FROM engineering.tags t JOIN projects p ON p.id = t.project_id
 		 WHERE t.project_id = $1 AND p.deleted_at IS NULL AND p.organization_id = $2
 		 ORDER BY t.name`,
@@ -139,15 +140,16 @@ func (r tagRepositoryPostgresImpl) readTags(ctx context.Context, query string, a
 	var tags []tag.Tag
 	for rows.Next() {
 		var (
-			tagUUID   uuid.UUID
-			tagName   string
-			tagType   string
-			tagDevice *uuid.UUID
+			tagUUID     uuid.UUID
+			tagName     string
+			description string
+			tagType     string
+			tagDevice   *uuid.UUID
 		)
-		if err := rows.Scan(&tagUUID, &tagName, &tagType, &tagDevice); err != nil {
+		if err := rows.Scan(&tagUUID, &tagName, &description, &tagType, &tagDevice); err != nil {
 			return nil, fmt.Errorf("error scanning tag: %w", err)
 		}
-		t, err := r.reconstruct(tagUUID, tagName, tagType, tagDevice)
+		t, err := r.reconstruct(tagUUID, tagName, description, tagType, tagDevice)
 		if err != nil {
 			return nil, err
 		}
@@ -159,7 +161,7 @@ func (r tagRepositoryPostgresImpl) readTags(ctx context.Context, query string, a
 	return tags, nil
 }
 
-func (r tagRepositoryPostgresImpl) reconstruct(aTagUUID uuid.UUID, aName, aTagType string, aDeviceID *uuid.UUID) (tag.Tag, error) {
+func (r tagRepositoryPostgresImpl) reconstruct(aTagUUID uuid.UUID, aName, aDescription, aTagType string, aDeviceID *uuid.UUID) (tag.Tag, error) {
 	newID := id.NewID(id.IDWithUUID[tag.Tag](aTagUUID))
 
 	newName, err := tag.NewTagName(aName)
@@ -172,7 +174,7 @@ func (r tagRepositoryPostgresImpl) reconstruct(aTagUUID uuid.UUID, aName, aTagTy
 		return nil, fmt.Errorf("cannot create tag type: %w", err)
 	}
 
-	return tag.ReconstituteTag(newID, r.project, newName, newType, supplierOf(aDeviceID))
+	return tag.ReconstituteTag(newID, r.project, newName, tag.TagDescriptionFromStorage(aDescription), newType, supplierOf(aDeviceID))
 }
 
 // supplierOf turns the stored device_id of a Tag (NULL when people supply it)

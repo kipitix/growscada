@@ -1,5 +1,55 @@
 # growscada [CHANGELOG](https://keepachangelog.com/en/1.1.0/)
 
+## [0.0.137] - 2026-11-22
+
+### Changed
+
+- **Одна кнопка «назад» на телефоне** (задачи 102, 103)
+  - у страниц Tag properties и подробностей импортируемой библиотеки убрана своя стрелка «назад»; на телефоне работает кнопка назад главной панели: она закрывает подробности до списка, а второе нажатие — страницу до сцен (на десктопе, где обе части видны, — сразу до сцен)
+  - её подсказка называет закрываемый уровень: «Back to the tags», «Back to the libraries», иначе «Back to the scenes»
+  - тесты обновлены: `TestScreens_TagsPhoneShowsTheListThenTheDetails`, `TestImportsPage_PhoneShowsTheListThenTheDetails`
+
+## [0.0.136] - 2026-11-22
+
+### Changed
+
+- **Страница импорта библиотек — две части, как у остальных списков** (задача 103)
+  - слева — список **всех** библиотек сервера, а не только импортированных: у импортированной синяя точка (как жёлтая точка сохранений, только синяя) и подпись `saved state #N`, у остальной — `not imported`
+  - справа — подробности выбранной библиотеки: состояние импорта с названием сохранения, автором и метками, сохранения с фильтром по метке и кнопками **Import**/**Switch** (с превью последствий: виджеты без типа не дают менять импорт, сломанные привязки подтверждаются), и **Remove from imports** для импортированной
+  - строки списка переставляются — тем же личным порядком библиотек (`library_order`), что и на странице выбора (ADR 0024)
+  - на телефоне список и подробности — разные страницы с `← Libraries`, на десктопе — рядом
+  - окно **Import libraries…** убрано: страница сама выбирает библиотеку
+  - тесты: `TestImportsPage_ArrangesTheLibraries`, `TestImportsPage_ShowsAImportedLibraryWithADot`, `TestImportsPage_PhoneShowsTheListThenTheDetails`; обновлены тесты страницы и переключения экранов
+  - Проверки: `make build`, `make test`, `make bruno_test`; обход PWA
+
+## [0.0.135] - 2026-11-22
+
+### Added
+
+- **Страница тегов: описание, правка определения и личный порядок** (задача 102)
+  - у тега появилось **описание** (до 500 символов) — часть определения: едет через сохранённое состояние, ProjectFile и Deployment, есть в копии на Runtime (`runtime.tags.description`) и в `tag_updated`
+  - **имя, описание, тип и поставщик** правятся у существующего тега: `PUT /api/v0/projects/{project_id}/tags/{tag_id}` со всем определением и версией Draft; смена типа в том же изменении снимает привязки портов, которые новый тип не принимает (ADR 0010), а следующий Deploy начинает состояние тега заново
+  - создание тега принимает описание и поставщика; `TagResponse` отдаёт `description` и `supplier_device_id`
+  - новое событие `tag_definition_updated`; `tag_updated` остаётся записью состояния
+  - список тегов: строки с именем, типом, поставщиком и описанием, двойной клик переименовывает, ручка переставляет; порядок — личная настройка `tag_order:<project_id>` (`GET`/`PUT /api/v0/settings/projects/{project_id}/tag-order`)
+  - форма тега пишет поле по blur/change/Enter и ничего не отправляет, если ничего не изменилось; Value и Quality только для чтения; Delete — в опасном блоке
+  - контракты: api/v0 0.46 → 0.47, project/v0 0.5 → 0.6; `make schemas`
+  - тесты: `TestUpdateTag_*`, `TestPutTag_*`, `TestTagOrder_*`, `TestUserSettings_TagOrderIsPerProject`, `TestTagsPage_*`, `TestTagOrder_MovePersists`, `TestScene_UnbindTagAfterTypeChange_*`; Bruno: put_tag, get/put/stale/without_ids tag-order
+  - Проверки: `make build`, `make test`, `make bruno_test`; обход PWA
+
+## [0.0.134] - 2026-11-21
+
+### Changed
+
+- **Подробности сцены, объединённые Properties и три панели на десктопе** (задача 101; UI)
+  - **Details** показывает полный предпросмотр сцены, как её рисует Operation: фон и все виджеты на своих местах, с поворотом и значениями, без сетки, ручек и выделения; сцена масштабируется под ширину страницы (на 1500 px — 960 px, на 390 px — 336 px) и пересчитывается при изменении окна
+  - **Widget properties** и **Scene properties** — одна страница **Properties**: выбран один виджет — правятся его имя, геометрия, порты, метки и удаление; выбрана группа — «N widgets selected»; ничего не выбрано — размер и Background HTML сцены
+  - вкладок у сцены теперь четыре: **Details · Canvas · Widget Types · Properties**
+  - на десктопе **Canvas**, **Widget Types** и **Properties** показываются одновременно: вкладки типов и свойств открывают и закрывают панели справа, подсвечены, ширины тянутся разделителями и запоминаются (`project:scenePanes`, `project:typesWidth`, `project:propertiesWidth`); панель свойств следует за выделением на холсте
+  - на телефоне — по-прежнему одна страница за раз, панелей нет
+  - тесты: `TestScenePages_DetailsPreviewTheScene`, `TestScenePages_DesktopKeepsThePanesTogether`, `TestPropertiesPage_FollowsTheSelection`; обновлены раскладка, вкладки и панель
+  - Проверки: `make build`, `make test`, `make bruno_test`; обход PWA на 1500 px и 390 px
+
 ## [0.0.133] - 2026-11-21
 
 ### Changed

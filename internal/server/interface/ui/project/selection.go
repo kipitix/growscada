@@ -12,7 +12,7 @@ import (
 // ── Widget selection (task 40) ────────────────────────────────────────────────
 //
 // The selection is an ordered set of Widget IDs of the shown Scene; the last
-// element is primary — the one the Widget properties page edits and the one
+// element is primary — the one the Properties page edits and the one
 // LocalStorage keeps. A click replaces the set with one ID, a modified click
 // adds or removes one without moving anything, a marquee replaces it (or adds
 // to it with Shift), Ctrl+A selects every Widget of the Scene, Esc clears it.
@@ -32,8 +32,7 @@ func (p *Project) primaryWidgetID() uuid.UUID {
 }
 
 // singleSelected returns the only selected Widget and whether exactly one is
-// selected: the Widget properties page and the canvas handles act on that one
-// alone.
+// selected: the Properties page and the canvas handles act on that one alone.
 func (p *Project) singleSelected() (uuid.UUID, bool) {
 	if len(p.selectedWidgetIDs) != 1 {
 		return uuid.Nil, false
@@ -143,8 +142,8 @@ func (p *Project) afterSelectionChange(ctx app.Context) {
 	p.widgetEdit = widgetEditFields{}
 }
 
-// syncMovedEditingFields keeps the Widget properties page in step with a move
-// of the single selected Widget: the page shows the position it now has.
+// syncMovedEditingFields keeps the Properties page in step with a move of the
+// single selected Widget: the page shows the position it now has.
 func (p *Project) syncMovedEditingFields() {
 	if idx := p.selectedWidgetIdx(); idx >= 0 {
 		f := widgetEditFieldsOf(p.widgets[idx])

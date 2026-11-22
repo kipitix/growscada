@@ -2,7 +2,6 @@ package project
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -14,11 +13,10 @@ import (
 // ── The pages of a Scene (task 101) ──────────────────────────────────────────
 //
 // The Scenes list stays on the left of a desktop screen, as the list of
-// WidgetTypes stays in the Library, and the page of the selected Scene fills
-// what is left. A phone shows the list or the page, never both (styles.go).
-// The pages are the tabs of the panel: Details is the hub the Scene opens on,
-// Canvas the working surface, Widget Types the palette, and the two Properties
-// pages edit the Scene and the Widget selected on the canvas.
+// WidgetTypes stays in the Library, and what is left is the Scene: two pages —
+// Details and Canvas — and, beside the canvas, the Widget Types and Properties
+// panes a desktop screen may show at the same time. A phone shows the list or
+// one page, never both (styles.go).
 
 // scenePageHead is the heading of a page of a Scene: the tab and the
 // navigation line name it too, but a page read on its own says what it is.
@@ -36,6 +34,12 @@ func scenePageHead(title string) app.UI {
 
 // scenePageBody is the scrolling column a page of a Scene is drawn in.
 func scenePageBody(attr string, body ...app.UI) app.UI {
+	return scenePageBodyPadded(attr, "12px 16px", body...)
+}
+
+// scenePageBodyPadded is scenePageBody with its own padding: a pane beside the
+// canvas takes less of it than a page of its own.
+func scenePageBodyPadded(attr, padding string, body ...app.UI) app.UI {
 	return app.Div().
 		Attr(attr, "true").
 		Style("display", "flex").
@@ -45,7 +49,7 @@ func scenePageBody(attr string, body ...app.UI) app.UI {
 		Style("min-height", "0").
 		Style("overflow-y", "auto").
 		Style("box-sizing", "border-box").
-		Style("padding", "12px 16px").
+		Style("padding", padding).
 		Style("font-size", "13px").
 		Body(body...)
 }
@@ -78,17 +82,16 @@ func (p *Project) renderSceneScreen() app.UI {
 	case sceneWidgetTypes:
 		return p.renderWidgetTypesPage()
 	case sceneProperties:
-		return p.renderScenePropertiesPage()
-	case sceneWidgetProperties:
-		return p.renderWidgetPropertiesPage()
+		return p.renderPropertiesPage()
 	}
 	return p.renderSceneDetails()
 }
 
-// renderSceneTabs is the five pages of the Scene as one row of icon toggles
-// (task 101), as the Library's header carries the screens of a WidgetType: the
-// page shown is blue, a tab works from any screen of the Project, and no tab is
-// lit while no Scene is open.
+// renderSceneTabs is the four pages of the Scene as one row of icon toggles
+// (task 101), as the Library's header carries the screens of a WidgetType. A
+// phone lights the page shown; a desktop screen lights Details or Canvas as the
+// workspace, and Widget Types and Properties while their panes are open. A tab
+// works from any screen of the Project, and none is lit while no Scene is open.
 func (p *Project) renderSceneTabs() app.UI {
 	open := p.selectedSceneID != uuid.Nil
 	busy := p.deploying || p.loadingSavedState != 0
@@ -101,20 +104,31 @@ func (p *Project) renderSceneTabs() app.UI {
 		{sceneDetails, uiutil.IconDetails(), "Details"},
 		{sceneCanvas, uiutil.IconCanvas(), "Canvas"},
 		{sceneWidgetTypes, uiutil.IconPalette(), "Widget Types"},
-		{sceneProperties, uiutil.IconSceneProperties(), "Scene properties"},
-		{sceneWidgetProperties, uiutil.IconWidgetProperties(), "Widget properties"},
+		{sceneProperties, uiutil.IconSceneProperties(), "Properties"},
 	}
 	body := make([]app.UI, 0, len(tabs))
 	for _, tab := range tabs {
 		page := tab.page
-		active := shown && p.sceneShown() == page
+		active := false
+		if shown {
+			switch page {
+			case sceneWidgetTypes, sceneProperties:
+				if p.compact {
+					active = p.sceneShown() == page
+				} else {
+					active = p.sceneShown() == sceneCanvas && p.paneShown(page)
+				}
+			default:
+				active = p.sceneShown() == page
+			}
+		}
 		kind := ""
 		if active {
 			kind = "accent"
 		}
 		body = append(body, uiutil.IconButton(tab.icon, kind, open && !busy,
 			tab.title, uiutil.ButtonBar,
-			func(ctx app.Context, _ app.Event) { p.openScenePage(ctx, page) },
+			func(ctx app.Context, _ app.Event) { p.openSceneTab(ctx, page) },
 			app.EventScope("scene-tab/"+string(page))).
 			Attr("data-scene-tab", string(page)).
 			Attr("aria-pressed", uiutil.BoolAttr(active)))
@@ -127,9 +141,10 @@ func (p *Project) renderSceneTabs() app.UI {
 // ── Details ──────────────────────────────────────────────────────────────────
 
 // renderSceneDetails is the hub of the Scene (task 101): its name edited in
-// place, its size and the Widgets it holds, the background it draws and Delete
-// below a line of its own. The size and the background are edited on the Scene
-// properties page, so no field of the hub repeats them.
+// place, its size and the Widgets it holds, a preview of the Scene as it is
+// drawn — the background and the Widgets in their places — and Delete below a
+// line of its own. The size and the background are edited in the Properties
+// pane, so no field of the hub repeats them.
 func (p *Project) renderSceneDetails() app.UI {
 	sc, ok := p.findScene(p.selectedSceneID)
 	if !ok {
@@ -154,7 +169,28 @@ func (p *Project) renderSceneDetails() app.UI {
 	if p.widgets == nil && p.widgetsReloader.Loading() {
 		count = "…"
 	}
-	background := p.renderSceneBackgroundPreview(sc)
+	preview := []app.UI{
+		app.Div().
+			Style("font-size", "10px").
+			Style("font-weight", "700").
+			Style("color", "var(--text-3)").
+			Style("letter-spacing", "0.6px").
+			Style("text-transform", "uppercase").
+			Style("margin-bottom", "6px").
+			Text("Preview"),
+		&scenePreviewPane{
+			Width:  sc.Width,
+			Height: sc.Height,
+			Layers: p.scenePreviewLayers(sc),
+		},
+	}
+	if p.widgetsLoading() {
+		preview = append(preview, app.Div().
+			Style("margin-top", "6px").
+			Style("font-size", "12px").
+			Style("color", "var(--text-muted)").
+			Text("Loading widgets…"))
+	}
 	return scenePageBody("data-scene-details-page",
 		p.renderSceneDetailName(sc),
 		app.Div().
@@ -163,31 +199,20 @@ func (p *Project) renderSceneDetails() app.UI {
 				fact("Size", "data-scene-detail-size", fmt.Sprintf("%d × %d", sc.Width, sc.Height)),
 				fact("Widgets", "data-scene-detail-widgets", count),
 			),
+		app.Div().Style("margin-bottom", "16px").Body(preview...),
 		app.Div().
 			Style("margin-bottom", "16px").
 			Body(
 				app.Div().
-					Style("font-size", "10px").
-					Style("font-weight", "700").
-					Style("color", "var(--text-3)").
-					Style("letter-spacing", "0.6px").
-					Style("text-transform", "uppercase").
-					Style("margin-bottom", "6px").
-					Text("Background"),
-				background,
-				app.Div().
-					Style("margin-top", "8px").
 					Style("font-size", "12px").
 					Style("color", "var(--text-muted)").
-					Text("The size and the background HTML are edited on Scene properties."),
-				app.Div().
-					Style("margin-top", "8px").
-					Body(uiutil.Button("Scene properties", "", true,
-						"Edit the size and the background of the scene", uiutil.ButtonPage,
-						func(ctx app.Context, _ app.Event) {
-							p.enterSceneScreen(sceneProperties)
-							ctx.Update()
-						})),
+					Style("margin-bottom", "8px").
+					Text("The size and the background HTML are edited in Properties."),
+				uiutil.Button("Properties", "", true,
+					"Edit the size and the background of the scene", uiutil.ButtonPage,
+					func(ctx app.Context, _ app.Event) {
+						p.openSceneTab(ctx, sceneProperties)
+					}),
 			),
 		p.renderSceneDanger(sc),
 	)
@@ -277,37 +302,6 @@ func (p *Project) renderSceneDetailName(sc apiv0.SceneResponse) app.UI {
 		)
 }
 
-// renderSceneBackgroundPreview is the Scene's background as it will be drawn,
-// in the Scene's proportions (task 101).
-func (p *Project) renderSceneBackgroundPreview(sc apiv0.SceneResponse) app.UI {
-	width, height := sc.Width, sc.Height
-	if width <= 0 || height <= 0 {
-		width, height = 16, 9
-	}
-	box := app.Div().
-		Attr("data-scene-background-preview", "1").
-		Style("position", "relative").
-		Style("width", "100%").
-		Style("max-width", "420px").
-		Style("aspect-ratio", fmt.Sprintf("%d / %d", width, height)).
-		Style("background", "var(--surface)").
-		Style("border", "1px solid var(--border)").
-		Style("border-radius", "4px").
-		Style("overflow", "hidden")
-	if strings.TrimSpace(sc.BackgroundHTML) == "" {
-		return box.Body(app.Div().
-			Style("position", "absolute").
-			Style("inset", "0").
-			Style("display", "flex").
-			Style("align-items", "center").
-			Style("justify-content", "center").
-			Style("color", "var(--text-muted)").
-			Style("font-size", "12px").
-			Text("No background HTML."))
-	}
-	return box.Body(&uiutil.SceneBackground{HTML: sc.BackgroundHTML})
-}
-
 // renderSceneDanger is Delete, set apart from the facts by a line, as the
 // details of a WidgetType carry theirs: a line, a trash icon and the
 // confirmation that asks for the Scene's name (task 101).
@@ -334,18 +328,94 @@ func (p *Project) renderSceneDanger(sc apiv0.SceneResponse) app.UI {
 // ── Canvas ──────────────────────────────────────────────────────────────────
 
 // renderCanvasPage is the working surface of the Scene (task 101): the canvas,
-// and the notice of a WidgetType armed to be placed on it.
+// the notice of a WidgetType armed to be placed on it, and on a desktop screen
+// the Widget Types and Properties panes beside it. A phone shows the canvas
+// alone, the panes being pages there.
 func (p *Project) renderCanvasPage() app.UI {
-	return app.Div().
-		Attr("data-canvas-page", "1").
+	column := app.Div().
+		Attr("data-canvas-column", "1").
 		Style("display", "flex").
 		Style("flex-direction", "column").
 		Style("flex", "1").
+		Style("min-width", "0").
 		Style("min-height", "0").
-		Body(
-			p.renderPlacingNotice(),
-			p.renderSceneCanvas(),
-		)
+		Body(p.renderPlacingNotice(), p.renderSceneCanvas())
+	if p.compact {
+		return app.Div().
+			Attr("data-canvas-page", "1").
+			Style("display", "flex").
+			Style("flex-direction", "column").
+			Style("flex", "1").
+			Style("min-height", "0").
+			Body(column)
+	}
+	body := []app.UI{column}
+	if p.typesShown {
+		body = append(body,
+			p.renderPaneDivider(sceneWidgetTypes),
+			p.renderScenePane(sceneWidgetTypes, p.renderWidgetTypesPage()))
+	}
+	if p.propertiesShown {
+		body = append(body,
+			p.renderPaneDivider(sceneProperties),
+			p.renderScenePane(sceneProperties, p.renderPropertiesPage()))
+	}
+	return app.Div().
+		Attr("data-canvas-page", "1").
+		Style("display", "flex").
+		Style("flex-direction", "row").
+		Style("flex", "1").
+		Style("min-height", "0").
+		Body(body...)
+}
+
+// renderScenePane puts a page beside the canvas: the palette or the properties,
+// its width the person's, its border dragged by the divider on its left.
+func (p *Project) renderScenePane(page scenePage, content app.UI) app.UI {
+	width := p.typesWidth
+	name := "widget-types"
+	if page == sceneProperties {
+		width = p.propertiesWidth
+		name = "properties"
+	}
+	return app.Div().
+		Attr("data-scene-pane", name).
+		Style("display", "flex").
+		Style("flex-direction", "column").
+		Style("width", fmt.Sprintf("%dpx", width)).
+		Style("flex-shrink", "0").
+		Style("min-height", "0").
+		Body(content)
+}
+
+// renderPaneDivider is the border a desktop drag resizes a pane by (task 101).
+func (p *Project) renderPaneDivider(page scenePage) app.UI {
+	side, name := "right", "properties"
+	if page == sceneWidgetTypes {
+		side, name = "types", "widget-types"
+	}
+	return app.Div().
+		Attr("data-pane-divider", name).
+		Attr("role", "separator").
+		Attr("aria-orientation", "vertical").
+		Attr("aria-label", "Resize the "+name+" pane").
+		Style("width", "5px").
+		Style("flex-shrink", "0").
+		Style("cursor", "col-resize").
+		Style("background", "var(--border)").
+		Style("user-select", "none").
+		// The two dividers run the same function: without a scope each, go-app
+		// hands the first one the handler of the second (task 97, task 101).
+		OnMouseDown(func(ctx app.Context, e app.Event) {
+			e.PreventDefault()
+			p.resizingPanelSide = side
+			p.panelResizeStartX = e.Get("clientX").Float()
+			if side == "types" {
+				p.panelResizeStartWidth = p.typesWidth
+			} else {
+				p.panelResizeStartWidth = p.propertiesWidth
+			}
+		}, app.EventScope("pane-divider/"+side))
 }
 
 // renderPlacingNotice tells which WidgetType the next click places and how to
@@ -381,56 +451,29 @@ func (p *Project) renderPlacingNotice() app.UI {
 		)
 }
 
-// ── Scene properties ────────────────────────────────────────────────────────
+// ── Properties ──────────────────────────────────────────────────────────────
 
-// renderScenePropertiesPage is the form of the Scene's own fields (task 101):
-// its size and its background HTML. The name is edited on the details, so it is
-// not repeated here.
-func (p *Project) renderScenePropertiesPage() app.UI {
-	return scenePageBody("data-scene-properties-page",
-		scenePageHead("Scene properties"),
-		p.renderSceneProperties(),
-	)
-}
-
-// ── Widget properties ───────────────────────────────────────────────────────
-
-// renderWidgetPropertiesPage edits the Widget selected on the canvas (task
-// 101): its geometry, its name, its ports and its labels, or the note of a
-// selection that is empty or holds several Widgets. Delete stays in its danger
-// block; a deletion returns to the canvas, where the next Widget is selected.
-func (p *Project) renderWidgetPropertiesPage() app.UI {
-	var content app.UI
+// renderPropertiesPage edits what is selected in the Scene (task 101): the
+// Widget selected on the canvas — its geometry, name, ports and labels — or,
+// with no Widget selected, the Scene's own fields: its size and its background
+// HTML. A group says how many it holds and offers no editors. The name of the
+// Scene is edited on the details, so it is not repeated here.
+func (p *Project) renderPropertiesPage() app.UI {
+	body := []app.UI{scenePageHead("Properties")}
 	switch {
-	case p.selectedSceneID == uuid.Nil:
-		content = app.Div().Style("color", "var(--text-muted)").Text("Open a scene first.")
-	case len(p.selectedWidgetIDs) == 0:
-		content = app.Div().Body(
-			app.P().
-				Style("margin", "0 0 10px 0").
-				Style("color", "var(--text-muted)").
-				Text("Select a Widget on the canvas to edit it."),
-			app.Div().Body(uiutil.Button("Open the canvas", "", true,
-				"The canvas of the scene", uiutil.ButtonPage,
-				func(ctx app.Context, _ app.Event) {
-					p.enterSceneScreen(sceneCanvas)
-					ctx.Update()
-				})),
-		)
 	case len(p.selectedWidgetIDs) > 1:
-		content = p.renderMultiSelectionProperties()
-	default:
+		body = append(body, p.renderMultiSelectionProperties())
+	case len(p.selectedWidgetIDs) == 1:
 		if found, ok := p.findWidget(p.selectedWidgetIDs[0]); ok {
-			content = p.renderWidgetProperties(found)
+			body = append(body, p.renderWidgetProperties(found))
 		} else {
-			content = app.Div().
+			body = append(body, app.Div().
 				Style("font-size", "13px").
 				Style("color", "var(--text-muted)").
-				Text("Widget not found.")
+				Text("Widget not found."))
 		}
+	default:
+		body = append(body, p.renderSceneProperties())
 	}
-	return scenePageBody("data-widget-properties-page",
-		scenePageHead("Widget properties"),
-		content,
-	)
+	return scenePageBodyPadded("data-scene-properties-page", "10px 12px", body...)
 }

@@ -20,29 +20,33 @@ The decision is dated 2026-11-17 (task 101).
   to the list. On a phone the workspace scrolls as one column: the preview strip
   goes by with the fields, so the bottom of a screen is always reachable. A
   selected row always has its details beside it: there is no "selected but
-  nothing shown" state. The Project's scenes screen follows the same shape: the
-  Scenes are the list on the left — the rows of a list, not a row of tabs over
-  the canvas —, and the Scene opened takes the rest of the screen one page at a
-  time, as a WidgetType takes the workspace one screen at a time: Details, the
-  hub it opens on, Canvas, the palette of Widget Types, and the two Properties
-  pages. No column stands beside the canvas any more; a phone shows the list or
-  the page, and a page that held a second column would not fit it. The palette
-  is a page, so a type is placed by arming it and clicking the canvas — a drag
-  cannot cross two pages, and a touch never starts one.
+  nothing shown" state. The Project's scenes screen follows the same shape: the Scenes are the list on
+  the left — the rows of a list, not a row of tabs over the canvas —, and the
+  Scene opened takes the rest of the screen: Details, the hub it opens on, and
+  Canvas, its working surface, with the Widget Types and Properties panes beside
+  it on a desktop screen — the pages of the Scene, which a phone shows one at a
+  time, and which a desktop keeps together when the person opens them, so
+  placing a Widget, editing the Scene and editing the Widget selected never need
+  a page change. The palette is a page, so a type is placed by arming it and
+  clicking the canvas — a drag cannot cross two pages, and a touch never starts
+  one.
 - **The screens of an entity are icon tabs, and tabs are levels of the
   navigation line.** One row of icon toggles sits in the panel after a divider:
   Details, HTML Template, Script, Input Ports, Input Data for a WidgetType, and
-  Details, Canvas, Widget Types, Scene properties, Widget properties for a
-  Scene, each with its name as the hover and accessible text. The screen shown
-  lights its tab with the accent blue, the screen is named in the navigation
-  line above the entity — `Details` included, so every screen names its place —
-  and a tab pressed while the saved states cover the editor closes them first.
-  The saved states and a screen never shine together: while the history covers
-  the editor no tab is lit, and its own button alone is. A Scene's screens are
-  levels of the same line (`Project · Main · Scenes · Kitchen · Canvas`): the
-  Scene's step closes its screen to the details, and the content's step closes
-  the Scene to the list. The tabs of a Scene stay reachable from every screen of
-  the Project, and a tab pressed there brings the Scenes back with that page.
+  Details, Canvas, Widget Types, Properties for a Scene, each with its name as
+  the hover and accessible text. The screen shown lights its tab with the accent
+  blue, the screen is named in the navigation line above the entity — `Details`
+  included, so every screen names its place — and a tab pressed while the saved
+  states cover the editor closes them first. The saved states and a screen never
+  shine together: while the history covers the editor no tab is lit, and its own
+  button alone is. A Scene's screens are levels of the same line
+  (`Project · Main · Scenes · Kitchen · Canvas`): the Scene's step closes its
+  screen to the details, and the content's step closes the Scene to the list. On
+  a desktop screen the Widget Types and Properties tabs are the panes of the
+  Canvas — they open and close them, and the place shown stays the Canvas — while
+  a phone's tabs are pages, one at a time. The tabs of a Scene stay reachable
+  from every screen of the Project, and a tab pressed there brings the Scenes
+  back with that page.
 - **One palette of actions, wherever a button sits.**
   - **Green** (`--ok`, `--ok-bg`, `--ok-border`) — an action that adds, saves or
     applies a change: Create, Add, Save, Import/Switch, the tick of a field.
@@ -95,8 +99,8 @@ The decision is dated 2026-11-17 (task 101).
   `Redo`, a divider, the saved states — its button carrying the yellow dot of
   unsaved changes —, a divider, then the screens the mode shows above its content — the five icon
   tabs of a WidgetType in the Library, the Project's `Imports`, `Scenes` and
-  `Tags` and, after a divider, the five tabs of its Scene — and then the mode's
-  other actions. `Scenes` is not lit while a Scene is open: the Scene's tab is,
+  `Tags` and, after a divider, the four tabs of its Scene (`Details`, `Canvas`,
+  `Widget Types`, `Properties`) — and then the mode's other actions. `Scenes` is not lit while a Scene is open: the Scene's tab is,
   and the button is the way back to the list. A button that shows a page or a
   screen is blue while it is shown, as a tab is; the saved states and the pages
   never shine together. `Scenes` is the way back from any page it stands beside,

@@ -72,10 +72,7 @@ func (s *Session) openTags(stored, wanted []tag.Tag) {
 		case !sameSnapshotState(SnapshotOfTag(before), SnapshotOfTag(t)):
 			s.recordBefore(SnapshotOfTag(before))
 			s.recordAfter(SnapshotOfTag(t))
-			// A Tag definition has no update of its own: changed fields are a
-			// deletion and a creation, as the ordinary Tag API writes them.
-			s.recordEvents(tag.NewTagDeletedEvent(before.ID(), s.ProjectID()),
-				tag.NewTagCreatedEvent(t.ID(), s.ProjectID()))
+			s.recordEvents(tag.NewTagDefinitionUpdatedEvent(t.ID(), s.ProjectID()))
 		}
 	}
 	for _, t := range stored {

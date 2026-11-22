@@ -139,6 +139,13 @@ const scenesPageCSS = `
 // ui/draglist draws it once, scoped by the prefix of the list.
 var sceneDragCSS = draglist.CSS(sceneDragPrefix)
 
+// tagDragCSS is the style of a Tag row being dragged (task 102).
+var tagDragCSS = draglist.CSS(tagDragPrefix)
+
+// libraryDragCSS is the style of a Library row being dragged on the Imports
+// page (task 103).
+var libraryDragCSS = draglist.CSS(libraryDragPrefix)
+
 // tagsPageCSS is the layout of the Tags page (task 98): two panes on a desktop
 // screen and two screens on a phone, as the selection page has them (ui/picker).
 const tagsPageCSS = `
@@ -178,8 +185,34 @@ const tagsPageCSS = `
 	overflow-y: auto;
 	box-sizing: border-box;
 }
-[data-tags-page] [data-tags-back] {
-	display: none;
+/* The handle a Tag row is dragged by and its fields, as the Scenes' list has
+   them (task 102): the browser's own drag on a desktop screen, a pointer on a
+   phone. */
+[data-tags-page] [data-tag-grip],
+[data-tags-page] [data-tag-grip-space] {
+	width: 20px;
+	height: 24px;
+	flex-shrink: 0;
+}
+[data-tags-page] [data-tag-grip] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: grab;
+	color: var(--text-muted);
+}
+[data-tags-page] [data-tag-grip]:active {
+	cursor: grabbing;
+}
+[data-tags-page] [data-tag-field] {
+	font-size: 13px;
+	padding: 5px 8px;
+	border: 1px solid var(--border-input);
+	border-radius: 4px;
+	box-sizing: border-box;
+	width: 100%;
+	background: var(--input-bg);
+	color: var(--text);
 }
 @media (max-width: 720px) {
 	[data-tags-page] {
@@ -200,11 +233,6 @@ const tagsPageCSS = `
 	[data-tags-page][data-screen="details"] [data-tags-list] {
 		display: none;
 	}
-	[data-tags-page] [data-tags-back] {
-		display: flex;
-		align-items: center;
-		margin-bottom: 4px;
-	}
 	[data-tags-page] [data-tag-row] {
 		min-height: 48px;
 	}
@@ -215,23 +243,87 @@ const tagsPageCSS = `
 }
 `
 
-// importsPageCSS is what the Imports page (task 98) and its window need on a
-// phone: the window, fixed at 620 px for a desktop screen, fits the screen it is
-// opened on and its controls are reachable with a finger (44 px).
+// importsPageCSS is the place of the Imports page on the screen (task 98,
+// task 103): the Libraries list beside the details of the one chosen on a
+// desktop screen, one at a time on a phone.
 const importsPageCSS = `
-[data-import-dialog] {
-	max-width: calc(100vw - 32px);
+[data-imports-page] {
+	display: flex;
+	flex-direction: row;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	gap: 16px;
+	padding: 8px 16px;
+	box-sizing: border-box;
+	font-size: 13px;
+}
+[data-imports-page] [data-imports-list] {
+	display: flex;
+	flex-direction: column;
+	flex: 0 0 240px;
+	min-width: 0;
+	min-height: 0;
+	padding-right: 12px;
+	box-sizing: border-box;
+	border-right: 1px solid var(--border);
+}
+[data-imports-page] [data-imports-rows] {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+[data-imports-page] [data-imports-details] {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+	overflow-y: auto;
 	box-sizing: border-box;
 }
+/* The handle a Library row is dragged by (task 103), as the Scene rows have
+   it: the browser's own drag on a desktop screen, a pointer on a phone. */
+[data-imports-page] [data-library-grip],
+[data-imports-page] [data-library-grip-space] {
+	width: 20px;
+	height: 24px;
+	flex-shrink: 0;
+}
+[data-imports-page] [data-library-grip] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: grab;
+	color: var(--text-muted);
+}
+[data-imports-page] [data-library-grip]:active {
+	cursor: grabbing;
+}
 @media (max-width: 720px) {
+	[data-imports-page] {
+		flex-direction: column;
+		gap: 0;
+		padding: 4px 8px;
+	}
+	[data-imports-page] [data-imports-list] {
+		flex: 1 1 auto;
+		border-right: none;
+		padding-right: 0;
+	}
+	[data-imports-page][data-screen="list"] [data-imports-details] {
+		display: none;
+	}
+	[data-imports-page][data-screen="details"] [data-imports-list] {
+		display: none;
+	}
+	[data-imports-page] [data-library-row] {
+		min-height: 48px;
+	}
 	[data-imports-page] button {
 		min-height: 44px;
 	}
-	[data-import-dialog] button,
-	[data-import-dialog] select {
-		min-height: 44px;
-	}
-	[data-import-dialog] [data-import-library-row] {
+	[data-imports-page] select {
 		min-height: 44px;
 	}
 }

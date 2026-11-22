@@ -564,3 +564,38 @@ func TestSceneUnbindTag_TagNotBound_ReportsNoChange(t *testing.T) {
 		t.Error("expected the same scene and no change")
 	}
 }
+
+// TestScene_UnbindTagAfterTypeChange_KeepsThePortsTheNewTypeSatisfies: a Tag
+// that changed its TagType loses only the bindings whose port no longer
+// accepts it, and only in the widgets of the WidgetType the caller names
+// (task 102; ADR 0010).
+func TestScene_UnbindTagAfterTypeChange_KeepsThePortsTheNewTypeSatisfies(t *testing.T) {
+	intHint := makeTypedWidgetType(t, "integer")
+	anyHint := makeTypedWidgetType(t, "")
+	tagID := id.NewID[tag.Tag]()
+	kept := bindValue(t, anyHint, tagID)
+	refused := bindValue(t, intHint, tagID)
+	sc := makeStoredScene(t, kept, refused)
+
+	after, changed := sc.UnbindTagAfterTypeChange(tagID, tag.TagTypeString, intHint)
+
+	if !changed {
+		t.Fatal("expected a change")
+	}
+	got := after.Widgets()
+	if got[0] != kept {
+		t.Error("a widget of another WidgetType must not change")
+	}
+	if len(got[1].PortBindings()) != 0 {
+		t.Errorf("the port that refuses a string keeps %v", got[1].PortBindings())
+	}
+	assertUnchanged(t, sc, []Widget{kept, refused})
+
+	// A type the port still accepts removes nothing.
+	if same, changed := after.UnbindTagAfterTypeChange(tagID, tag.TagTypeString, anyHint); changed || same != after {
+		t.Error("a binding the hint accepts was removed")
+	}
+	if same, changed := sc.UnbindTagAfterTypeChange(tagID, tag.TagTypeInteger, intHint); changed || same != sc {
+		t.Error("an integer binding was removed by an integer type")
+	}
+}

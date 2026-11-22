@@ -30,9 +30,12 @@ type Definition struct {
 	TagID     id.ID[tag.Tag]
 	ProjectID id.ID[project.Project]
 	Name      tag.TagName
-	Type      tag.TagType
-	Supplier  tag.Supplier
-	Version   version.Version[tag.Tag]
+	// Description is the Tag's optional description, part of its definition
+	// (task 102); empty when the Tag has none.
+	Description tag.TagDescription
+	Type        tag.TagType
+	Supplier    tag.Supplier
+	Version     version.Version[tag.Tag]
 }
 
 // TagState is a Tag's current value and Quality, held by the Runtime node,

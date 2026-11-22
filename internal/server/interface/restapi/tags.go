@@ -190,6 +190,32 @@ func (h TagsHandlers) PatchTagsValue(w http.ResponseWriter, r *http.Request) {
 	sendJSONResponse(w, http.StatusOK, newUpdateTagResponse(written))
 }
 
+// PutTagsByID handles PUT /projects/{project_id}/tags/{tag_id}: the whole
+// definition the client shows — the name, the description, the TagType and the
+// supplier — at the Version of the Draft it read (task 102). A change of the
+// TagType removes in the same change the PortBindings the new type no longer
+// satisfies (ADR 0010); a stale Version is 409.
+func (h TagsHandlers) PutTagsByID(w http.ResponseWriter, r *http.Request) {
+	projectID, ok := pathUUID(w, r, projectResource)
+	if !ok {
+		return
+	}
+	tagID, ok := pathUUID(w, r, tagResource)
+	if !ok {
+		return
+	}
+	var request apiv0.UpdateTagDefinitionRequest
+	if !decodeRequest(w, r, &request) {
+		return
+	}
+	updated, err := h.service.UpdateTag(r.Context(), projectID, tagID, request.Version, newUpdateTagDefinitionInput(request))
+	if err != nil {
+		sendError(w, r, err)
+		return
+	}
+	sendJSONResponse(w, http.StatusOK, newUpdateTagDefinitionResponse(updated))
+}
+
 // PostTags handles POST /projects/{project_id}/tags for creating a new tag
 func (h TagsHandlers) PostTags(w http.ResponseWriter, r *http.Request) {
 	projectID, ok := pathUUID(w, r, projectResource)

@@ -11,24 +11,27 @@ import (
 
 // ── The pages of a Scene (task 101) ──────────────────────────────────────────
 //
-// A Scene is edited one page at a time, as a WidgetType is edited one screen at
-// a time (ADR 0027). Details is the hub the Scene opens on — its name, its
-// size, its background, its Widgets and Delete —, Canvas is the working
-// surface, Widget Types is the palette of the types the Project imports, and
-// the two Properties pages edit the Scene's own fields and the Widget selected
-// on the canvas. The tabs of the panel switch them, the navigation line names
-// the Scene and the page (`Project · Main · Scenes · Kitchen · Details`), and a
-// phone shows the Scenes list and the page one at a time.
+// A Scene has four pages: Details, the hub it opens on — its name, its size, a
+// preview of the Scene as it is drawn, its Widgets and Delete —; Canvas, the
+// working surface; Widget Types, the palette of the types the Project imports;
+// and Properties, which edits the Scene's own fields when nothing is selected
+// and the Widget selected on the canvas when one is. The tabs of the panel
+// switch them, and the navigation line names the Scene and the page
+// (`Project · Main · Scenes · Kitchen · Canvas`).
+//
+// A phone shows one page at a time. A desktop screen keeps the Canvas and may
+// show Widget Types and Properties as panes beside it, toggled by their tabs:
+// one canvas and two panes, so placing a Widget and editing the Scene or the
+// Widget at once never needs a page change.
 
 // scenePage is the page of the selected Scene shown.
 type scenePage string
 
 const (
-	sceneDetails          scenePage = "details"
-	sceneCanvas           scenePage = "canvas"
-	sceneWidgetTypes      scenePage = "widget-types"
-	sceneProperties       scenePage = "scene-properties"
-	sceneWidgetProperties scenePage = "widget-properties"
+	sceneDetails     scenePage = "details"
+	sceneCanvas      scenePage = "canvas"
+	sceneWidgetTypes scenePage = "widget-types"
+	sceneProperties  scenePage = "properties"
 )
 
 // scenePageName is the name of a page in the navigation line and on its tab
@@ -42,9 +45,7 @@ func scenePageName(page scenePage) string {
 	case sceneWidgetTypes:
 		return "Widget Types"
 	case sceneProperties:
-		return "Scene properties"
-	case sceneWidgetProperties:
-		return "Widget properties"
+		return "Properties"
 	}
 	return ""
 }
@@ -79,8 +80,43 @@ func (p *Project) enterSceneScreen(page scenePage) {
 	}
 }
 
-// openScenePage is the press of a tab (task 101): a page of the Scene opens on
-// the Scenes screen, whatever screen of the Project was shown.
+// openSceneTab is the press of a tab of the Scene (task 101). A phone shows one
+// page at a time, so the tab opens its page there. A desktop screen keeps the
+// Canvas: Details and Canvas open their page, while Widget Types and Properties
+// are panes beside the canvas, which their tabs open and close. Coming from the
+// details, a pane opens whatever it was before, so the press never hides the
+// pane it was asked for.
+func (p *Project) openSceneTab(ctx app.Context, page scenePage) {
+	if p.selectedSceneID == uuid.Nil {
+		return
+	}
+	if p.screen != screenScenes {
+		p.enterScreen(screenScenes)
+	}
+	if p.compact || page == sceneDetails || page == sceneCanvas {
+		p.enterSceneScreen(page)
+		if p.mounted {
+			ctx.Update()
+		}
+		return
+	}
+	fromDetails := p.sceneShown() != sceneCanvas
+	if fromDetails {
+		if p.sceneShown() == sceneDetails {
+			p.cancelDetailName()
+		}
+		p.sceneScreen = sceneCanvas
+		p.onScreen()
+	}
+	p.setPane(page, fromDetails || !p.paneShown(page))
+	p.saveScenePanes(ctx)
+	if p.mounted {
+		ctx.Update()
+	}
+}
+
+// openScenePage opens page on the Scenes screen without the toggle of the
+// tab: the Scene's details' own button and a page landed on use it.
 func (p *Project) openScenePage(ctx app.Context, page scenePage) {
 	if p.selectedSceneID == uuid.Nil {
 		return
@@ -92,6 +128,114 @@ func (p *Project) openScenePage(ctx app.Context, page scenePage) {
 	if p.mounted {
 		ctx.Update()
 	}
+}
+
+// paneShown reports whether a pane of the canvas is shown on a desktop screen.
+func (p *Project) paneShown(page scenePage) bool {
+	switch page {
+	case sceneWidgetTypes:
+		return p.typesShown
+	case sceneProperties:
+		return p.propertiesShown
+	}
+	return false
+}
+
+// setPane opens or closes one pane of the canvas.
+func (p *Project) setPane(page scenePage, shown bool) {
+	switch page {
+	case sceneWidgetTypes:
+		p.typesShown = shown
+	case sceneProperties:
+		p.propertiesShown = shown
+	}
+}
+
+// loadScenePanes reads which panes a desktop screen shows: both, until the
+// person closes one (task 101).
+func (p *Project) loadScenePanes(ctx app.Context) {
+	state := "types,properties"
+	ctx.LocalStorage().Get(scenePanesKey, &state)
+	p.typesShown = strings.Contains(state, "types")
+	p.propertiesShown = strings.Contains(state, "properties")
+}
+
+// saveScenePanes keeps the panes the person left open, so a reload and another
+// Scene show the same workspace.
+func (p *Project) saveScenePanes(ctx app.Context) {
+	parts := make([]string, 0, 2)
+	if p.typesShown {
+		parts = append(parts, "types")
+	}
+	if p.propertiesShown {
+		parts = append(parts, "properties")
+	}
+	ctx.LocalStorage().Set(scenePanesKey, strings.Join(parts, ","))
+}
+
+// setCompact records whether the screen is a phone's: one page at a time, with
+// the panes of a desktop screen gone. A window that grows keeps the page it
+// showed as the pane beside the canvas.
+func (p *Project) setCompact(ctx app.Context, compact bool) {
+	if p.compact == compact {
+		return
+	}
+	p.compact = compact
+	if !compact {
+		switch p.sceneShown() {
+		case sceneWidgetTypes:
+			p.typesShown = true
+			p.sceneScreen = sceneCanvas
+		case sceneProperties:
+			p.propertiesShown = true
+			p.sceneScreen = sceneCanvas
+		}
+	}
+	if p.mounted {
+		p.onScreen()
+		ctx.Update()
+	}
+}
+
+// watchWidth keeps compact in step with the screen: the tabs of the Scene are
+// panes on a desktop screen and pages on a phone.
+func (p *Project) watchWidth() {
+	if p.onResize != nil {
+		return
+	}
+	p.compact = compactScreen()
+	p.onResize = app.FuncOf(func(this app.Value, args []app.Value) any {
+		if p.mounted {
+			compact := compactScreen()
+			p.compoCtx.Dispatch(func(ctx app.Context) { p.setCompact(ctx, compact) })
+		}
+		return nil
+	})
+	app.Window().Call("addEventListener", "resize", p.onResize)
+}
+
+// noResize releases the listener of watchWidth (OnDismount).
+func (p *Project) noResize() {
+	if p.onResize == nil {
+		return
+	}
+	app.Window().Call("removeEventListener", "resize", p.onResize)
+	p.onResize.Release()
+	p.onResize = nil
+}
+
+// compactScreen reports whether the screen is a phone's, at the breakpoint the
+// styles use (styles.go). A build without a browser is a desktop screen.
+func compactScreen() bool {
+	w := app.Window()
+	if !w.Truthy() {
+		return false
+	}
+	mm := w.Call("matchMedia", "(max-width: 720px)")
+	if !mm.Truthy() {
+		return false
+	}
+	return mm.Get("matches").Bool()
 }
 
 // closeSceneScreen is the panel's arrow inside a Scene (task 101): a page goes

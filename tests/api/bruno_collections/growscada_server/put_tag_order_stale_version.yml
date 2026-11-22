@@ -1,0 +1,38 @@
+info:
+  name: put tag order stale version
+  type: http
+  seq: 2048
+
+http:
+  method: PUT
+  url: http://{{API_SERVER}}/api/v0/settings/projects/{{PROJECT_ID}}/tag-order
+  body:
+    type: json
+    data: |-
+      {
+        "version": 0,
+        "tag_ids": ["{{TAG_EDIT_ID}}"]
+      }
+  auth: inherit
+
+docs: |
+  A write stating a version the stored order has moved past is `409 Conflict`:
+  a newer arrangement is never overwritten silently, so the client rereads the
+  order and retries (task 102; ADR 0024).
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '409'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.headers["content-type"]'
+      operator: eq
+      value: '"application/problem+json"'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

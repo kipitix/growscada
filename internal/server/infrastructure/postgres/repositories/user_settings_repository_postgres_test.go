@@ -512,3 +512,64 @@ func TestUserSettings_SceneOrderIsPerProject(t *testing.T) {
 		t.Errorf("the stale write changed the order: %v", got)
 	}
 }
+
+// TestUserSettings_TagOrderIsPerProject: the order of one project's Tags is a
+// row of its own, keyed by the project, next to the scene order and never one
+// of them (task 102, ADR 0024).
+func TestUserSettings_TagOrderIsPerProject(t *testing.T) {
+	cleanUserSettings(t)
+	repo := repositories.NewUserSettingsRepositoryPostgres(testDB)
+	ctx := context.Background()
+	own, org := settings.SingleUser(), soleOrganization(t)
+
+	firstProjectID := uuid.MustParse("b0000000-0000-4000-8000-000000000001")
+	secondProjectID := uuid.MustParse("b0000000-0000-4000-8000-000000000002")
+	firstTag := uuid.MustParse("6ba7b818-9dad-11d1-80b4-00c04fd430c8")
+	secondTag := uuid.MustParse("6ba7b815-9dad-11d1-80b4-00c04fd430c8")
+
+	if _, ok, err := repo.FindTagOrder(ctx, own, org, firstProjectID); err != nil || ok {
+		t.Fatalf("Find of an order nobody wrote: %t, %v", ok, err)
+	}
+
+	saved, err := repo.SaveTagOrder(ctx,
+		settings.Empty(own, org).WithOrder(settings.NewOrder([]uuid.UUID{secondTag, firstTag})), firstProjectID)
+	if err != nil {
+		t.Fatalf("Save the first project's order: %v", err)
+	}
+	if saved.Version().Number() != 1 {
+		t.Errorf("the first write stored version %d, want 1", saved.Version().Number())
+	}
+
+	// The second project has no order yet: the key, not the payload, keeps the
+	// two apart.
+	if _, ok, err := repo.FindTagOrder(ctx, own, org, secondProjectID); err != nil || ok {
+		t.Fatalf("the second project found an order: %t, %v", ok, err)
+	}
+
+	first, ok, err := repo.FindTagOrder(ctx, own, org, firstProjectID)
+	if err != nil || !ok {
+		t.Fatalf("Find the first project's order: %t, %v", ok, err)
+	}
+	if got := first.Order().IDs(); len(got) != 2 || got[0] != secondTag || got[1] != firstTag {
+		t.Errorf("the first project's order: %v", got)
+	}
+	// A Tag order is neither the scene order of the project nor a library's
+	// type order.
+	if _, ok, err := repo.FindSceneOrder(ctx, own, org, firstProjectID); err != nil || ok {
+		t.Errorf("a Tag order became the scene order: %t, %v", ok, err)
+	}
+
+	updated, err := repo.SaveTagOrder(ctx,
+		first.WithOrder(settings.NewOrder([]uuid.UUID{firstTag})), firstProjectID)
+	if err != nil {
+		t.Fatalf("Save the first project's order again: %v", err)
+	}
+	if updated.Version().Number() != 2 {
+		t.Errorf("the second write stored version %d, want 2", updated.Version().Number())
+	}
+	// A write at the Version it was read at is refused once another landed.
+	if _, err := repo.SaveTagOrder(ctx,
+		first.WithOrder(settings.NewOrder([]uuid.UUID{secondTag})), firstProjectID); !errors.Is(err, settings.ErrSettingsConflict) {
+		t.Errorf("a stale Tag order write: %v, want ErrSettingsConflict", err)
+	}
+}

@@ -19,6 +19,10 @@ import (
 // none of these: it follows the Journal from a Player of its own (ADR 0020).
 type ReloadTargets struct {
 	Projects, Libraries, WidgetTypes, LibraryImports, Scenes, Widgets, Tags, Deploy, SavedStates bool
+	// Devices are the selected project's Devices: the choices of a Tag's
+	// supplier (task 102). The Project mode shows no Devices page yet (task
+	// 66), but it reads them for that form.
+	Devices bool
 	// Labels is the server's labels (task 85_2): a label change is the
 	// server's event, and the Labels page rereads its list on it.
 	Labels bool
@@ -42,17 +46,17 @@ func (t ReloadTargets) WidgetsOf(selected uuid.UUID) bool {
 // reread the stack on, alongside a resync; an event of the Draft's lifecycle
 // alone (a Project or Library renamed or deleted) is not.
 func (t ReloadTargets) DraftChanged() bool {
-	return t.Tags || t.Scenes || t.Widgets || t.LibraryImports || t.WidgetTypes || t.Scene != uuid.Nil
+	return t.Tags || t.Scenes || t.Widgets || t.LibraryImports || t.WidgetTypes || t.Devices || t.Scene != uuid.Nil
 }
 
 // AllTargets is every list.
-var AllTargets = ReloadTargets{Projects: true, Libraries: true, WidgetTypes: true, LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Deploy: true, SavedStates: true, Labels: true}
+var AllTargets = ReloadTargets{Projects: true, Libraries: true, WidgetTypes: true, LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Devices: true, Deploy: true, SavedStates: true, Labels: true}
 
 // The lists of each stream: what its resync reloads, since the events it
 // published while disconnected are lost.
 var (
 	serverTargets  = ReloadTargets{Projects: true, Libraries: true, WidgetTypes: true, SavedStates: true, Labels: true}
-	projectTargets = ReloadTargets{LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Deploy: true, SavedStates: true}
+	projectTargets = ReloadTargets{LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Devices: true, Deploy: true, SavedStates: true}
 )
 
 // ReloadTargetsFor routes an event of the streams (or EventResync,
@@ -105,13 +109,15 @@ func ReloadTargetsFor(ev apiv0.Event) ReloadTargets {
 			return ReloadTargets{}
 		}
 		return ReloadTargets{Tags: true}
-	case apiv0.EventTagCreated, apiv0.EventTagDeleted:
+	case apiv0.EventTagCreated, apiv0.EventTagDeleted, apiv0.EventTagDefinitionUpdated:
 		return ReloadTargets{Tags: true}
-	case apiv0.EventDeviceCreated, apiv0.EventDeviceUpdated, apiv0.EventDeviceDeleted,
-		apiv0.EventEnvironmentCreated, apiv0.EventEnvironmentUpdated, apiv0.EventEnvironmentDeleted,
+	case apiv0.EventDeviceCreated, apiv0.EventDeviceUpdated, apiv0.EventDeviceDeleted:
+		// A Tag's supplier chooses from them (task 102).
+		return ReloadTargets{Devices: true}
+	case apiv0.EventEnvironmentCreated, apiv0.EventEnvironmentUpdated, apiv0.EventEnvironmentDeleted,
 		apiv0.EventEnvironmentDeviceCreated, apiv0.EventEnvironmentDeviceUpdated, apiv0.EventEnvironmentDeviceDeleted:
-		// The Project mode shows no Devices yet (task 66): the Deployment it
-		// runs changes on deployment_created alone (task 72_4).
+		// The Project mode shows no Environments yet (task 66): the Deployment
+		// it runs changes on deployment_created alone (task 72_4).
 		return ReloadTargets{}
 	}
 	// The Library events make nothing of a Project stale: a Project sees a

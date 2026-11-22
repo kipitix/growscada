@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/kipitix/growscada/contract"
 	projectv0 "github.com/kipitix/growscada/contract/project/v0"
 	"github.com/kipitix/growscada/internal/server/domain/description"
 	"github.com/kipitix/growscada/internal/server/domain/draft"
@@ -473,5 +474,22 @@ func TestValidateProjectFile_DeployDoesNotCheckLocalLibraries(t *testing.T) {
 	if _, err := validator.validate(context.Background(),
 		id.NewID(id.IDWithUUID[project.Project](projectID)), encoded(t, file), false); err != nil {
 		t.Fatalf("a valid self-contained document: %v", err)
+	}
+}
+
+// TestValidateProjectFile_OlderMinorValidates: a document of an older MINOR of
+// the same MAJOR is read — its header states a version older than this build's,
+// which is not content, and the rebuilt document is compared with the input's
+// own (task 102).
+func TestValidateProjectFile_OlderMinorValidates(t *testing.T) {
+	server := projectv0.SchemaVersion()
+	if server.Minor == 0 {
+		t.Skip("no older MINOR under MAJOR 0")
+	}
+	projectID := uuid.New()
+	file := emptyFile(projectID)
+	file.SchemaVersion = contract.SchemaVersion{Major: server.Major, Minor: server.Minor - 1}
+	if err := validateFile(t, projectID, file); err != nil {
+		t.Fatalf("a document of an older MINOR: %v", err)
 	}
 }

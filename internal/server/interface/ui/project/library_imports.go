@@ -12,28 +12,52 @@ import (
 
 	apiv0 "github.com/kipitix/growscada/contract/api/v0"
 	"github.com/kipitix/growscada/internal/apiclient"
+	"github.com/kipitix/growscada/internal/server/interface/ui/draglist"
 	"github.com/kipitix/growscada/internal/server/interface/ui/savedstates"
 	"github.com/kipitix/growscada/internal/server/interface/ui/toast"
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 )
 
-// ── Library Imports ───────────────────────────────────────────────────────────
+// ── Library Imports (task 85_6, task 103) ───────────────────────────────────
 //
 // The project uses the WidgetTypes of the saved states of the Libraries it
-// imports, one per library (ADR 0007, task 85_6). The panel lists them and the
-// Import libraries window chooses one: the libraries, each with its saved
-// states narrowed by a label. A switch or removal is previewed first: Widgets
-// it would leave without their WidgetType block it, the PortBindings it would
-// break need a confirmation, and the server removes them in the same change
-// (ADR 0012).
+// imports, one per library (ADR 0007). The Imports page is the chooser: every
+// Library of the server is listed in the person's order with the blue dot of an
+// import, and the details of the one chosen import one of its saved states,
+// switch the import or exclude the library from the imports. A switch or
+// removal is previewed first: Widgets it would leave without their WidgetType
+// block it, the PortBindings it would break need a confirmation, and the server
+// removes them in the same change (ADR 0012).
+
+// The panes of the Imports page: the list of the server's Libraries, or the
+// details of the one chosen. A desktop screen shows both, a phone one at a
+// time.
+const (
+	importsList    = "list"
+	importsDetails = "details"
+)
+
+const (
+	// libraryDragPrefix and libraryDragRoot name the list for the browser's
+	// drag and for ui/draglist's pointer gesture: the root of the list carries
+	// data-library="libraries", its rows data-library-row and their handles
+	// data-library-grip.
+	libraryDragPrefix = "library"
+	libraryDragRoot   = "libraries"
+)
 
 // libraryName returns the name of the library id, or its ID while the
 // libraries are not loaded.
 func (p *Project) libraryName(id uuid.UUID) string {
-	if l, ok := uiutil.FindByID(p.libraries, id, uiutil.LibraryID); ok {
+	if l, ok := p.libraryByID(id); ok {
 		return l.Name
 	}
 	return id.String()
+}
+
+// libraryByID returns the server's library with the ID.
+func (p *Project) libraryByID(id uuid.UUID) (apiv0.LibraryResponse, bool) {
+	return uiutil.FindByID(p.libraries, id, uiutil.LibraryID)
 }
 
 // importOf returns the project's import of the library id.
@@ -59,37 +83,30 @@ func (p *Project) importProvenance(imported apiv0.LibraryImportResponse) string 
 	return provenance
 }
 
-// ── Import libraries window (task 85_6) ─────────────────────────────────────
-
-// importListKey names the list of saved states the window shows: the library
-// opened and the label the filter states. An answer of another library or
-// another label is dropped and the list reruns (uiutil.LoadFor).
-type importListKey struct {
-	library *apiclient.LibraryClient
-	label   uuid.UUID
+// importsScreenName is the pane a phone shows: the details whenever a Library
+// is chosen, the list otherwise.
+func (p *Project) importsScreenName() string {
+	if p.importsScreen == importsDetails && p.importLibraryID != uuid.Nil {
+		return importsDetails
+	}
+	return importsList
 }
 
-// openImportDialog shows the window with every Library of the server, and the
-// labels its filter offers. The window belongs to the Imports page, so the mode
-// shows that page while it is open (task 98).
-func (p *Project) openImportDialog(ctx app.Context) {
-	p.importDialog = true
-	p.importLibraryID = uuid.Nil
-	p.importSavedStates, p.importSavedStatesLoaded = nil, false
-	p.enterScreen(screenImports)
-	p.loadImports(ctx)
-	p.loadLibraries(ctx)
-	p.loadHistoryLabels(ctx)
+// selectImportLibrary opens the details of the library and reads its saved
+// states; on a phone it moves from the list to the details.
+func (p *Project) selectImportLibrary(ctx app.Context, libraryID uuid.UUID) {
+	if p.importLibraryID != libraryID {
+		p.importSavedStates, p.importSavedStatesLoaded = nil, false
+	}
+	p.importLibraryID = libraryID
+	p.importsScreen = importsDetails
+	p.loadImportSavedStates(ctx)
 	ctx.Update()
 }
 
-// closeImportDialog closes the window and forgets the library it opened.
-func (p *Project) closeImportDialog() {
-	p.importDialog = false
-	p.importLibraryID = uuid.Nil
-	p.importSavedStates, p.importSavedStatesLoaded = nil, false
-	p.importLabel = uuid.Nil
-}
+// backToImportsList returns to the list of the Libraries, the pane a phone
+// shows alone (task 103).
+func (p *Project) backToImportsList() { p.importsScreen = importsList }
 
 // setImportLabel narrows the saved states of the opened library to those the
 // label marks; the zero UUID asks for all of them. The filter does not narrow
@@ -103,19 +120,205 @@ func (p *Project) setImportLabel(ctx app.Context, labelID uuid.UUID) {
 	ctx.Update()
 }
 
-// selectImportLibrary opens the saved states of the library, or closes them
-// when it is the one opened already.
-func (p *Project) selectImportLibrary(ctx app.Context, libraryID uuid.UUID) {
-	if p.importLibraryID == libraryID {
-		p.importLibraryID = uuid.Nil
-		p.importSavedStates, p.importSavedStatesLoaded = nil, false
-		ctx.Update()
+// ── The order of the Libraries (task 103) ───────────────────────────────────
+
+// sortableLibraries reports whether the rows can be dragged: the person's
+// order is the setting the selection page arranges (ADR 0024), and the list is
+// shown.
+func (p *Project) sortableLibraries() bool {
+	return !p.libraryOrderUnavailable && p.client != nil
+}
+
+// shownLibraries returns the Libraries as the list shows them: the IDs the
+// person placed first, in that order, then the rest in the server's order — a
+// Library created since the order was written goes last. A placed ID the list
+// does not have is ignored, since the order is a view of the content, never an
+// invariant about it (ADR 0024).
+func (p *Project) shownLibraries() []apiv0.LibraryResponse {
+	shown := make([]apiv0.LibraryResponse, 0, len(p.libraries))
+	placed := make(map[uuid.UUID]struct{}, len(p.libraryOrder.IDs))
+	byID := make(map[uuid.UUID]apiv0.LibraryResponse, len(p.libraries))
+	for _, l := range p.libraries {
+		byID[l.ID] = l
+	}
+	for _, id := range p.libraryOrder.IDs {
+		l, ok := byID[id]
+		if !ok {
+			continue
+		}
+		if _, twice := placed[id]; twice {
+			continue
+		}
+		placed[id] = struct{}{}
+		shown = append(shown, l)
+	}
+	for _, l := range p.libraries {
+		if _, ok := placed[l.ID]; !ok {
+			shown = append(shown, l)
+		}
+	}
+	return shown
+}
+
+// loadLibraryOrder (re)reads the person's order of the Libraries, the setting
+// the selection page arranges too. A response of a read a newer one overtook is
+// dropped, and a server without the setting (an API older than 0.36) leaves the
+// list in the server's order with no grip.
+func (p *Project) loadLibraryOrder(ctx app.Context) {
+	if p.client == nil {
+		p.libraryOrder = draglist.Order{}
 		return
 	}
-	p.importLibraryID = libraryID
-	p.importSavedStates, p.importSavedStatesLoaded = nil, false
-	p.loadImportSavedStates(ctx)
+	p.libraryOrderSeq++
+	seq := p.libraryOrderSeq
+	uiutil.Call(p.compoCtx, func(c context.Context) (apiv0.LibraryOrderResponse, error) {
+		return p.client.LibraryOrder(c)
+	}, func(ctx app.Context, order apiv0.LibraryOrderResponse) {
+		if seq != p.libraryOrderSeq || p.savingLibraryOrder {
+			return
+		}
+		p.libraryOrder = draglist.Order{IDs: order.LibraryIDs, Version: order.Version}
+		p.libraryOrderUnavailable = false
+		ctx.Update()
+	}, func(ctx app.Context, err error) {
+		if seq != p.libraryOrderSeq {
+			return
+		}
+		if errors.Is(err, apiclient.ErrNotFound) {
+			p.libraryOrderUnavailable = true
+			ctx.Update()
+			return
+		}
+		uiutil.ShowError(ctx, err)
+	})
+}
+
+// moveLibrary puts the Library at position from at position to and stores the
+// whole order at once, optimistically: a refused write puts the previous
+// arrangement back and shows the refusal (task 103).
+func (p *Project) moveLibrary(ctx app.Context, from, to int) {
+	if !p.sortableLibraries() || p.savingLibraryOrder {
+		return
+	}
+	shown := p.shownLibraries()
+	ids := make([]uuid.UUID, len(shown))
+	for i, l := range shown {
+		ids[i] = l.ID
+	}
+	moved := draglist.Moved(ids, from, to)
+	if moved == nil {
+		return
+	}
+	previous := p.libraryOrder
+	p.libraryOrder = draglist.Order{IDs: moved, Version: previous.Version}
+	// An order read started before the drop states the arrangement before it:
+	// this bump makes its response stale, so it cannot undo the drop on screen
+	// and leave the next write stating an older Version.
+	p.libraryOrderSeq++
+	p.savingLibraryOrder = true
 	ctx.Update()
+	uiutil.Do(p.compoCtx, func(c context.Context) (int, error) {
+		saved, err := p.client.SetLibraryOrder(c, previous.Version, moved)
+		return saved.Version, err
+	}, func(ctx app.Context, version int, err error) {
+		p.savingLibraryOrder = false
+		if err != nil {
+			p.libraryOrder = previous
+			uiutil.ShowError(ctx, err)
+			p.loadLibraryOrder(ctx)
+			ctx.Update()
+			return
+		}
+		p.libraryOrder.Version = version
+		p.loadLibraryOrder(ctx)
+		ctx.Update()
+	})
+}
+
+// installLibraryTouch installs the pointer drag of the rows on a phone: a
+// browser's own drag never starts from a touch, and go-app exposes no touch
+// events. The gesture finds the list on every touch, so one installation
+// serves every Project.
+func (p *Project) installLibraryTouch() {
+	p.uninstallLibraryTouch()
+	p.releaseLibraryTouch = draglist.InstallPointer(libraryDragPrefix, libraryDragRoot, func(from, to int) {
+		p.compoCtx.Dispatch(func(ctx app.Context) { p.moveLibrary(ctx, from, to) })
+	})
+}
+
+// uninstallLibraryTouch drops the listeners of the phone's drag.
+func (p *Project) uninstallLibraryTouch() {
+	if p.releaseLibraryTouch == nil {
+		return
+	}
+	p.releaseLibraryTouch()
+	p.releaseLibraryTouch = nil
+}
+
+// stepLibrarySelection moves the selection through the shown list, clamped at
+// its ends, and opens the Library it lands on (task 103).
+func (p *Project) stepLibrarySelection(ctx app.Context, delta int) {
+	shown := p.shownLibraries()
+	if len(shown) == 0 {
+		return
+	}
+	index := uiutil.IdxByID(shown, p.importLibraryID, uiutil.LibraryID)
+	next := index + delta
+	switch {
+	case index < 0:
+		next = 0
+	case next < 0:
+		next = 0
+	case next >= len(shown):
+		next = len(shown) - 1
+	}
+	p.selectImportLibrary(ctx, shown[next].ID)
+}
+
+// moveSelectedLibrary moves the selected Library one place, for Alt+Arrow.
+func (p *Project) moveSelectedLibrary(ctx app.Context, delta int) {
+	shown := p.shownLibraries()
+	index := uiutil.IdxByID(shown, p.importLibraryID, uiutil.LibraryID)
+	if index < 0 {
+		return
+	}
+	p.moveLibrary(ctx, index, index+delta)
+}
+
+// onImportLibrariesKey is the keyboard of the list: the arrows step the
+// selection, Alt with an arrow moves the selected Library, Enter opens it.
+func (p *Project) onImportLibrariesKey(ctx app.Context, e app.Event) {
+	alt := e.Get("altKey").Bool()
+	switch e.Get("key").String() {
+	case "ArrowDown":
+		e.PreventDefault()
+		if alt {
+			p.moveSelectedLibrary(ctx, 1)
+			return
+		}
+		p.stepLibrarySelection(ctx, 1)
+	case "ArrowUp":
+		e.PreventDefault()
+		if alt {
+			p.moveSelectedLibrary(ctx, -1)
+			return
+		}
+		p.stepLibrarySelection(ctx, -1)
+	case "Enter":
+		if p.importLibraryID != uuid.Nil {
+			p.selectImportLibrary(ctx, p.importLibraryID)
+		}
+	}
+}
+
+// ── Saved states of the opened Library ──────────────────────────────────────
+
+// importListKey names the list of saved states the details show: the library
+// opened and the label the filter states. An answer of another library or
+// another label is dropped and the list reruns (uiutil.LoadFor).
+type importListKey struct {
+	library *apiclient.LibraryClient
+	label   uuid.UUID
 }
 
 // loadImportSavedStates (re)loads the saved states of the opened library,
@@ -154,9 +357,9 @@ func (p *Project) loadImportSavedStates(ctx app.Context) {
 		}, p.loadImportSavedStates)
 }
 
-// changeImport imports the saved state of the library the row names, or
-// removes the import for 0, after its preview: orphaned Widgets refuse it,
-// broken bindings are confirmed.
+// changeImport imports the saved state of the library, or removes the import
+// for 0, after its preview: orphaned Widgets refuse it, broken bindings are
+// confirmed.
 func (p *Project) changeImport(libraryID uuid.UUID, savedState int) {
 	if p.waitMoves(p.compoCtx, func(ctx app.Context) { p.changeImport(libraryID, savedState) }) {
 		return
@@ -253,169 +456,300 @@ func (p *Project) showOrphaned(ctx app.Context, what string, widgets []apiv0.Aff
 	}})
 }
 
-// ── The page (task 98) ──────────────────────────────────────────────────────
+// ── The page (task 98, task 103) ────────────────────────────────────────────
 
-// renderImportsPage renders the Imports page: each imported library with the
-// saved state it names, a removal, and the way into the Import libraries
-// window. The imports live here alone: the Widget Types page shows the types
-// the imports bring, never the imports themselves (task 98, task 101). The
-// widget types of a library are chosen in the window, not here (task 85_6).
+// renderImportsPage is the Imports page: every Library of the server as a list
+// with the blue dot of an import, beside the details of the one chosen — its
+// saved states to import or switch to, and the exclusion from the imports. A
+// desktop screen shows both panes, a phone one at a time.
 func (p *Project) renderImportsPage() app.UI {
-	rows := make([]app.UI, 0, len(p.imports))
-	for _, imported := range p.imports {
-		libraryID, number := imported.LibraryID, strconv.Itoa(imported.SavedStateNumber)
-		body := []app.UI{
-			app.Span().
-				Attr("data-import-library", libraryID.String()).
-				Style("font-size", "12px").
-				Style("font-weight", "600").
-				Style("color", "var(--text)").
-				Title(p.libraryName(libraryID)).
-				Text(p.libraryName(libraryID)),
+	return app.Div().
+		Attr("data-imports-page", "true").
+		Attr("data-screen", p.importsScreenName()).
+		Body(
+			app.Style().Text(importsPageCSS+libraryDragCSS),
+			p.renderImportLibraryListColumn(),
+			p.renderImportDetails(),
+		)
+}
+
+// renderImportLibraryListColumn is the left pane: the Libraries in the person's
+// order, each with the dot of its import and the saved state it names.
+func (p *Project) renderImportLibraryListColumn() app.UI {
+	shown := p.shownLibraries()
+	rows := make([]app.UI, 0, len(shown))
+	for i, lib := range shown {
+		rows = append(rows, p.renderImportLibraryRow(i, lib))
+	}
+	switch {
+	case !p.librariesLoaded:
+		rows = append(rows, app.Div().
+			Attr("data-import-libraries-loading", "true").
+			Style("padding", "8px 0").
+			Style("font-size", "13px").
+			Style("color", "var(--text-muted)").
+			Text("Loading libraries…"))
+	case len(shown) == 0:
+		rows = append(rows, app.Div().
+			Attr("data-import-no-libraries", "true").
+			Style("padding", "8px 0").
+			Style("font-size", "13px").
+			Style("color", "var(--text-muted)").
+			Text("No libraries yet."))
+	}
+	return app.Div().
+		Attr("data-imports-list", "true").
+		Attr("data-library", libraryDragRoot).
+		Attr("data-dragging", uiutil.FlagAttr(p.draggingLibrary)).
+		Body(
 			app.Div().
-				Attr("data-import-provenance", number).
-				Style("color", "var(--text-muted)").
+				Attr("data-imports-header", "true").
+				Style("display", "flex").
+				Style("align-items", "center").
+				Style("gap", "8px").
+				Style("margin-bottom", "6px").
+				Body(
+					app.H3().
+						Style("margin", "0").
+						Style("font-size", "13px").
+						Style("font-weight", "600").
+						Style("color", "var(--text)").
+						Style("text-transform", "uppercase").
+						Style("letter-spacing", "0.5px").
+						Text("Libraries"),
+				),
+			app.Div().
+				Attr("data-imports-rows", "true").
+				Attr("role", "listbox").
+				Attr("aria-label", "Libraries").
+				TabIndex(0).
+				OnKeyDown(p.onImportLibrariesKey).
+				Body(rows...),
+		)
+}
+
+// renderImportLibraryRow is one Library of the list: the handle of the order,
+// the blue dot of an import, its name and the saved state it names, or "not
+// imported". A click opens its details (task 103).
+func (p *Project) renderImportLibraryRow(index int, lib apiv0.LibraryResponse) app.UI {
+	imported, isImported := p.importOf(lib.ID)
+	active := p.importLibraryID == lib.ID
+	// go-app keeps a handler of the same func literal on a reused element:
+	// scoped by what the handlers capture, a row never acts on the Library it
+	// showed before the list changed.
+	scope := lib.ID.String() + "/" + lib.Name + "/" + strconv.Itoa(index)
+
+	state := "not imported"
+	if isImported {
+		state = fmt.Sprintf("saved state #%d", imported.SavedStateNumber)
+	}
+	body := []app.UI{}
+	if p.sortableLibraries() {
+		body = append(body, p.renderLibraryGrip(index, lib))
+	} else {
+		body = append(body, app.Span().Attr("data-library-grip-space", "1"))
+	}
+	if isImported {
+		body = append(body, app.Span().
+			Attr("data-import-dot", lib.ID.String()).
+			Attr("title", "Imported").
+			Style("width", "7px").
+			Style("height", "7px").
+			Style("border-radius", "50%").
+			Style("flex-shrink", "0").
+			Style("background", "var(--accent)"))
+	} else {
+		body = append(body, app.Span().
+			Attr("data-import-dot-empty", "1").
+			Style("width", "7px").
+			Style("height", "7px").
+			Style("flex-shrink", "0"))
+	}
+	body = append(body, app.Div().
+		Style("display", "flex").
+		Style("flex-direction", "column").
+		Style("gap", "2px").
+		Style("flex", "1").
+		Style("min-width", "0").
+		Body(
+			app.Span().
+				Attr("data-import-library", lib.ID.String()).
+				Style("font-size", "14px").
+				Style("font-weight", "600").
+				Style("overflow", "hidden").
+				Style("text-overflow", "ellipsis").
+				Style("white-space", "nowrap").
+				Text(lib.Name),
+			app.Span().
+				Attr("data-import-state", lib.ID.String()).
 				Style("font-size", "11px").
-				Text(p.importProvenance(imported)),
+				Style("color", "var(--text-muted)").
+				Text(state),
+		))
+
+	row := app.Div().
+		Attr("data-library-row", "1").
+		Attr("data-import-library-row", lib.ID.String()).
+		Attr("data-library-index", strconv.Itoa(index)).
+		Attr("role", "option").
+		Attr("aria-selected", uiutil.BoolAttr(active)).
+		Attr("data-selected", uiutil.FlagAttr(active)).
+		Style("display", "flex").
+		Style("align-items", "center").
+		Style("gap", "8px").
+		Style("box-sizing", "border-box").
+		Style("min-height", "40px").
+		Style("padding", "4px 6px").
+		Style("margin-bottom", "2px").
+		Style("border-bottom", "1px solid var(--border)").
+		Style("border-radius", "4px").
+		Style("cursor", "pointer").
+		Style("user-select", "none")
+	if active {
+		row = row.
+			Style("background", "var(--accent)").
+			Style("color", "var(--accent-text)")
+	}
+	row = row.
+		OnClick(func(ctx app.Context, e app.Event) {
+			p.selectImportLibrary(ctx, lib.ID)
+		}, app.EventScope(scope)).
+		OnDragOver(func(ctx app.Context, e app.Event) {
+			e.PreventDefault()
+		}).
+		OnDrop(func(ctx app.Context, e app.Event) {
+			e.PreventDefault()
+			from := p.dragFromLibrary
+			p.dragFromLibrary, p.draggingLibrary = -1, false
+			if from >= 0 {
+				p.moveLibrary(ctx, from, index)
+			}
+			ctx.Update()
+		}, app.EventScope("drop-library/"+lib.ID.String()+"/"+strconv.Itoa(index)))
+	return row.Body(body...)
+}
+
+// renderLibraryGrip is the handle a drag of the row starts on: the browser's
+// own on a desktop screen, a pointer on a phone (task 103). Its click is not a
+// click on the row, so a drag never opens the Library.
+func (p *Project) renderLibraryGrip(index int, lib apiv0.LibraryResponse) app.UI {
+	id := lib.ID
+	return app.Span().
+		Attr("data-library-grip", "1").
+		Attr("title", "Drag to reorder").
+		Draggable(true).
+		OnClick(func(ctx app.Context, e app.Event) {
+			e.StopImmediatePropagation()
+		}, app.EventScope("grip-library/"+id.String()+"/"+strconv.Itoa(index))).
+		OnDragStart(func(ctx app.Context, e app.Event) {
+			p.dragFromLibrary, p.draggingLibrary = index, true
+			data := e.Get("dataTransfer")
+			data.Set("effectAllowed", "move")
+			data.Call("setData", "text/plain", id.String())
+			ctx.Update()
+		}, app.EventScope("library-drag-start/"+id.String()+"/"+strconv.Itoa(index))).
+		OnDragEnd(func(ctx app.Context, _ app.Event) {
+			p.dragFromLibrary, p.draggingLibrary = -1, false
+			ctx.Update()
+		}, app.EventScope("library-drag-end/"+id.String()+"/"+strconv.Itoa(index))).
+		Body(uiutil.IconGrip())
+}
+
+// renderImportDetails is the right pane: the Library chosen and its saved
+// states. A phone's way back is the panel's arrow, as it is on every page
+// (task 103).
+func (p *Project) renderImportDetails() app.UI {
+	body := []app.UI{}
+	lib, ok := p.libraryByID(p.importLibraryID)
+	if !ok {
+		body = append(body, app.Div().
+			Attr("data-import-no-selection", "true").
+			Style("flex", "1").
+			Style("display", "flex").
+			Style("align-items", "center").
+			Style("justify-content", "center").
+			Style("color", "var(--text-muted)").
+			Style("font-size", "14px").
+			Text("Select a library to import its saved state."))
+		return app.Div().
+			Attr("data-imports-details", "true").
+			Body(body...)
+	}
+
+	body = append(body, app.H3().
+		Attr("data-import-details-name", lib.ID.String()).
+		Style("margin", "0 0 4px 0").
+		Text(lib.Name))
+	if lib.Description != "" {
+		body = append(body, app.P().
+			Attr("data-import-details-description", "1").
+			Style("margin", "0 0 8px 0").
+			Style("font-size", "12px").
+			Style("color", "var(--text-muted)").
+			Text(lib.Description))
+	}
+	latest := "never saved"
+	if lib.LatestSavedState > 0 {
+		latest = fmt.Sprintf("latest saved state #%d", lib.LatestSavedState)
+	}
+	body = append(body, app.Div().
+		Attr("data-import-details-latest", strconv.Itoa(lib.LatestSavedState)).
+		Style("font-size", "11px").
+		Style("color", "var(--text-muted)").
+		Style("margin-bottom", "8px").
+		Text(latest))
+
+	imported, isImported := p.importOf(lib.ID)
+	if isImported {
+		state := []app.UI{
+			app.Div().
+				Attr("data-import-details-state", "imported").
+				Attr("data-import-provenance", strconv.Itoa(imported.SavedStateNumber)).
+				Style("font-size", "12px").
+				Style("color", "var(--text)").
+				Text("Imported: " + p.importProvenance(imported)),
 		}
 		if len(imported.Labels) > 0 {
 			chips := make([]app.UI, len(imported.Labels))
 			for i, label := range imported.Labels {
 				chips[i] = savedstates.LabelChip(label)
 			}
-			body = append(body, app.Div().
+			state = append(state, app.Div().
 				Style("display", "flex").
 				Style("flex-wrap", "wrap").
 				Style("gap", "4px").
 				Style("margin-top", "2px").
 				Body(chips...))
 		}
-		rows = append(rows, app.Div().
-			Class("library-import").
-			Attr("data-import-row", libraryID.String()).
-			Style("display", "flex").
-			Style("align-items", "flex-start").
-			Style("gap", "4px").
-			Style("padding", "3px 0").
-			Body(
-				app.Div().
-					Style("flex", "1").
-					Style("min-width", "0").
-					Body(body...),
-				rowButton("Remove", "", true, "Remove this library's import",
-					func(ctx app.Context) { p.changeImport(libraryID, 0) },
-					app.EventScope("import-remove/"+libraryID.String())).
-					Attr("data-import-remove", libraryID.String()),
-			))
-	}
-	if len(rows) == 0 {
-		rows = append(rows, app.Div().
-			Attr("data-import-none", "true").
+		state = append(state, app.Div().
+			Style("margin-top", "6px").
+			Body(rowButton("Remove from imports", "error", true,
+				"Exclude this library from the imports of the project",
+				func(ctx app.Context) { p.changeImport(lib.ID, 0) },
+				app.EventScope("import-remove/"+lib.ID.String())).
+				Attr("data-import-remove", lib.ID.String())))
+		body = append(body, app.Div().
+			Style("margin-bottom", "8px").
+			Body(state...))
+	} else {
+		body = append(body, app.Div().
+			Attr("data-import-details-state", "not-imported").
 			Style("font-size", "12px").
 			Style("color", "var(--text-muted)").
-			Text("No libraries imported yet."))
+			Style("margin-bottom", "8px").
+			Text("Not imported: choose a saved state below."))
 	}
-	rows = append(rows, app.Button().
-		Attr("data-import-open", "true").
-		Class("library-import-add").
-		Style("width", "100%").
-		Style("margin-top", "6px").
-		Style("font-size", "11px").
-		Style("padding", "3px 6px").
-		Style("background", "var(--input-bg)").
-		Style("color", "var(--text)").
-		Style("border", "1px solid var(--border-input)").
-		Style("border-radius", "3px").
-		Style("cursor", "pointer").
-		Text("Import libraries…").
-		OnClick(func(ctx app.Context, e app.Event) { p.openImportDialog(ctx) }))
+
+	body = append(body, p.renderImportLabelFilter(), p.renderImportSavedStates(lib))
 
 	return app.Div().
-		Attr("data-imports-page", "true").
-		Style("position", "relative").
-		Style("flex", "1").
-		Style("min-height", "0").
-		Style("overflow-y", "auto").
-		Style("padding", "12px 16px").
-		Style("box-sizing", "border-box").
-		Body(
-			app.Style().Text(importsPageCSS),
-			app.Div().
-				Style("max-width", "560px").
-				Body(
-					app.H3().
-						Style("margin", "0 0 8px 0").
-						Style("font-size", "16px").
-						Style("font-weight", "600").
-						Style("color", "var(--text)").
-						Text("Imported libraries"),
-					app.Div().Body(rows...),
-					app.If(p.importDialog, p.renderImportDialog),
-				),
-		)
+		Attr("data-imports-details", "true").
+		Body(body...)
 }
 
-// ── The window ──────────────────────────────────────────────────────────────
-
-// renderImportDialog is the Import libraries window: the label filter, every
-// library of the server with what the project imports of it, and the saved
-// states of the one opened, newest first, each with its Import or Switch.
-func (p *Project) renderImportDialog() app.UI {
-	rows := []app.UI{p.renderImportLabelFilter()}
-	switch {
-	case !p.librariesLoaded:
-		rows = append(rows, app.P().Style("margin", "0 0 6px").Style("color", "var(--text-muted)").
-			Text("Loading libraries…"))
-	case len(p.libraries) == 0:
-		rows = append(rows, app.P().
-			Attr("data-import-no-libraries", "true").
-			Style("margin", "0 0 6px").
-			Text("No libraries yet."))
-	default:
-		for _, lib := range p.libraries {
-			rows = append(rows, p.renderImportLibraryRow(lib))
-			if lib.ID == p.importLibraryID {
-				rows = append(rows, p.renderImportSavedStates(lib))
-			}
-		}
-	}
-	return app.Div().
-		Attr("data-import-dialog", "true").
-		Style("position", "fixed").
-		Style("top", "60px").
-		Style("left", "16px").
-		Style("z-index", "30").
-		Style("width", "620px").
-		Style("max-height", "78vh").
-		Style("overflow-y", "auto").
-		Style("padding", "14px").
-		Style("border", "1px solid var(--border)").
-		Style("border-radius", "6px").
-		Style("background", "var(--bg)").
-		Style("box-shadow", "var(--toast-shadow)").
-		Style("font-size", "13px").
-		Body(
-			app.H3().Style("margin", "0 0 8px").Text("Import libraries"),
-			app.Div().Body(rows...),
-			app.Div().
-				Style("display", "flex").
-				Style("justify-content", "flex-end").
-				Style("margin-top", "10px").
-				Body(app.Button().
-					Style("padding", "4px 12px").
-					Style("font-size", "13px").
-					Style("cursor", "pointer").
-					Text("Close").
-					OnClick(func(ctx app.Context, e app.Event) {
-						p.closeImportDialog()
-						ctx.Update()
-					})),
-		)
-}
-
-// renderImportLabelFilter is the window's header: the label the saved states
-// of the opened library are narrowed to. It never narrows the list of
-// libraries. An Organization without labels has no filter and says so.
+// renderImportLabelFilter is the details' header: the label the saved states
+// of the Library are narrowed to. It never narrows the list of libraries. An
+// Organization without labels has no filter and says so.
 func (p *Project) renderImportLabelFilter() app.UI {
 	switch {
 	case !p.historyLabelsLoaded:
@@ -461,48 +795,6 @@ func (p *Project) renderImportLabelFilter() app.UI {
 		)
 }
 
-// renderImportLibraryRow is one Library of the window: its name, its latest
-// saved state and what the project imports of it, or "Not imported"; clicking
-// it opens its saved states.
-func (p *Project) renderImportLibraryRow(lib apiv0.LibraryResponse) app.UI {
-	state := "Not imported"
-	if imported, ok := p.importOf(lib.ID); ok {
-		state = fmt.Sprintf("Imported: saved state #%d", imported.SavedStateNumber)
-	}
-	latest := "never saved"
-	if lib.LatestSavedState > 0 {
-		latest = fmt.Sprintf("latest saved state #%d", lib.LatestSavedState)
-	}
-	row := app.Div().
-		Attr("data-import-library-row", lib.ID.String()).
-		Style("display", "flex").
-		Style("align-items", "center").
-		Style("justify-content", "space-between").
-		Style("gap", "8px").
-		Style("padding", "4px 6px").
-		Style("cursor", "pointer").
-		Style("border-bottom", "1px solid var(--border)").
-		Body(
-			app.Span().Body(
-				app.Strong().Text(lib.Name),
-				app.Span().Style("margin-left", "8px").Style("color", "var(--text-muted)").
-					Style("font-size", "11px").Text(latest),
-			),
-			app.Span().
-				Attr("data-import-state", lib.ID.String()).
-				Style("font-size", "11px").
-				Style("color", "var(--text-muted)").
-				Text(state),
-		).
-		OnClick(func(ctx app.Context, e app.Event) {
-			p.selectImportLibrary(ctx, lib.ID)
-		}, app.EventScope("import-library/"+lib.ID.String()))
-	if lib.ID == p.importLibraryID {
-		row = row.Style("background", "var(--bg-elevated)").Style("font-weight", "600")
-	}
-	return row
-}
-
 // renderImportSavedStates is the opened library's saved states, newest first:
 // each with its number, name, Author, time, labels and number of WidgetTypes,
 // and the Import (a library not imported), Switch (another saved state) or
@@ -529,7 +821,8 @@ func (p *Project) renderImportSavedStates(lib apiv0.LibraryResponse) app.UI {
 		Attr("data-import-saved-states", lib.ID.String()).
 		Style("padding", "2px 6px").
 		Style("background", "var(--bg-elevated)").
-		Style("border-bottom", "1px solid var(--border)").
+		Style("border", "1px solid var(--border)").
+		Style("border-radius", "4px").
 		Body(rows...)
 }
 

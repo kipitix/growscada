@@ -248,6 +248,8 @@ func Decode(eventType event.EventType, data []byte) (event.Event, error) {
 	switch eventType {
 	case event.EventTypeTagCreated:
 		return tag.NewTagCreatedEvent(tagID, projectID, ts), nil
+	case event.EventTypeTagDefinitionUpdated:
+		return tag.NewTagDefinitionUpdatedEvent(tagID, projectID, ts), nil
 	case event.EventTypeTagDeleted:
 		return tag.NewTagDeletedEvent(tagID, projectID, ts), nil
 	case event.EventTypeSceneCreated:

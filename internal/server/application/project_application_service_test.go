@@ -380,7 +380,7 @@ func lateTag(t *testing.T, p uuid.UUID) (tag.TagRepository, tag.Tag) {
 	projectID := id.NewID(id.IDWithUUID[project.Project](p))
 	repo := newScopes().ForProject(projectID).Tags()
 	name, _ := tag.NewTagName("late")
-	late, err := tag.CreateTag(repo.NextID(), projectID, name, tag.TagTypeInteger, tag.NoSupplier())
+	late, err := tag.CreateTag(repo.NextID(), projectID, name, tag.NoTagDescription(), tag.TagTypeInteger, tag.NoSupplier())
 	if err != nil {
 		t.Fatal(err)
 	}

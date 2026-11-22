@@ -651,11 +651,7 @@ func (p *Project) renderDeployBar() app.UI {
 // project's name is not repeated beside it (task 98).
 func (p *Project) renderBackButton() app.UI {
 	if p.screen != screenScenes {
-		title := "Back to the scenes"
-		if p.screen == screenSavedStates {
-			title = "Back to " + p.historyReturnName()
-		}
-		return uiutil.PanelBackArrow(title, func(ctx app.Context, e app.Event) {
+		return uiutil.PanelBackArrow(p.panelBackTitle(), func(ctx app.Context, e app.Event) {
 			p.closeScreen()
 		})
 	}
@@ -675,6 +671,28 @@ func (p *Project) renderBackButton() app.UI {
 		back = func(ctx app.Context, e app.Event) { p.OnBack() }
 	}
 	return uiutil.PanelBackArrow("Back to the projects", back)
+}
+
+// panelBackTitle is the hover text of the panel's single back arrow: on a phone
+// it names the pane it closes (the details of a Tag or of an imported Library),
+// otherwise the page it returns to (task 102, task 103).
+func (p *Project) panelBackTitle() string {
+	if p.screen == screenSavedStates {
+		return "Back to " + p.historyReturnName()
+	}
+	if p.compact {
+		switch p.screen {
+		case screenTags:
+			if p.tagsScreen == tagsDetails && (p.creatingTag || p.selectedTagID != uuid.Nil) {
+				return "Back to the tags"
+			}
+		case screenImports:
+			if p.importsScreen == importsDetails && p.importLibraryID != uuid.Nil {
+				return "Back to the libraries"
+			}
+		}
+	}
+	return "Back to the scenes"
 }
 
 // historyReturnName is where the saved states return to when they close: the

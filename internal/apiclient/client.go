@@ -312,6 +312,34 @@ func (c *Client) SetSceneOrder(ctx context.Context, projectID uuid.UUID, version
 	return resp, err
 }
 
+// TagOrder returns the order of the Tags of one project the person the server
+// acts for stated (task 102): the IDs they placed, first to last, and the
+// Version their next write states. A person who never arranged this project is
+// Version 0 and no ID.
+func (c *Client) TagOrder(ctx context.Context, projectID uuid.UUID) (apiv0.TagOrderResponse, error) {
+	var resp apiv0.TagOrderResponse
+	err := c.do(ctx, http.MethodGet, apiv0.TagOrderPath(projectID.String()), nil, http.StatusOK, &resp)
+	return resp, err
+}
+
+// SetTagOrder stores the whole order of one project's Tags, stating the Version
+// it was read at (0 when there was none), and returns the Version stored
+// (task 102). A stale Version is ErrConflict: the newer order is never
+// overwritten silently.
+func (c *Client) SetTagOrder(ctx context.Context, projectID uuid.UUID, version int, tagIDs []uuid.UUID) (apiv0.TagOrderResponse, error) {
+	// The request states tag_ids as an array: a nil slice would marshal to
+	// null, which the schema forbids and the server refuses.
+	if tagIDs == nil {
+		tagIDs = []uuid.UUID{}
+	}
+	var resp apiv0.TagOrderResponse
+	err := c.do(ctx, http.MethodPut, apiv0.TagOrderPath(projectID.String()), apiv0.SetTagOrderRequest{
+		Version: version,
+		TagIDs:  tagIDs,
+	}, http.StatusOK, &resp)
+	return resp, err
+}
+
 // ── Libraries ────────────────────────────────────────────────────────────────
 
 // ListLibraries returns every live library of the server, in creation order.
@@ -674,6 +702,29 @@ func (p *ProjectClient) CreateTag(ctx context.Context, req apiv0.CreateTagReques
 	req.Version = version
 	err = p.do(ctx, http.MethodPost, "/tags", req, http.StatusCreated, &resp)
 	return resp, err
+}
+
+// UpdateTagDefinition changes a tag's definition — its name, description,
+// type and supplier — stating the Version of the Draft the client saw
+// (task 102). A stale Version is ErrConflict; a change of the type removes the
+// port bindings the new type no longer satisfies.
+func (p *ProjectClient) UpdateTagDefinition(ctx context.Context, id uuid.UUID, req apiv0.UpdateTagDefinitionRequest) (apiv0.UpdateTagDefinitionResponse, error) {
+	var resp apiv0.UpdateTagDefinitionResponse
+	version, err := p.draftVersionOf(ctx, req.Version)
+	if err != nil {
+		return resp, err
+	}
+	req.Version = version
+	err = p.do(ctx, http.MethodPut, tagPath(id), req, http.StatusOK, &resp)
+	return resp, err
+}
+
+// ListDevices returns the Devices of the project, for a form that chooses a
+// Tag's supplier (task 102).
+func (p *ProjectClient) ListDevices(ctx context.Context) ([]apiv0.DeviceResponse, error) {
+	var resp apiv0.GetDevicesResponse
+	err := p.do(ctx, http.MethodGet, "/devices", nil, http.StatusOK, &resp)
+	return resp.Devices, err
 }
 
 // SetTagValue writes a tag's value and quality — the latest write wins, no

@@ -71,7 +71,7 @@ func makeTag(t *testing.T, name string, repo tag.TagRepository) tag.Tag {
 	if err != nil {
 		t.Fatalf("NewTagName(%q): %v", name, err)
 	}
-	newTag, err := tag.ReconstituteTag(repo.NextID(), mainProject, tagName, tag.TagTypeInteger, tag.NoSupplier())
+	newTag, err := tag.ReconstituteTag(repo.NextID(), mainProject, tagName, tag.NoTagDescription(), tag.TagTypeInteger, tag.NoSupplier())
 	if err != nil {
 		t.Fatalf("NewTag: %v", err)
 	}

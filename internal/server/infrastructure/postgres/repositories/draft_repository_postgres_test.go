@@ -254,7 +254,7 @@ func TestDraftOpen_OneChangeWithOnlyTheDifference(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tag name: %v", err)
 	}
-	renamed, err := tag.ReconstituteTag(speed.ID(), mainProject, renamedSpeed, speed.Type(), tag.NoSupplier())
+	renamed, err := tag.ReconstituteTag(speed.ID(), mainProject, renamedSpeed, tag.NoTagDescription(), speed.Type(), tag.NoSupplier())
 	if err != nil {
 		t.Fatalf("reconstitute the renamed tag: %v", err)
 	}
@@ -262,7 +262,7 @@ func TestDraftOpen_OneChangeWithOnlyTheDifference(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tag name: %v", err)
 	}
-	flow, err := tag.ReconstituteTag(repo.NextID(), mainProject, flowName, tag.TagTypeInteger, tag.NoSupplier())
+	flow, err := tag.ReconstituteTag(repo.NextID(), mainProject, flowName, tag.NoTagDescription(), tag.TagTypeInteger, tag.NoSupplier())
 	if err != nil {
 		t.Fatalf("reconstitute the new tag: %v", err)
 	}
@@ -350,7 +350,7 @@ func TestDraft_RowsGoWithTheirScope(t *testing.T) {
 	p := mustCreateProject(t, projects, "Line 1")
 	tagRepo := repositories.NewTagRepositoryPostgres(testDB, p.ID())
 	name, _ := tag.NewTagName("speed")
-	created, err := tag.CreateTag(tagRepo.NextID(), p.ID(), name, tag.TagTypeInteger, tag.NoSupplier())
+	created, err := tag.CreateTag(tagRepo.NextID(), p.ID(), name, tag.NoTagDescription(), tag.TagTypeInteger, tag.NoSupplier())
 	if err != nil {
 		t.Fatalf("CreateTag: %v", err)
 	}
@@ -391,7 +391,7 @@ func TestDraftPurge_OfADeletedProject(t *testing.T) {
 	p := mustCreateProject(t, projects, "Line 1")
 	tagRepo := repositories.NewTagRepositoryPostgres(testDB, p.ID())
 	name, _ := tag.NewTagName("speed")
-	created, err := tag.CreateTag(tagRepo.NextID(), p.ID(), name, tag.TagTypeInteger, tag.NoSupplier())
+	created, err := tag.CreateTag(tagRepo.NextID(), p.ID(), name, tag.NoTagDescription(), tag.TagTypeInteger, tag.NoSupplier())
 	if err != nil {
 		t.Fatalf("CreateTag: %v", err)
 	}

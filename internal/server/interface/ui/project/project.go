@@ -153,17 +153,33 @@ type Project struct {
 	OnBack   func()
 	OnScreen func()
 
-	// ── Import libraries (task 85_6) ───────────────────────────────────────
-	// importDialog is true while the window is shown; importLibraryID is the
-	// library whose saved states it lists (uuid.Nil: none) as importSavedStates,
-	// newest first, narrowed by the label importLabel (uuid.Nil: all) —
-	// importSavedStatesLoaded is false until its first answer.
-	importDialog              bool
+	// ── Import libraries (task 85_6, task 103) ─────────────────────────────
+	// The Imports page is the library chooser: every Library of the server is
+	// listed, marked with the blue dot of a library the project imports.
+	// importLibraryID is the Library whose details are shown (uuid.Nil: none)
+	// and whose saved states are importSavedStates, newest first, narrowed by
+	// the label importLabel (uuid.Nil: all) — importSavedStatesLoaded is false
+	// until its first answer. importsScreen is the pane a phone shows: the list
+	// of the Libraries or the details of the one chosen.
+	importsScreen             string
 	importLibraryID           uuid.UUID
 	importSavedStates         []apiv0.SavedStateResponse
 	importSavedStatesLoaded   bool
 	importSavedStatesReloader uiutil.Reloader
 	importLabel               uuid.UUID
+	// libraryOrder is the person's order of the Libraries — the same setting
+	// the selection page arranges (library_order; ADR 0024) — and
+	// libraryOrderSeq makes the answer of a read a newer one overtook stale;
+	// libraryOrderUnavailable is true when the server has no such setting, so
+	// the list stays in the server's order with no grip. draggingLibrary and
+	// dragFromLibrary are the browser drag of a row.
+	libraryOrder            draglist.Order
+	libraryOrderSeq         uint64
+	libraryOrderUnavailable bool
+	savingLibraryOrder      bool
+	draggingLibrary         bool
+	dragFromLibrary         int
+	releaseLibraryTouch     func()
 	// librariesLoaded is false until the server's libraries were read once:
 	// the Import window says nothing of their list before it.
 	librariesLoaded bool
@@ -234,12 +250,41 @@ type Project struct {
 	creatingTag bool
 	newTagName  string
 	newTagType  string
+	// newTagDescription and newTagSupplierID are the same fields of the Tag
+	// being created (task 102); the zero ID means people write its value.
+	newTagDescription string
+	newTagSupplierID  uuid.UUID
+	// tagEdit is the form of the selected Tag's definition — its name,
+	// description, TagType and supplier —, devices the Project's Devices, the
+	// choices of a supplier, and editingTagID the row whose name is edited in
+	// place, as a Scene's row is (task 102).
+	tagEdit         tagEditFields
+	devices         []apiv0.DeviceResponse
+	devicesReloader uiutil.Reloader
+	editingTagID    uuid.UUID
+	editingTagName  string
 	// deletingTagID is the Tag whose confirmation is open (uuid.Nil: none).
 	deletingTagID uuid.UUID
 
+	// ── The order of the Tags (task 102) ────────────────────────────────────
+	// tagOrder is the person's arrangement of the shown Project's Tags — the
+	// IDs they placed, first to last — and the Version its next write states.
+	// tagOrderSeq makes the answer of a read a newer one overtook stale;
+	// tagOrderUnavailable is true when the server has no such setting (an API
+	// older than 0.47), so the list stays in the server's order with no grip;
+	// savingTagOrder marks a write in flight. draggingTag and dragFromTag are
+	// the browser drag of a row.
+	tagOrder            draglist.Order
+	tagOrderSeq         uint64
+	tagOrderUnavailable bool
+	savingTagOrder      bool
+	draggingTag         bool
+	dragFromTag         int
+	releaseTagTouch     func()
+
 	selectedSceneID uuid.UUID
 	// selectedWidgetIDs is the ordered selection of the Scene's Widgets; the
-	// primary — the one the Widget properties page edits and LocalStorage keeps
+	// primary — the one the Properties page edits and LocalStorage keeps
 	// — is its last element (task 40). A marquee selects in the order of
 	// p.widgets, so its primary is the last one it caught.
 	selectedWidgetIDs []uuid.UUID
@@ -249,7 +294,7 @@ type Project struct {
 	// deletingSceneID is the Scene whose confirmation is open (uuid.Nil: none).
 	deletingSceneID uuid.UUID
 
-	// ── Scene properties page editing state (task 101) ─────────────────────
+	// ── Properties page editing state (task 101) ───────────────────────────
 	sceneEdit sceneEditFields
 
 	dragJustEnded bool // suppresses the canvas OnClick that fires right after mouseup
@@ -344,8 +389,8 @@ type Project struct {
 
 	// ── The pages of the selected Scene (task 101) ──────────────────────────
 	// sceneScreen is the page shown for the Scene selected — Details, Canvas,
-	// Widget Types, Scene properties or Widget properties; the zero value is
-	// Details, the hub a Scene opens on. placingTypeID is the WidgetType whose
+	// Widget Types or Properties; the zero value is Details, the hub a Scene
+	// opens on. placingTypeID is the WidgetType whose
 	// Widget the next click on the canvas places. sceneClosed is true while the
 	// Scenes are shown with no Scene open, so a reread of the list does not
 	// select the first one again. detailNameEditing and detailNameValue are the
@@ -372,19 +417,35 @@ type Project struct {
 	dragFromScene         int
 	releaseSceneTouch     func()
 
+	// ── The layout of the Scene's pages (task 101) ──────────────────────────
+	// compact is true on a phone's screen, where the pages of the Scene are
+	// shown one at a time; on a desktop screen Widget Types and Properties are
+	// panes beside the canvas, opened and closed by their tabs and kept in
+	// typesShown and propertiesShown. onResize keeps compact in step with the
+	// window (watchWidth).
+	compact         bool
+	onResize        app.Func
+	typesShown      bool
+	propertiesShown bool
+
 	// ── Panel resize state ──────────────────────────────────────────────────
-	// sceneListWidth is the column of the Scenes (task 101).
+	// sceneListWidth is the column of the Scenes; typesWidth and propertiesWidth
+	// are the panes on the right of the canvas. resizingPanelSide names the one
+	// being dragged: "left" for the list, "types" and "right" for the panes.
 	sceneListWidth        int
-	resizingPanelSide     string // "left" | ""
+	typesWidth            int
+	propertiesWidth       int
+	resizingPanelSide     string
 	panelResizeStartX     float64
 	panelResizeStartWidth int
 }
 
 // LocalStorage keys of the selection, kept per project (selectionKey).
 const (
-	sceneIDKey  = "project:sceneID"
-	widgetIDKey = "project:widgetID"
-	tagIDKey    = "project:tagID"
+	sceneIDKey    = "project:sceneID"
+	widgetIDKey   = "project:widgetID"
+	tagIDKey      = "project:tagID"
+	scenePanesKey = "project:scenePanes"
 )
 
 func NewProject(client *apiclient.Client) *Project {
@@ -394,6 +455,7 @@ func NewProject(client *apiclient.Client) *Project {
 		sceneScreen:   sceneDetails,
 		tagsScreen:    tagsList,
 		dragFromScene: -1,
+		dragFromTag:   -1,
 		simInputs:     make(map[uuid.UUID]map[string]string),
 		history:       savedstates.New(),
 	}
@@ -404,6 +466,12 @@ func (p *Project) OnMount(ctx app.Context) {
 	ctx.ObserveState("theme", &p.ThemeMode)
 	p.sceneListWidth = 220
 	ctx.LocalStorage().Get("project:sceneListWidth", &p.sceneListWidth)
+	p.typesWidth = 280
+	ctx.LocalStorage().Get("project:typesWidth", &p.typesWidth)
+	p.propertiesWidth = 300
+	ctx.LocalStorage().Get("project:propertiesWidth", &p.propertiesWidth)
+	p.loadScenePanes(ctx)
+	p.watchWidth()
 
 	ctx.LocalStorage().Get(uiutil.AuthorKey, &p.saveAuthor)
 	// The User name page writes another name: the next Save signs with it
@@ -411,6 +479,8 @@ func (p *Project) OnMount(ctx app.Context) {
 	username.Watch(ctx, &p.saveAuthor)
 	p.restoreSelection(ctx)
 	p.loadSceneOrder(ctx)
+	p.loadTagOrder(ctx)
+	p.loadLibraryOrder(ctx)
 	p.loadLibraries(ctx)
 	p.loadImports(ctx)
 	p.loadWidgetTypes(ctx)
@@ -426,6 +496,8 @@ func (p *Project) OnMount(ctx app.Context) {
 
 	p.listenShortcuts()
 	p.installSceneTouch()
+	p.installTagTouch()
+	p.installLibraryTouch()
 	p.handleServerEvents(ctx)
 }
 
@@ -435,7 +507,10 @@ func (p *Project) OnMount(ctx app.Context) {
 func (p *Project) OnDismount() {
 	p.mounted = false
 	p.noKeyDown()
+	p.noResize()
 	p.uninstallSceneTouch()
+	p.uninstallTagTouch()
+	p.uninstallLibraryTouch()
 }
 
 // SetProject shows the project id (uuid.Nil: none). What was shown of
@@ -502,8 +577,12 @@ func (p *Project) SetProject(id uuid.UUID) {
 	p.draftUnsaved, p.draftStateLoaded = false, false
 	p.contentReplacements, p.appliedReplacements = 0, 0
 	p.deploySavedStates, p.deploySavedStatesLoaded, p.deployLabel = nil, false, uuid.Nil
-	p.importDialog, p.importLibraryID, p.importLabel = false, uuid.Nil, uuid.Nil
+	p.importLibraryID, p.importLabel = uuid.Nil, uuid.Nil
 	p.importSavedStates, p.importSavedStatesLoaded = nil, false
+	p.importsScreen = importsList
+	p.libraryOrder, p.libraryOrderUnavailable, p.savingLibraryOrder = draglist.Order{}, false, false
+	p.draggingLibrary, p.dragFromLibrary = false, -1
+	p.loadLibraryOrder(ctx)
 	p.draftVersions.Forget()
 	p.tagVersions.Forget()
 	clear(p.staleScenes)
@@ -513,10 +592,17 @@ func (p *Project) SetProject(id uuid.UUID) {
 	p.sceneOrder, p.sceneOrderUnavailable, p.savingSceneOrder = draglist.Order{}, false, false
 	p.draggingScene, p.dragFromScene = false, -1
 	p.loadSceneOrder(ctx)
+	p.tagOrder, p.tagOrderUnavailable, p.savingTagOrder = draglist.Order{}, false, false
+	p.draggingTag, p.dragFromTag = false, -1
+	p.loadTagOrder(ctx)
+	p.devices = nil
 	p.widgetEdit = widgetEditFields{}
 	p.sceneEdit = sceneEditFields{}
 	p.editingSceneID, p.editingSceneName = uuid.Nil, ""
 	p.creatingTag, p.newTagName, p.newTagType = false, "", ""
+	p.newTagDescription, p.newTagSupplierID = "", uuid.Nil
+	p.editingTagID, p.editingTagName = uuid.Nil, ""
+	p.tagEdit = tagEditFields{}
 	p.simInputs = make(map[uuid.UUID]map[string]string)
 	// Root calls it, so nothing marks this component for an update.
 	ctx.Update()
@@ -683,6 +769,18 @@ func (p *Project) showScreen(ctx app.Context, screen projectScreen) {
 		screen = screenScenes
 	}
 	p.enterScreen(screen)
+	switch p.screen {
+	case screenTags:
+		// The choices of a Tag's supplier (task 102).
+		p.loadDevices(ctx)
+	case screenImports:
+		// The chooser lists every Library of the server, with the person's
+		// order and what the Project imports (task 103).
+		p.loadLibraries(ctx)
+		p.loadLibraryOrder(ctx)
+		p.loadImports(ctx)
+		p.loadHistoryLabels(ctx)
+	}
 	ctx.Update()
 }
 
@@ -692,11 +790,6 @@ func (p *Project) showScreen(ctx app.Context, screen projectScreen) {
 func (p *Project) enterScreen(screen projectScreen) {
 	if p.screen == screenSavedStates {
 		p.history.Reset()
-	}
-	if p.screen == screenImports && screen != screenImports {
-		// The window would otherwise wait behind another page and open with it
-		// again (task 98).
-		p.closeImportDialog()
 	}
 	if p.screen == screenProjectFile && screen != screenProjectFile {
 		// A picked file is a one-off: leaving the page drops it, so it never
@@ -726,14 +819,41 @@ func (p *Project) closeScreen() {
 	if p.screen == screenScenes {
 		return
 	}
-	if p.screen == screenImports {
-		p.closeImportDialog()
+	// A phone shows a page one pane at a time: its arrow closes the details of
+	// a Tag or of an imported Library to the list before it closes the page
+	// (task 102, task 103).
+	if p.compact && p.closePhonePane() {
+		p.onScreen()
+		if p.mounted {
+			p.compoCtx.Update()
+		}
+		return
 	}
 	p.screen = screenScenes
 	p.onScreen()
 	if p.mounted {
 		p.compoCtx.Update()
 	}
+}
+
+// closePhonePane closes the details pane of the screen shown to its list, the
+// way a phone's arrow steps up one level; false when the screen has no such
+// pane open. It names neither the Tag nor the Library: the selection stays on
+// the row (task 102, task 103).
+func (p *Project) closePhonePane() bool {
+	switch p.screen {
+	case screenTags:
+		if p.tagsScreen == tagsDetails && (p.creatingTag || p.selectedTagID != uuid.Nil) {
+			p.backToTagList()
+			return true
+		}
+	case screenImports:
+		if p.importsScreen == importsDetails && p.importLibraryID != uuid.Nil {
+			p.backToImportsList()
+			return true
+		}
+	}
+	return false
 }
 
 // ScreenShown names the screen the mode shows above the scenes and where the
@@ -756,9 +876,25 @@ func (p *Project) ScreenShown() (string, string) {
 	return "", ""
 }
 
+// saveResizedWidth keeps the width of the panel the person dragged, so a
+// reload brings the workspace back as they left it (task 101).
+func (p *Project) saveResizedWidth(ctx app.Context) {
+	switch p.resizingPanelSide {
+	case "left":
+		ctx.LocalStorage().Set("project:sceneListWidth", p.sceneListWidth)
+	case "types":
+		ctx.LocalStorage().Set("project:typesWidth", p.typesWidth)
+	case "right":
+		ctx.LocalStorage().Set("project:propertiesWidth", p.propertiesWidth)
+	}
+}
+
 func (p *Project) renderPanelDivider() app.UI {
 	return app.Div().
 		Attr("data-scene-divider", "true").
+		Attr("role", "separator").
+		Attr("aria-orientation", "vertical").
+		Attr("aria-label", "Resize the scene list").
 		Style("width", "5px").
 		Style("flex-shrink", "0").
 		Style("cursor", "col-resize").
@@ -769,7 +905,7 @@ func (p *Project) renderPanelDivider() app.UI {
 			p.resizingPanelSide = "left"
 			p.panelResizeStartX = e.Get("clientX").Float()
 			p.panelResizeStartWidth = p.sceneListWidth
-		})
+		}, app.EventScope("panel-divider"))
 }
 
 func (p *Project) renderScenesContent() app.UI {
@@ -811,9 +947,7 @@ func (p *Project) renderScenesContent() app.UI {
 			}
 			// Mouse button released outside this element — cancel all drags.
 			if e.Get("buttons").Int() == 0 {
-				if p.resizingPanelSide == "left" {
-					ctx.LocalStorage().Set("project:sceneListWidth", p.sceneListWidth)
-				}
+				p.saveResizedWidth(ctx)
 				p.resizingPanelSide = ""
 				p.finalizeAllDrags(ctx)
 				return
@@ -823,16 +957,37 @@ func (p *Project) renderScenesContent() app.UI {
 			clientX := e.Get("clientX").Float()
 			clientY := e.Get("clientY").Float()
 
-			// Resize the list of the Scenes.
-			if p.resizingPanelSide == "left" {
+			// Resize the list of the Scenes or one of the panes beside the
+			// canvas. A divider on the left of a pane moves it: dragging left
+			// widens the pane.
+			if p.resizingPanelSide != "" {
 				dx := int(clientX - p.panelResizeStartX)
-				newW := p.panelResizeStartWidth + dx
-				if newW < 100 {
-					newW = 100
-				} else if newW > 480 {
-					newW = 480
+				switch p.resizingPanelSide {
+				case "left":
+					newW := p.panelResizeStartWidth + dx
+					if newW < 100 {
+						newW = 100
+					} else if newW > 480 {
+						newW = 480
+					}
+					p.sceneListWidth = newW
+				case "types":
+					newW := p.panelResizeStartWidth - dx
+					if newW < 200 {
+						newW = 200
+					} else if newW > 480 {
+						newW = 480
+					}
+					p.typesWidth = newW
+				case "right":
+					newW := p.panelResizeStartWidth - dx
+					if newW < 220 {
+						newW = 220
+					} else if newW > 700 {
+						newW = 700
+					}
+					p.propertiesWidth = newW
 				}
-				p.sceneListWidth = newW
 			}
 
 			// Mark that a real drag occurred (not just a mousedown+mouseup click),
@@ -960,9 +1115,7 @@ func (p *Project) renderScenesContent() app.UI {
 				}
 				return
 			}
-			if p.resizingPanelSide == "left" {
-				ctx.LocalStorage().Set("project:sceneListWidth", p.sceneListWidth)
-			}
+			p.saveResizedWidth(ctx)
 			p.resizingPanelSide = ""
 			p.finalizeAllDrags(ctx)
 		}).
