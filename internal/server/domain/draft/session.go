@@ -199,7 +199,10 @@ func (s *Session) unbindRejectedType(ctx context.Context, tagID id.ID[tag.Tag], 
 			if !ok {
 				wt, err = s.loader.ImportedWidgetType(ctx, w.TypeID())
 				if err != nil {
-					continue
+					if errors.Is(err, library.ErrWidgetTypeNotFound) {
+						continue
+					}
+					return err
 				}
 				types[w.TypeID()] = wt
 			}
