@@ -39,11 +39,11 @@ func (p *Project) loadDeployments(ctx app.Context) {
 		}, p.loadDeployments)
 }
 
-// openDeploymentsDialog shows the Deployments page, read afresh: the history
+// openDeploymentsPage shows the Deployments page, read afresh: the history
 // and the saved states a Deploy chooses from, with the labels that filter
 // offers. The page is available even before the first Deploy, where its history
 // is empty (task 36, task 85_4; task 101).
-func (p *Project) openDeploymentsDialog(ctx app.Context) {
+func (p *Project) openDeploymentsPage(ctx app.Context) {
 	p.selectDeployment(ctx, 0)
 	p.loadDeployments(ctx)
 	p.loadDeploySavedStates(ctx)
@@ -53,9 +53,9 @@ func (p *Project) openDeploymentsDialog(ctx app.Context) {
 	ctx.Update()
 }
 
-// closeDeploymentsDialog returns from the page to the scenes, forgetting the
+// closeDeploymentsPage returns from the page to the scenes, forgetting the
 // row whose document it showed.
-func (p *Project) closeDeploymentsDialog() {
+func (p *Project) closeDeploymentsPage() {
 	p.clearDeploymentSelection()
 	if p.screen == screenDeployments {
 		p.closeScreen()
@@ -732,12 +732,10 @@ func (p *Project) deploymentsButtonTitle() string {
 	return "The Deployments of the project, and the saved state to deploy"
 }
 
-// scenesButtonTitle is the Scenes button's hover text (task 101): the screen it
-// returns to is the one the mode opens on, so the button never closes anything.
+// scenesButtonTitle is the Scenes button's hover text (task 101, task 105): the
+// button stands while no Scene is open on the Scenes screen, and on the other
+// screens as the way back to them.
 func (p *Project) scenesButtonTitle() string {
-	if p.screen == screenScenes && p.selectedSceneID != uuid.Nil {
-		return "Back to the scene list"
-	}
 	return "The scenes of the project"
 }
 

@@ -90,9 +90,6 @@ func (p *Project) openSceneTab(ctx app.Context, page scenePage) {
 	if p.selectedSceneID == uuid.Nil {
 		return
 	}
-	if p.screen != screenScenes {
-		p.enterScreen(screenScenes)
-	}
 	if p.compact || page == sceneDetails || page == sceneCanvas {
 		p.enterSceneScreen(page)
 		if p.mounted {

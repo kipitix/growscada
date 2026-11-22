@@ -170,7 +170,7 @@ func TestDeploymentsPage_MarksAFileDeploymentAndOffersDownloads(t *testing.T) {
 		t.Fatalf("deploy a file: %v", err)
 	}
 	f := mount(t, url, api)
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 

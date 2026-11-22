@@ -80,7 +80,7 @@ func TestDeployWindow_DeploysASavedStateAndMovesTheMark(t *testing.T) {
 		t.Fatalf("save saved state: %v", err)
 	}
 
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.p.loadDeploy(f.p.compoCtx)
 	f.run()
@@ -138,7 +138,7 @@ func TestDeploySavedState_ServerRefusalIsAToast(t *testing.T) {
 	f := startProject(t)
 	deployDraft(t, f.api)
 	f.p.loadDeploy(f.p.compoCtx)
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 
 	f.p.doDeploySavedState(f.p.compoCtx, 1)
@@ -348,7 +348,7 @@ func TestDeployWindow_UnknownDeployment(t *testing.T) {
 		t.Errorf("the bar does not say the running Deployment is unknown: %s", html)
 	}
 
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.e.TakeToasts()
 	html := app.HTMLString(f.p.Render())

@@ -69,7 +69,7 @@ func TestDeployWindow_ListsTheSavedStates(t *testing.T) {
 	saveState(t, f.api, "First save")
 	saveState(t, f.api, "Second save")
 
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 	html := app.HTMLString(f.p.Render())
@@ -102,7 +102,7 @@ func TestDeployWindow_ListsTheSavedStates(t *testing.T) {
 func TestDeployWindow_EmptySaysWhatToDoFirst(t *testing.T) {
 	f := startProject(t)
 	f.run()
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 	html := app.HTMLString(f.p.Render())
@@ -137,7 +137,7 @@ func TestDeployWindow_FilterByLabel(t *testing.T) {
 		t.Fatalf("assign label: %v", err)
 	}
 
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 	html := app.HTMLString(f.p.Render())
@@ -195,7 +195,7 @@ func TestDeployWindow_DeletedLabelResetsTheFilter(t *testing.T) {
 		t.Fatalf("assign label: %v", err)
 	}
 
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.p.setDeployLabel(f.p.compoCtx, label.ID)
 	f.run()
@@ -225,7 +225,7 @@ func TestDeployWindow_NoLabelsHint(t *testing.T) {
 	f := startProject(t)
 	f.run()
 	saveState(t, f.api, "First save")
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 	f.p.historyLabels = nil
@@ -367,7 +367,7 @@ func TestDeployWindow_DeploymentCreatedMovesTheMark(t *testing.T) {
 	f.run()
 	saveState(t, f.api, "First save")
 	second := saveState(t, f.api, "Second save")
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 

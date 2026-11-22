@@ -90,8 +90,9 @@ func (p *Project) renderSceneScreen() app.UI {
 // renderSceneTabs is the four pages of the Scene as one row of icon toggles
 // (task 101), as the Library's header carries the screens of a WidgetType. A
 // phone lights the page shown; a desktop screen lights Details or Canvas as the
-// workspace, and Widget Types and Properties while their panes are open. A tab
-// works from any screen of the Project, and none is lit while no Scene is open.
+// workspace, and Widget Types and Properties while their panes are open. The
+// tabs stand while the Scenes are shown (task 105), and none is lit while no
+// Scene is open.
 func (p *Project) renderSceneTabs() app.UI {
 	open := p.selectedSceneID != uuid.Nil
 	busy := p.deploying || p.loadingSavedState != 0

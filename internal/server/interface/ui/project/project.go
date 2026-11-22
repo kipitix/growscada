@@ -712,10 +712,10 @@ func (p *Project) renderScreen() app.UI {
 // it is the page shown (task 101).
 func (p *Project) toggleDeployments(ctx app.Context) {
 	if p.screen == screenDeployments {
-		p.closeDeploymentsDialog()
+		p.closeDeploymentsPage()
 		return
 	}
-	p.openDeploymentsDialog(ctx)
+	p.openDeploymentsPage(ctx)
 }
 
 // toggleScenes returns to the scenes, the screen the mode opens on: the button

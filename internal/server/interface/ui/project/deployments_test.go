@@ -24,7 +24,7 @@ func deployTwice(t *testing.T, api *testAPI) {
 func TestDeploymentsDialog_EmptyBeforeTheFirstDeploy(t *testing.T) {
 	f := startProject(t)
 
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 
@@ -46,7 +46,7 @@ func TestDeploymentsDialog_ListsTheDeploymentsAndMarksTheRunningOne(t *testing.T
 	deployTwice(t, api)
 	f := mount(t, url, api)
 
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 	f.noToasts()
 	html := app.HTMLString(f.p.Render())
@@ -80,7 +80,7 @@ func TestDeploymentsDialog_ReloadsOnDeploymentCreated(t *testing.T) {
 	createScene(t, api, "First")
 	deployDraft(t, api)
 	f := mount(t, url, api)
-	f.p.openDeploymentsDialog(f.p.compoCtx)
+	f.p.openDeploymentsPage(f.p.compoCtx)
 	f.run()
 
 	createScene(t, api, "After the Deploy")
