@@ -224,6 +224,50 @@ func TestDraftUpdate_WritesOneDraftChange(t *testing.T) {
 	}
 }
 
+// TestDraftUndo_KeepsTheTagDescription: a snapshot is the whole Tag definition,
+// so undo restores the description the update replaced (task 102).
+func TestDraftUndo_KeepsTheTagDescription(t *testing.T) {
+	cleanTags(t)
+	cleanDrafts(t)
+	ctx := context.Background()
+	scope := draft.ProjectScope(mainProject)
+	tags := repositories.NewTagRepositoryPostgres(testDB, mainProject)
+	name, err := tag.NewTagName("speed")
+	if err != nil {
+		t.Fatalf("tag name: %v", err)
+	}
+	before, err := tag.NewTagDescription("before")
+	if err != nil {
+		t.Fatalf("tag description: %v", err)
+	}
+	created, err := tag.CreateTag(tags.NextID(), mainProject, name, before, tag.TagTypeInteger, tag.NoSupplier())
+	if err != nil {
+		t.Fatalf("CreateTag: %v", err)
+	}
+	mustUpdate(t, mainProject, "Create tag speed", func(session *draft.Session) error {
+		session.CreateTag(ctx, created)
+		return nil
+	})
+	after, err := tag.NewTagDescription("after")
+	if err != nil {
+		t.Fatalf("tag description: %v", err)
+	}
+	mustUpdate(t, mainProject, "Update tag speed", func(session *draft.Session) error {
+		_, err := session.UpdateTag(ctx, created.ID(), name, after, tag.TagTypeInteger, tag.NoSupplier())
+		return err
+	})
+	if _, err := testDrafts().Undo(ctx, scope, draftVersionOf(t, mainProject)); err != nil {
+		t.Fatalf("undo: %v", err)
+	}
+	stored, err := tags.FindByID(ctx, created.ID())
+	if err != nil {
+		t.Fatalf("read the tag after undo: %v", err)
+	}
+	if got := stored.Description().String(); got != "before" {
+		t.Errorf("description after undo %q, want %q", got, "before")
+	}
+}
+
 // TestDraftOpen_OneChangeWithOnlyTheDifference: opening a project file writes
 // one DraftChange with the entities that differ, raises the Version, drops the
 // redo tail, and undo restores the previous Draft (task 39, ADR 0018, ADR 0017).

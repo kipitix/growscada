@@ -330,8 +330,8 @@ func (l *draftLoader) Tag(ctx context.Context, tagID id.ID[tag.Tag]) (tag.Tag, e
 		deviceID    *uuid.UUID
 	)
 	err := l.tx.QueryRowContext(ctx,
-		`SELECT id, name, type, device_id FROM engineering.tags WHERE id = $1 AND project_id = $2`,
-		tagID.UUID(), l.project.UUID()).Scan(&rawID, &name, &tagType, &deviceID)
+		`SELECT id, name, description, type, device_id FROM engineering.tags WHERE id = $1 AND project_id = $2`,
+		tagID.UUID(), l.project.UUID()).Scan(&rawID, &name, &description, &tagType, &deviceID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, id.NotFound(tag.ErrTagNotFound, tagID)
 	}
