@@ -765,7 +765,7 @@ func TestPatchTagValue_InvalidJSON_Returns400WithProblemDetails(t *testing.T) {
 // --- invalid input → 400 ---
 
 // assertBadRequest fails unless rec is a 400 Problem Details response.
-func assertBadRequest(t *testing.T, rec *httptest.ResponseRecorder) {
+func assertBadRequest(t *testing.T, rec *httptest.ResponseRecorder) apiv0.Problem {
 	t.Helper()
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status: expected 400, got %d\nbody: %s", rec.Code, rec.Body.String())
@@ -780,6 +780,7 @@ func assertBadRequest(t *testing.T, rec *httptest.ResponseRecorder) {
 	if prob.Detail == "" {
 		t.Error("problem detail: expected the cause, got empty")
 	}
+	return prob
 }
 
 func TestPostTags_InvalidInput_Returns400(t *testing.T) {

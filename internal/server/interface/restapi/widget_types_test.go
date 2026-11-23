@@ -529,7 +529,13 @@ func TestPostWidgetTypes_InvalidInput_Returns400(t *testing.T) {
 			rec := httptest.NewRecorder()
 			newRouterWithWidgetTypes().ServeMux().ServeHTTP(rec, req)
 
-			assertBadRequest(t, rec)
+			problem := assertBadRequest(t, rec)
+			if name == "description too long" {
+				want := "description: widget type description must be at most 500 characters, got 501"
+				if problem.Detail != want {
+					t.Errorf("problem detail: expected %q, got %q", want, problem.Detail)
+				}
+			}
 		})
 	}
 }
