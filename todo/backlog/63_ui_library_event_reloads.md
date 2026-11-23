@@ -1,5 +1,5 @@
 # Лишние перезагрузки UI на события библиотек
-Status: needs-triage
+Status: ready-for-agent
 Priority: 1
 
 Появилось при ревью задачи 33 (находки №8 и №9). На события библиотек и их WidgetTypes режимы Library и Project перезагружают больше, чем им нужно.
