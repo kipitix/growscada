@@ -26,12 +26,19 @@ func forbidden() error {
 	return &apiclient.StatusError{Method: http.MethodPost, Problem: apiv0.Problem{Status: http.StatusForbidden}}
 }
 
+// goneRoute is the server's answer that the route the Device called is gone:
+// a client older than the API that moved it.
+func goneRoute() error {
+	return &apiclient.StatusError{Method: http.MethodPatch, Problem: apiv0.Problem{Status: http.StatusGone}}
+}
+
 // fakeLink is an in-memory devicelink.Link recording every write.
 type fakeLink struct {
 	mu        sync.Mutex
 	writes    []write
 	missing   bool // Write reports the tag as deleted
 	forbidden bool // Write reports the tag as one the Device may not write
+	gone      bool // Write reports the route as gone (410)
 	writeErrs int
 	// block, if set, holds every Write until it is closed.
 	block chan struct{}
@@ -165,6 +172,10 @@ func (l *fakeLink) Write(_ context.Context, tag devicelink.Tag, value string, qu
 	if l.forbidden {
 		l.writeErrs++
 		return forbidden()
+	}
+	if l.gone {
+		l.writeErrs++
+		return goneRoute()
 	}
 	l.writes = append(l.writes, write{tag.Name, value, quality.String()})
 	return nil
@@ -673,6 +684,24 @@ func TestRun_ForbiddenWriteStopsTheTag(t *testing.T) {
 	defer link.mu.Unlock()
 	if link.writeErrs != 1 {
 		t.Errorf("writes of a refused tag: got %d, want 1", link.writeErrs)
+	}
+}
+
+// TestRun_GoneWriteIsRetried: a 410 is neither the tag's deletion nor a
+// refusal: the tag stays simulated, and the write is tried again on the next
+// tick (task 62).
+func TestRun_GoneWriteIsRetried(t *testing.T) {
+	link, source := fakeDevice(map[string]devicelink.TagType{"counter": devicelink.TagTypeInteger})
+	link.gone = true
+	d := startDevice(t, testConfig(t, rampConfig), link, source)
+
+	eventually(t, "the write to be retried", func() bool {
+		link.mu.Lock()
+		defer link.mu.Unlock()
+		return link.writeErrs >= 2
+	})
+	if d.Status().Tags[0].Lost {
+		t.Error("a 410 must not mark the tag lost")
 	}
 }
 

@@ -107,3 +107,43 @@ func TestRemovedSavedStateRoutes_AreGoneWithHint(t *testing.T) {
 		}
 	}
 }
+
+// TestRemovedContentRoutes_AreGoneWithHint: the routes that served a Project's
+// Tags and Scenes (with their Widgets) before task 31 answer 410 for every
+// method and every path under the old prefixes, with a hint to the Project's
+// content (ADR 0006).
+func TestRemovedContentRoutes_AreGoneWithHint(t *testing.T) {
+	router := newRouter()
+	tagID := "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+	sceneID := "c1d2e3f4-0001-4000-8000-000000000001"
+	for _, tc := range []struct{ method, path string }{
+		{http.MethodGet, apiv0.PathPrefix + "/tags"},
+		{http.MethodPost, apiv0.PathPrefix + "/tags"},
+		{http.MethodPatch, apiv0.PathPrefix + "/tags/" + tagID + "/value"},
+		{http.MethodDelete, apiv0.PathPrefix + "/tags/" + tagID},
+		{http.MethodGet, apiv0.PathPrefix + "/scenes"},
+		{http.MethodPost, apiv0.PathPrefix + "/scenes"},
+		{http.MethodGet, apiv0.PathPrefix + "/scenes/" + sceneID},
+		{http.MethodGet, apiv0.PathPrefix + "/scenes/" + sceneID + "/widgets"},
+	} {
+		rec := httptest.NewRecorder()
+		router.ServeMux().ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
+
+		if rec.Code != http.StatusGone {
+			t.Errorf("%s %s: status %d, want 410", tc.method, tc.path, rec.Code)
+		}
+		if got := rec.Header().Get("Content-Type"); got != "application/problem+json" {
+			t.Errorf("%s %s: content type %q, want application/problem+json", tc.method, tc.path, got)
+		}
+		if got := rec.Header().Get("GrowSCADA-Schema-Version"); got == "" {
+			t.Errorf("%s %s: no schema version header", tc.method, tc.path)
+		}
+		var prob apiv0.Problem
+		if err := json.NewDecoder(rec.Body).Decode(&prob); err != nil {
+			t.Fatalf("%s %s: decode problem: %v", tc.method, tc.path, err)
+		}
+		if !strings.Contains(prob.Detail, "/projects/{project_id}") {
+			t.Errorf("%s %s: detail %q does not point to the Project's content", tc.method, tc.path, prob.Detail)
+		}
+	}
+}

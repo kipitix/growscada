@@ -37,6 +37,27 @@ func deploymentRenamed(w http.ResponseWriter, r *http.Request) {
 		r.URL.Path))
 }
 
+// removedContentTagPath and removedContentScenePath are where the Tags and the
+// Scenes (with their Widgets) of a Project lived before task 31: the content of
+// a Project lives under /api/v0/projects/{project_id}/… now (ADR 0006). The
+// routes stay, answering 410 Gone for every method and every path under the old
+// prefixes, so an old client learns where the resource moved instead of getting
+// a bare 404; they are removed when the API reaches 1.0, as the pre-versioning
+// path is.
+const (
+	removedContentTagPath   = "/tags"
+	removedContentScenePath = "/scenes"
+)
+
+// contentMoved answers every old content route: a Tag or a Scene (with its
+// Widgets) is content of a Project, and its routes name the Project.
+func contentMoved(w http.ResponseWriter, r *http.Request) {
+	sendProblem(w, NewGone(
+		"Tags and Scenes (with their Widgets) are content of a Project: use "+
+			apiv0.PathPrefix+"/projects/{project_id}/…",
+		r.URL.Path))
+}
+
 // removedSavedStatesPath is where the saved states of a Draft lived before task
 // 88_2: the term Commit went, and the routes name saved states. They stay,
 // answering 410 Gone, so an old tool learns the new path instead of getting a

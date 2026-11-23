@@ -1,0 +1,32 @@
+info:
+  name: patch a tag value on the old route is gone
+  type: http
+  seq: 2052
+
+http:
+  method: PATCH
+  url: http://{{API_SERVER}}/api/v0/tags/{{TAG_ID}}/value
+  auth: inherit
+
+docs: |
+  A Device wrote a Tag value under `/api/v0/tags/{id}/value` before task 31: the
+  route answers `410 Gone` for every method, so an old Gateway learns the write
+  moved under `/api/v0/projects/{project_id}/…` instead of reading the answer as
+  the Tag's absence. The stub is removed with the API 1.0.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '410'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.headers["content-type"]'
+      operator: eq
+      value: '"application/problem+json"'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

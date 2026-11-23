@@ -1,5 +1,16 @@
 # growscada [CHANGELOG](https://keepachangelog.com/en/1.1.0/)
 
+## [0.0.143] - 2026-11-23
+
+### Fixed
+
+- **Переехавший контент Проекта отвечает 410, а не голым 404** (задача 62)
+  - `/api/v0/tags`, `/api/v0/tags/`, `/api/v0/scenes` и `/api/v0/scenes/` отвечают `410 Gone` в формате Problem Details для любого метода и любого пути под префиксом; `detail` называет `/api/v0/projects/{project_id}/…`; заглушки `contentMoved` снимаются вместе с `/api/v1` при API 1.0
+  - старый `devicelink` получает от 410 не `ErrTagNotFound` и не временную ошибку: тег не теряется, запись повторяется на следующем тике; тесты `TestWrite_GoneIsNotATagLoss` и `TestRun_GoneWriteIsRetried`
+  - общий 404 в Problem Details под `/api/v0/` не добавлен: подстановочный маршрут перекрыл бы 405 на неверный метод, а к переезду он не относится — неизвестные пути остаются текстовым 404
+  - Bruno: 4 запроса с проверкой 410 (261 запрос сервера); задача 62 — в `todo/done/`, очередь `PRIORITY.md` обновлена
+  - Проверки: `make build`, `make test`, `make bruno_test`
+
 ## [0.0.142] - 2026-11-22
 
 ### Fixed

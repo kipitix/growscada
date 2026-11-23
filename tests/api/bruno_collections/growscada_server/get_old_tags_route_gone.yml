@@ -1,0 +1,32 @@
+info:
+  name: get the old tags route is gone
+  type: http
+  seq: 2051
+
+http:
+  method: GET
+  url: http://{{API_SERVER}}/api/v0/tags
+  auth: inherit
+
+docs: |
+  The Tags of a Project lived under `/api/v0/tags` before task 31: they are
+  content of a Project now, and the old prefix answers `410 Gone` for every
+  method with a Problem Details body naming `/api/v0/projects/{project_id}/…`.
+  The stub is removed with the API 1.0.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '410'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.headers["content-type"]'
+      operator: eq
+      value: '"application/problem+json"'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

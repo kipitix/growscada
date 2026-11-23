@@ -2,10 +2,14 @@ package devicelink_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
+
+	"github.com/google/uuid"
 
 	apiv0 "github.com/kipitix/growscada/contract/api/v0"
 	"github.com/kipitix/growscada/internal/apiclient"
@@ -233,5 +237,60 @@ func TestIsTransient_BadURLIsNot(t *testing.T) {
 	}
 	if devicelink.IsNoPermission(err) {
 		t.Errorf("unsupported scheme: %v must not read as no permission", err)
+	}
+}
+
+// TestWrite_GoneIsNotATagLoss: a client of the API before the content of a
+// Project moved (task 31) writes to an old route and gets 410. That is neither
+// the tag's absence nor a transient failure, so the Gateway retries the write
+// instead of dropping the tag (task 62).
+func TestWrite_GoneIsNotATagLoss(t *testing.T) {
+	projectID, tagID := uuid.New(), uuid.New()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == apiv0.PathPrefix+"/device":
+			w.Header().Set("Content-Type", "application/json")
+			if err := json.NewEncoder(w).Encode(apiv0.DeviceIdentityResponse{ProjectID: projectID, DeviceID: uuid.New()}); err != nil {
+				t.Errorf("encode identity: %v", err)
+			}
+		case r.Method == http.MethodGet && r.URL.Path == apiv0.PathPrefix+"/projects/"+projectID.String()+"/tags":
+			w.Header().Set("Content-Type", "application/json")
+			if err := json.NewEncoder(w).Encode(apiv0.GetTagsResponse{Tags: []apiv0.TagResponse{
+				{ID: tagID, Name: "pump.speed", Type: "integer"},
+			}}); err != nil {
+				t.Errorf("encode tags: %v", err)
+			}
+		case r.Method == http.MethodPatch && r.URL.Path == apiv0.PathPrefix+"/projects/"+projectID.String()+"/tags/"+tagID.String()+"/value":
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusGone)
+			if err := json.NewEncoder(w).Encode(apiv0.Problem{
+				Type: "https://api.growscada.com/errors/gone", Title: "Gone", Status: http.StatusGone,
+				Detail: "Tags are content of a Project: use " + apiv0.PathPrefix + "/projects/{project_id}/…",
+			}); err != nil {
+				t.Errorf("encode problem: %v", err)
+			}
+		default:
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	defer srv.Close()
+	link := devicelink.NewRESTLink(apiclient.New(srv.URL, srv.Client()), "gsc_dev_x")
+	tag, err := link.Resolve(context.Background(), "pump.speed")
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+
+	err = link.Write(context.Background(), tag, "1", devicelink.QualityGood)
+
+	if err == nil {
+		t.Fatal("Write: got nil, want the 410")
+	}
+	if errors.Is(err, devicelink.ErrTagNotFound) || devicelink.IsTransient(err) || devicelink.IsNoPermission(err) {
+		t.Errorf("got %v, want an ordinary failure: not the tag's absence, not transient, not a refusal", err)
+	}
+	var statusErr *apiclient.StatusError
+	if !errors.As(err, &statusErr) || statusErr.Problem.Status != http.StatusGone {
+		t.Errorf("got %v, want a 410 StatusError", err)
 	}
 }

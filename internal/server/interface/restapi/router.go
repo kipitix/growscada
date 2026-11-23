@@ -344,6 +344,15 @@ func (r *APIRouter) routes() []route {
 		{"GET " + p + "/events", r.eventsHandlers.GetEvents},
 		{"GET " + pp + "/events", r.eventsHandlers.GetProjectEvents},
 
+		// The Tags and the Scenes of a Project lived under these top-level
+		// prefixes before task 31: they are content of a Project now, and the
+		// old prefixes answer 410 for every method and every path under them
+		// (removed with API 1.0; ADR 0006).
+		{p + removedContentTagPath, contentMoved},
+		{p + removedContentTagPath + "/", contentMoved},
+		{p + removedContentScenePath, contentMoved},
+		{p + removedContentScenePath + "/", contentMoved},
+
 		{preVersioningPathPrefix + "/", preVersioningGone},
 	}
 }
