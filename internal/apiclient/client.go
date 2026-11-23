@@ -133,7 +133,7 @@ func (c *Client) FindProjectByName(ctx context.Context, name string) (apiv0.Proj
 	// ignores it and returns every project.
 	for _, p := range projects {
 		if p.Name == name {
-				return apiv0.ProjectResponse{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}, true, nil
+			return apiv0.ProjectResponse{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}, true, nil
 		}
 	}
 	return apiv0.ProjectResponse{}, false, nil
@@ -356,7 +356,7 @@ func (c *Client) FindLibraryByName(ctx context.Context, name string) (apiv0.Libr
 	}
 	for _, l := range libraries {
 		if l.Name == name {
-				return apiv0.LibraryResponse{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}, true, nil
+			return apiv0.LibraryResponse{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}, true, nil
 		}
 	}
 	return apiv0.LibraryResponse{}, false, nil

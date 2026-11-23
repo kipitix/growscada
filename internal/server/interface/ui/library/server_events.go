@@ -47,8 +47,8 @@ func (l *Library) handleServerEvents(ctx app.Context) {
 			l.loadUnsavedChanges(ctx)
 			l.loadDraftChanges(ctx)
 		}
-			if targets.Libraries && (ev.Type == apiv0.EventLibraryCreated || ev.Type == apiv0.EventLibraryUpdated || ev.Type == apiv0.EventLibraryDeleted) {
-				l.loadLibraries(ctx)
+		if targets.Libraries && (ev.Type == apiv0.EventLibraryCreated || ev.Type == apiv0.EventLibraryUpdated || ev.Type == apiv0.EventLibraryDeleted) {
+			l.loadLibraries(ctx)
 		}
 		if targets.WidgetTypes && mine {
 			// A WidgetType of the selected library changed: its Draft and the
@@ -60,14 +60,14 @@ func (l *Library) handleServerEvents(ctx app.Context) {
 			l.loadSavedStates(ctx)
 			l.loadUnsavedChanges(ctx) // a Save makes the Draft its saved state's content
 		}
-			if eventlog.IsLabelEvent(ev.Type) {
+		if eventlog.IsLabelEvent(ev.Type) {
 			// The chips of the history and the labels its menu offers follow a
 			// label of the Organization or one of its assignments, whichever
 			// library's saved state it marks (task 85_3).
-				l.loadHistoryLabels(ctx)
-				if mine && (ev.Type == apiv0.EventLabelAssigned || ev.Type == apiv0.EventLabelUnassigned) {
-					l.loadSavedStates(ctx)
-				}
+			l.loadHistoryLabels(ctx)
+			if mine && (ev.Type == apiv0.EventLabelAssigned || ev.Type == apiv0.EventLabelUnassigned) {
+				l.loadSavedStates(ctx)
+			}
 		}
 	})
 }

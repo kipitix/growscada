@@ -33,7 +33,7 @@ func (h ProjectsHandlers) GetProjects(w http.ResponseWriter, r *http.Request) {
 			sendError(w, r, err)
 			return
 		}
-			sendJSONResponse(w, http.StatusOK, newGetProjectsDetailResponse([]appdto.Project{found}))
+		sendJSONResponse(w, http.StatusOK, newGetProjectsDetailResponse([]appdto.Project{found}))
 		return
 	}
 

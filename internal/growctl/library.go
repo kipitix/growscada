@@ -548,7 +548,7 @@ func newGetLibrariesCommand(s *settings) *cobra.Command {
 		Use:     "libraries",
 		Aliases: []string{"library"},
 		Short:   "List libraries",
-			Long:    "List the server's libraries in creation order.",
+		Long:    "List the server's libraries in creation order.",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			libraries, err := s.client().ListLibraries(cmd.Context())

@@ -84,18 +84,18 @@ func (p *Project) handleServerEvents(ctx app.Context) {
 				p.loadDeploySavedStates(ctx) // the page lists the saved states too
 			}
 		}
-			if eventlog.IsLabelEvent(ev.Type) {
+		if eventlog.IsLabelEvent(ev.Type) {
 			// The chips of the history and of the Deploy window, and the labels
 			// its filter offers, follow a label of the Organization or one of
 			// its assignments (task 85_3, task 85_5).
-				p.loadHistoryLabels(ctx)
-				if (ev.Type == apiv0.EventLabelAssigned || ev.Type == apiv0.EventLabelUnassigned) &&
-					ev.ID == p.projectID.String() {
-					p.loadSavedStates(ctx)
-					if p.screen == screenDeployments {
-						p.loadDeploySavedStates(ctx)
-					}
+			p.loadHistoryLabels(ctx)
+			if (ev.Type == apiv0.EventLabelAssigned || ev.Type == apiv0.EventLabelUnassigned) &&
+				ev.ID == p.projectID.String() {
+				p.loadSavedStates(ctx)
+				if p.screen == screenDeployments {
+					p.loadDeploySavedStates(ctx)
 				}
 			}
+		}
 	})
 }

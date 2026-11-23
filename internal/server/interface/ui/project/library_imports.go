@@ -688,20 +688,20 @@ func (p *Project) renderImportDetails() app.UI {
 			Style("color", "var(--text-muted)").
 			Text(lib.Description))
 	}
-		latestNumber := 0
-		if len(p.importSavedStates) > 0 {
-			latestNumber = p.importSavedStates[0].Number
-		}
-		latest := "never saved"
-		if latestNumber > 0 {
-			latest = fmt.Sprintf("latest saved state #%d", latestNumber)
-		}
-		body = append(body, app.Div().
-			Attr("data-import-details-latest", strconv.Itoa(latestNumber)).
-			Style("font-size", "11px").
-			Style("color", "var(--text-muted)").
-			Style("margin-bottom", "8px").
-			Text(latest))
+	latestNumber := 0
+	if len(p.importSavedStates) > 0 {
+		latestNumber = p.importSavedStates[0].Number
+	}
+	latest := "never saved"
+	if latestNumber > 0 {
+		latest = fmt.Sprintf("latest saved state #%d", latestNumber)
+	}
+	body = append(body, app.Div().
+		Attr("data-import-details-latest", strconv.Itoa(latestNumber)).
+		Style("font-size", "11px").
+		Style("color", "var(--text-muted)").
+		Style("margin-bottom", "8px").
+		Text(latest))
 
 	imported, isImported := p.importOf(lib.ID)
 	if isImported {

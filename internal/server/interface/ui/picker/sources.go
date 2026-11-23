@@ -40,16 +40,20 @@ func (s projectSource) List(ctx context.Context) ([]Item, error) {
 	}
 	items := make([]Item, len(list))
 	for i, p := range list {
-			items[i] = Item{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}
+		items[i] = Item{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}
 	}
 	return items, nil
 }
 
 func (s projectSource) Detail(ctx context.Context, id uuid.UUID) (Item, error) {
 	p, err := s.client.GetProject(ctx, id)
-	if err != nil { return Item{}, err }
+	if err != nil {
+		return Item{}, err
+	}
 	item := Item{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}
-	if p.HasUnsavedChanges { item.State, item.StateKind = StateUnsavedChanges, "unsaved" }
+	if p.HasUnsavedChanges {
+		item.State, item.StateKind = StateUnsavedChanges, "unsaved"
+	}
 	return item, nil
 }
 
@@ -108,14 +112,16 @@ func (s librarySource) List(ctx context.Context) ([]Item, error) {
 	}
 	items := make([]Item, len(list))
 	for i, l := range list {
-			items[i] = Item{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
+		items[i] = Item{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
 	}
 	return items, nil
 }
 
 func (s librarySource) Detail(ctx context.Context, id uuid.UUID) (Item, error) {
 	l, err := s.client.GetLibrary(ctx, id)
-	if err != nil { return Item{}, err }
+	if err != nil {
+		return Item{}, err
+	}
 	item := Item{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
 	item.State, item.StateKind = libraryState(l)
 	return item, nil

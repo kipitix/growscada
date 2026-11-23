@@ -82,16 +82,16 @@ func ReloadTargetsFor(ev apiv0.Event) ReloadTargets {
 		// A label or one of its assignments changed: the Labels page rereads
 		// its list and the history its chips and the label's count. No mode's
 		// content changes (task 85_2, task 85_3; ADR 0025).
-			return ReloadTargets{Labels: true}
+		return ReloadTargets{Labels: true}
 	case apiv0.EventProjectCreated, apiv0.EventProjectUpdated, apiv0.EventProjectDeleted:
 		// A Project was made, renamed or removed: the mode rereads the list.
 		return ReloadTargets{Projects: true, Deploy: true}
-		case apiv0.EventWidgetTypeCreated, apiv0.EventWidgetTypeUpdated, apiv0.EventWidgetTypeDeleted:
-			return ReloadTargets{WidgetTypes: true}
-		case apiv0.EventLibraryCreated, apiv0.EventLibraryUpdated, apiv0.EventLibraryDeleted:
-			return ReloadTargets{Libraries: true, WidgetTypes: true}
-		case apiv0.EventLibraryImportCreated, apiv0.EventLibraryImportUpdated, apiv0.EventLibraryImportDeleted:
-			return ReloadTargets{LibraryImports: true, Libraries: true}
+	case apiv0.EventWidgetTypeCreated, apiv0.EventWidgetTypeUpdated, apiv0.EventWidgetTypeDeleted:
+		return ReloadTargets{WidgetTypes: true}
+	case apiv0.EventLibraryCreated, apiv0.EventLibraryUpdated, apiv0.EventLibraryDeleted:
+		return ReloadTargets{Libraries: true, WidgetTypes: true}
+	case apiv0.EventLibraryImportCreated, apiv0.EventLibraryImportUpdated, apiv0.EventLibraryImportDeleted:
+		return ReloadTargets{LibraryImports: true, Libraries: true}
 	case apiv0.EventSceneCreated, apiv0.EventSceneUpdated, apiv0.EventSceneDeleted:
 		return ReloadTargets{Scenes: true}
 	case apiv0.EventWidgetCreated, apiv0.EventWidgetUpdated, apiv0.EventWidgetDeleted:

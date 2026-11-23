@@ -34,7 +34,7 @@ func (h LibrariesHandlers) GetLibraries(w http.ResponseWriter, r *http.Request) 
 			sendError(w, r, err)
 			return
 		}
-			sendJSONResponse(w, http.StatusOK, newGetLibrariesDetailResponse([]appdto.Library{found}))
+		sendJSONResponse(w, http.StatusOK, newGetLibrariesDetailResponse([]appdto.Library{found}))
 		return
 	}
 
