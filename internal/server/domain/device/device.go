@@ -89,6 +89,9 @@ func ReconstituteDevice(anID id.ID[Device], aProjectID id.ID[project.Project], a
 	if !aProtocol.IsValid() {
 		return nil, fmt.Errorf("cannot create device: invalid protocol")
 	}
+	if err := validateDeviceConfig(aProtocol, aConfig); err != nil {
+		return nil, fmt.Errorf("cannot create device: %w", err)
+	}
 	return &deviceImpl{
 		id:        anID,
 		projectID: aProjectID,
@@ -112,6 +115,9 @@ func (d *deviceImpl) Update(aName DeviceName, aComment string, aProtocol DeviceP
 	if !aProtocol.IsValid() {
 		return nil, fmt.Errorf("cannot update device: invalid protocol")
 	}
+	if err := validateDeviceConfig(aProtocol, aConfig); err != nil {
+		return nil, fmt.Errorf("cannot update device: %w", err)
+	}
 	updated := *d
 	updated.name = aName
 	updated.comment = aComment
@@ -119,6 +125,14 @@ func (d *deviceImpl) Update(aName DeviceName, aComment string, aProtocol DeviceP
 	updated.config = aConfig
 	updated.pending = append(slices.Clone(d.pending), NewDeviceUpdatedEvent(d.id, d.projectID))
 	return &updated, nil
+}
+
+func validateDeviceConfig(protocol DeviceProtocol, config DeviceConfig) error {
+	// DeviceConfig is the typed SimulationConfig today. Keeping this check at
+	// the aggregate boundary makes the protocol/config invariant explicit and
+	// leaves the seam for future protocols.
+	_, err := ParseDeviceConfig(protocol, config.Bytes())
+	return err
 }
 
 func (d *deviceImpl) Delete() Device {
