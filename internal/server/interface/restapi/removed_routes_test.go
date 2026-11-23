@@ -111,7 +111,7 @@ func TestRemovedSavedStateRoutes_AreGoneWithHint(t *testing.T) {
 // TestRemovedContentRoutes_AreGoneWithHint: the routes that served a Project's
 // Tags and Scenes (with their Widgets) before task 31 answer 410 for every
 // method and every path under the old prefixes, with a hint to the Project's
-// content (ADR 0006).
+// content (ADR 0006). OPTIONS is the CORS preflight's alone, as on every route.
 func TestRemovedContentRoutes_AreGoneWithHint(t *testing.T) {
 	router := newRouter()
 	tagID := "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
@@ -145,5 +145,16 @@ func TestRemovedContentRoutes_AreGoneWithHint(t *testing.T) {
 		if !strings.Contains(prob.Detail, "/projects/{project_id}") {
 			t.Errorf("%s %s: detail %q does not point to the Project's content", tc.method, tc.path, prob.Detail)
 		}
+	}
+
+	// The one method the stubs do not answer: the CORS middleware takes the
+	// preflight before routing, as it does on every route.
+	rec := httptest.NewRecorder()
+	router.ServeMux().ServeHTTP(rec, httptest.NewRequest(http.MethodOptions, apiv0.PathPrefix+"/tags", nil))
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("OPTIONS %s/tags: status %d, want 204 (the CORS preflight)", apiv0.PathPrefix, rec.Code)
+	}
+	if got := rec.Header().Get("GrowSCADA-Schema-Version"); got == "" {
+		t.Errorf("OPTIONS %s/tags: no schema version header", apiv0.PathPrefix)
 	}
 }

@@ -41,20 +41,21 @@ func deploymentRenamed(w http.ResponseWriter, r *http.Request) {
 // Scenes (with their Widgets) of a Project lived before task 31: the content of
 // a Project lives under /api/v0/projects/{project_id}/… now (ADR 0006). The
 // routes stay, answering 410 Gone for every method and every path under the old
-// prefixes, so an old client learns where the resource moved instead of getting
-// a bare 404; they are removed when the API reaches 1.0, as the pre-versioning
-// path is.
+// prefixes — OPTIONS aside: the CORS preflight is answered 204 before routing —
+// so an old client learns where the resource moved instead of getting a bare
+// 404; they are removed when the API reaches 1.0, as the pre-versioning path is.
 const (
 	removedContentTagPath   = "/tags"
 	removedContentScenePath = "/scenes"
 )
 
-// contentMoved answers every old content route: a Tag or a Scene (with its
-// Widgets) is content of a Project, and its routes name the Project.
+// contentMoved answers every old content route: the definition and the state
+// of a Tag, and a Scene with its Widgets, belong to a Project, and its routes
+// name the Project.
 func contentMoved(w http.ResponseWriter, r *http.Request) {
 	sendProblem(w, NewGone(
-		"Tags and Scenes (with their Widgets) are content of a Project: use "+
-			apiv0.PathPrefix+"/projects/{project_id}/…",
+		"The Tags of a Project (their definitions and states) and its Scenes (with their Widgets) "+
+			"live under "+apiv0.PathPrefix+"/projects/{project_id}/…",
 		r.URL.Path))
 }
 
