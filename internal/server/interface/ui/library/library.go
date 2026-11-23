@@ -29,7 +29,7 @@ type Library struct {
 	client    *apiclient.Client
 	// libraries are the server's; libraryID is the one selected, whose Draft
 	// (widgetTypes) is shown, uuid.Nil if none.
-	libraries         []apiv0.LibraryResponse
+	libraries         []apiv0.LibraryListResponse
 	librariesReloader uiutil.Reloader
 	libraryID         uuid.UUID
 	// libraryClient is the client of the library libraryID, nil if none: the
@@ -317,8 +317,8 @@ func (l *Library) draft() *apiclient.LibraryClient {
 }
 
 // selectedLibrary returns the selected library as last loaded.
-func (l *Library) selectedLibrary() (apiv0.LibraryResponse, bool) {
-	return uiutil.FindByID(l.libraries, l.libraryID, uiutil.LibraryID)
+func (l *Library) selectedLibrary() (apiv0.LibraryListResponse, bool) {
+	return uiutil.FindByID(l.libraries, l.libraryID, uiutil.LibraryListID)
 }
 
 // SetLibrary shows the library id (uuid.Nil: none); Root calls it with what

@@ -58,7 +58,7 @@ type Project struct {
 	historyReturnsTo projectScreen
 
 	widgetTypes []apiv0.WidgetTypeCopyResponse
-	libraries   []apiv0.LibraryResponse
+	libraries   []apiv0.LibraryListResponse
 	imports     []apiv0.LibraryImportResponse
 	scenes      []apiv0.SceneResponse
 	widgets     []apiv0.WidgetResponse

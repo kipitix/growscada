@@ -471,7 +471,7 @@ func findProjects(ctx context.Context, client *Client, manifests []ProjectManife
 	var existing []ServerProject
 	for _, p := range all {
 		if declared[p.Name] {
-			existing = append(existing, p)
+			existing = append(existing, ServerProject{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version})
 		}
 	}
 	return existing, nil

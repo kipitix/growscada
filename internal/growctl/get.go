@@ -52,10 +52,14 @@ func newGetProjectsCommand(s *settings) *cobra.Command {
 				fmt.Fprintln(cmd.ErrOrStderr(), "No projects found.")
 				return nil
 			}
-			if output == "yaml" {
-				return writeProjectManifests(cmd.OutOrStdout(), projects)
+			full := make([]ServerProject, len(projects))
+			for i, p := range projects {
+				full[i] = ServerProject{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}
 			}
-			return writeProjectTable(cmd.OutOrStdout(), projects)
+			if output == "yaml" {
+				return writeProjectManifests(cmd.OutOrStdout(), full)
+			}
+			return writeProjectTable(cmd.OutOrStdout(), full)
 		},
 	}
 	cmd.Flags().StringVarP(&output, "output", "o", "table", "output format: table or yaml")

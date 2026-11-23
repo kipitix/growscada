@@ -25,6 +25,13 @@ type Library struct {
 	HasUnsavedChanges bool
 }
 
+type LibraryList struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	Version     int
+}
+
 // LibraryInput holds the fields of a library a client creates or updates.
 // A nil Description leaves the current one as it is, so a client that sends
 // only a name does not erase it; a pointer to an empty string clears it.

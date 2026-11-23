@@ -95,7 +95,7 @@ func (f *fixture) selectByName(name string) Item {
 	f.t.Helper()
 	for _, item := range f.p.Displayed() {
 		if item.Name == name {
-			f.p.selectItem(f.p.compoCtx, item)
+			f.p.selectByID(f.p.compoCtx, item.ID)
 			f.run()
 			return item
 		}
@@ -136,16 +136,16 @@ func TestPicker_ListsSortedWithDescriptionAndState(t *testing.T) {
 			alpha = item
 		}
 	}
-	if zulu.Description != "The last line" || zulu.State != StateUnsavedChanges || zulu.StateKind != "unsaved" {
-		t.Errorf("zulu: %+v, want its description and unsaved changes", zulu)
+	if zulu.Description != "The last line" || zulu.State != "" || zulu.StateKind != "" {
+		t.Errorf("zulu: %+v, want its description and no list badge", zulu)
 	}
 	if alpha.Description != "" || alpha.State != "" {
 		t.Errorf("alpha: %+v, want no description and no badge", alpha)
 	}
 
-	// The list is names and the dot of the state; the details carry the rest.
+	// The list is cheap; the details carry Draft state.
 	list := app.HTMLString(f.p.Render())
-	for _, want := range []string{`data-picker-row`, `data-picker-dot="unsaved"`, "Projects", `data-picker-selected="0"`} {
+	for _, want := range []string{`data-picker-row`, "Projects", `data-picker-selected="0"`} {
 		if !strings.Contains(list, want) {
 			t.Errorf("the list does not show %q: %s", want, list)
 		}
@@ -659,8 +659,8 @@ func TestPicker_LibraryStates(t *testing.T) {
 
 	// A library nothing was written to is clean and never saved: no badge.
 	if item := reload(); item.Name != "Widgets" || item.Description != "Shared widgets" ||
-		item.State != StateNeverSaved || item.StateKind != "new" {
-		t.Fatalf("the new library's row: %+v, want never saved", item)
+		item.State != "" || item.StateKind != "" {
+		t.Fatalf("the new library's row: %+v, want cheap list fields only", item)
 	}
 	if f.p.source.Title() != "Libraries" {
 		t.Errorf("the page title: %q", f.p.source.Title())
@@ -677,8 +677,8 @@ func TestPicker_LibraryStates(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("CreateWidgetType: %v", err)
 	}
-	if item := reload(); item.State != StateUnsavedChanges || item.StateKind != "unsaved" {
-		t.Errorf("after a write: %+v, want unsaved changes", item)
+	if item := reload(); item.State != "" || item.StateKind != "" {
+		t.Errorf("after a write: %+v, want no state in the list", item)
 	}
 
 	// A Save fixes the saved state.
@@ -689,8 +689,8 @@ func TestPicker_LibraryStates(t *testing.T) {
 	if _, err := lib.SaveSavedState(ctx, apiv0.CreateSavedStateRequest{Version: state.Version, Title: "First", Author: "Ada"}); err != nil {
 		t.Fatalf("SaveSavedState: %v", err)
 	}
-	if item := reload(); item.State != StateSaved || item.StateKind != "saved" {
-		t.Errorf("after a Save: %+v, want a saved state", item)
+	if item := reload(); item.State != "" || item.StateKind != "" {
+		t.Errorf("after a Save: %+v, want no state in the list", item)
 	}
 }
 

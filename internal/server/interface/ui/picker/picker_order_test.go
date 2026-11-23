@@ -2,6 +2,7 @@ package picker
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -41,6 +42,14 @@ func (s *fakeSource) Title() string                        { return "Libraries" 
 func (s *fakeSource) Singular() string                     { return "library" }
 func (s *fakeSource) Plural() string                       { return "libraries" }
 func (s *fakeSource) List(context.Context) ([]Item, error) { return s.items, nil }
+func (s *fakeSource) Detail(_ context.Context, id uuid.UUID) (Item, error) {
+	for _, item := range s.items {
+		if item.ID == id {
+			return item, nil
+		}
+	}
+	return Item{}, fmt.Errorf("not found")
+}
 func (s *fakeSource) Create(context.Context, string, string) (uuid.UUID, error) {
 	return uuid.Nil, nil
 }

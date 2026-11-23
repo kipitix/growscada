@@ -123,8 +123,8 @@ func TestLibrary_ApplyImportDiscardDelete(t *testing.T) {
 	if err != nil || !strings.Contains(out, "Gauges") {
 		t.Errorf("get libraries: %q, %v", out, err)
 	}
-	if !strings.Contains(out, "SAVED STATE") {
-		t.Errorf("get libraries does not head its saved state column: %q", out)
+	if !strings.Contains(out, "NAME") {
+		t.Errorf("get libraries does not head its name column: %q", out)
 	}
 
 	// The library is pinned: delete removes its WidgetType, the library

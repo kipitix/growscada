@@ -84,8 +84,8 @@ func TestProjects_CreateListUpdateDelete(t *testing.T) {
 	}
 	// A description is trimmed when written, and a Draft that was never
 	// written has nothing to save (task 73).
-	if got := list.Projects[1]; got.Description != "The first line" || got.HasUnsavedChanges {
-		t.Errorf("the created project: %+v, want its trimmed description and no unsaved changes", got)
+	if got := list.Projects[1]; got.Description != "The first line" {
+		t.Errorf("the created project: %+v, want its trimmed description", got)
 	}
 	rec = serve(router, http.MethodGet, apiv0.PathPrefix+"/projects?name=Line%201", nil)
 	if byName := decodeBody[apiv0.GetProjectsResponse](t, rec); len(byName.Projects) != 1 || byName.Projects[0].ID != created.ID {

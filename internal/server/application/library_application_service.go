@@ -20,7 +20,7 @@ import (
 // saved states (ADR 0007, ADR 0012, ADR 0021). The WidgetTypes of a library's
 // Draft have a service of their own, WidgetTypeService.
 type LibraryService interface {
-	FindAllLibraries(context.Context) ([]appdto.Library, error)
+	FindAllLibraries(context.Context) ([]appdto.LibraryList, error)
 	FindLibraryByID(context.Context, uuid.UUID) (appdto.Library, error)
 	FindLibraryByName(context.Context, string) (appdto.Library, error)
 	CreateLibrary(context.Context, appdto.LibraryInput) (appdto.Library, error)
@@ -95,33 +95,29 @@ func (s libraryServiceImpl) findOwn(ctx context.Context, rawID uuid.UUID) (libra
 // describe returns the DTO of l with its last saved state and whether its Draft
 // has changes not saved yet.
 func (s libraryServiceImpl) describe(ctx context.Context, l library.Library) (appdto.Library, error) {
-	list, err := s.describeAll(ctx, []library.Library{l})
+	lastSavedState, found, err := s.content.Drafts().FindLastSavedState(ctx, s.content.ScopeOf(l.ID()))
 	if err != nil {
 		return appdto.Library{}, err
 	}
-	return list[0], nil
+	last := 0
+	if found {
+		last = lastSavedState.Number()
+	}
+	unsaved, err := s.unsavedChanges(ctx, l.ID())
+	if err != nil {
+		return appdto.Library{}, err
+	}
+	return appdto.NewLibrary(l, last, unsaved), nil
 }
 
 // describeAll is describe of every library of list: its last saved state and
 // whether its Draft moved since it (task 74).
-func (s libraryServiceImpl) describeAll(ctx context.Context, list []library.Library) ([]appdto.Library, error) {
-	result := make([]appdto.Library, len(list))
+func (s libraryServiceImpl) describeAll(list []library.Library) []appdto.LibraryList {
+	result := make([]appdto.LibraryList, len(list))
 	for i, l := range list {
-		lastSavedState, found, err := s.content.Drafts().FindLastSavedState(ctx, s.content.ScopeOf(l.ID()))
-		if err != nil {
-			return nil, fmt.Errorf("cannot find the last saved state of library %s: %w", l.ID(), err)
-		}
-		lastSavedStateNumber := 0
-		if found {
-			lastSavedStateNumber = lastSavedState.Number()
-		}
-		unsaved, err := s.unsavedChanges(ctx, l.ID())
-		if err != nil {
-			return nil, err
-		}
-		result[i] = appdto.NewLibrary(l, lastSavedStateNumber, unsaved)
+		result[i] = appdto.LibraryList{ID: l.ID().UUID(), Name: l.Name().String(), Description: l.Description().String(), Version: l.Version().Number()}
 	}
-	return result, nil
+	return result
 }
 
 // unsavedChanges reports whether the library's Draft moved since its content
@@ -139,12 +135,12 @@ func (s libraryServiceImpl) unsavedChanges(ctx context.Context, libraryID id.ID[
 	return found.HasUnsavedChanges(), nil
 }
 
-func (s libraryServiceImpl) FindAllLibraries(ctx context.Context) ([]appdto.Library, error) {
+func (s libraryServiceImpl) FindAllLibraries(ctx context.Context) ([]appdto.LibraryList, error) {
 	list, err := s.libraries.FindAll(ctx, s.organization)
 	if err != nil {
 		return nil, fmt.Errorf("error on find libraries in repository: %w", err)
 	}
-	return s.describeAll(ctx, list)
+	return s.describeAll(list), nil
 }
 
 func (s libraryServiceImpl) FindLibraryByID(ctx context.Context, rawID uuid.UUID) (appdto.Library, error) {

@@ -18,7 +18,7 @@ import (
 // ProjectService is the service interface for working with the projects of
 // the server's Organization.
 type ProjectService interface {
-	FindAllProjects(context.Context) ([]appdto.Project, error)
+	FindAllProjects(context.Context) ([]appdto.ProjectList, error)
 	FindProjectByID(context.Context, uuid.UUID) (appdto.Project, error)
 	FindProjectByName(context.Context, string) (appdto.Project, error)
 	CreateProject(context.Context, appdto.ProjectInput) (appdto.Project, error)
@@ -43,20 +43,12 @@ func NewProjectService(aRepository project.ProjectRepository, someDrafts draft.R
 	return &projectServiceImpl{repository: aRepository, drafts: someDrafts, organization: anOrganizationID}
 }
 
-func (s projectServiceImpl) FindAllProjects(ctx context.Context) ([]appdto.Project, error) {
+func (s projectServiceImpl) FindAllProjects(ctx context.Context) ([]appdto.ProjectList, error) {
 	list, err := s.repository.FindAll(ctx, s.organization)
 	if err != nil {
 		return nil, fmt.Errorf("error on find projects in repository: %w", err)
 	}
-	states := make([]appdto.ProjectDraftState, len(list))
-	for i, p := range list {
-		state, err := s.draftState(ctx, p.ID())
-		if err != nil {
-			return nil, err
-		}
-		states[i] = state
-	}
-	return appdto.NewProjectList(list, states), nil
+	return appdto.NewProjectList(list), nil
 }
 
 func (s projectServiceImpl) FindProjectByID(ctx context.Context, rawID uuid.UUID) (appdto.Project, error) {

@@ -118,7 +118,7 @@ func (c *Client) WithDeviceToken(token string) *Client {
 // ── Projects ─────────────────────────────────────────────────────────────────
 
 // ListProjects returns every live project of the server, in creation order.
-func (c *Client) ListProjects(ctx context.Context) ([]apiv0.ProjectResponse, error) {
+func (c *Client) ListProjects(ctx context.Context) ([]apiv0.ProjectListResponse, error) {
 	return c.getProjects(ctx, "/projects")
 }
 
@@ -133,7 +133,7 @@ func (c *Client) FindProjectByName(ctx context.Context, name string) (apiv0.Proj
 	// ignores it and returns every project.
 	for _, p := range projects {
 		if p.Name == name {
-			return p, true, nil
+				return apiv0.ProjectResponse{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}, true, nil
 		}
 	}
 	return apiv0.ProjectResponse{}, false, nil
@@ -172,7 +172,7 @@ func (c *Client) DeleteProject(ctx context.Context, id uuid.UUID) (apiv0.Project
 	return resp, err
 }
 
-func (c *Client) getProjects(ctx context.Context, path string) ([]apiv0.ProjectResponse, error) {
+func (c *Client) getProjects(ctx context.Context, path string) ([]apiv0.ProjectListResponse, error) {
 	var resp apiv0.GetProjectsResponse
 	err := c.do(ctx, http.MethodGet, path, nil, http.StatusOK, &resp)
 	return resp.Projects, err
@@ -343,7 +343,7 @@ func (c *Client) SetTagOrder(ctx context.Context, projectID uuid.UUID, version i
 // ── Libraries ────────────────────────────────────────────────────────────────
 
 // ListLibraries returns every live library of the server, in creation order.
-func (c *Client) ListLibraries(ctx context.Context) ([]apiv0.LibraryResponse, error) {
+func (c *Client) ListLibraries(ctx context.Context) ([]apiv0.LibraryListResponse, error) {
 	return c.getLibraries(ctx, "/libraries")
 }
 
@@ -356,7 +356,7 @@ func (c *Client) FindLibraryByName(ctx context.Context, name string) (apiv0.Libr
 	}
 	for _, l := range libraries {
 		if l.Name == name {
-			return l, true, nil
+				return apiv0.LibraryResponse{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}, true, nil
 		}
 	}
 	return apiv0.LibraryResponse{}, false, nil
@@ -395,7 +395,7 @@ func (c *Client) DeleteLibrary(ctx context.Context, id uuid.UUID) (apiv0.Library
 	return resp, err
 }
 
-func (c *Client) getLibraries(ctx context.Context, path string) ([]apiv0.LibraryResponse, error) {
+func (c *Client) getLibraries(ctx context.Context, path string) ([]apiv0.LibraryListResponse, error) {
 	var resp apiv0.GetLibrariesResponse
 	err := c.do(ctx, http.MethodGet, path, nil, http.StatusOK, &resp)
 	return resp.Libraries, err

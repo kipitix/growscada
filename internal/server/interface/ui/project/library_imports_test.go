@@ -497,7 +497,7 @@ func importsScreenOf(html string) string {
 
 // libraryIDs is the IDs of the Libraries in shown order, for a failure
 // message.
-func libraryIDs(libs []apiv0.LibraryResponse) []string {
+func libraryIDs(libs []apiv0.LibraryListResponse) []string {
 	ids := make([]string, len(libs))
 	for i, l := range libs {
 		ids[i] = l.Name

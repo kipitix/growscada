@@ -18,6 +18,13 @@ type Project struct {
 	HasUnsavedChanges bool
 }
 
+type ProjectList struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	Version     int
+}
+
 // ProjectDraftState is what a Project's Draft tells of it: the Version of the
 // Draft and whether it holds changes that none of its saved states holds (ADR
 // 0016, ADR 0021; task 74).
@@ -72,10 +79,10 @@ func NewProject(p project.Project, state ProjectDraftState) Project {
 
 // NewProjectList creates a slice of Project DTOs from domain aggregates and
 // their Draft states, in the same order.
-func NewProjectList(list []project.Project, states []ProjectDraftState) []Project {
-	result := make([]Project, len(list))
+func NewProjectList(list []project.Project) []ProjectList {
+	result := make([]ProjectList, len(list))
 	for i, p := range list {
-		result[i] = NewProject(p, states[i])
+		result[i] = ProjectList{ID: p.ID().UUID(), Name: p.Name().String(), Description: p.Description().String(), Version: p.Version().Number()}
 	}
 	return result
 }

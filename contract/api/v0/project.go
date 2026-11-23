@@ -22,9 +22,17 @@ type ProjectResponse struct {
 	HasUnsavedChanges bool      `json:"has_unsaved_changes"`
 }
 
+// ProjectListResponse is the cheap representation used by GET /projects.
+type ProjectListResponse struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Version     int       `json:"version"`
+}
+
 // GetProjectsResponse is the HTTP DTO for a list of projects.
 type GetProjectsResponse struct {
-	Projects []ProjectResponse `json:"projects"`
+	Projects []ProjectListResponse `json:"projects"`
 }
 
 // CreateProjectRequest is the HTTP DTO for creating a project.

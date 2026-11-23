@@ -60,6 +60,7 @@ type Source interface {
 	Plural() string
 	// List reads every live entity.
 	List(context.Context) ([]Item, error)
+	Detail(context.Context, uuid.UUID) (Item, error)
 	// Create creates an entity and returns its ID.
 	Create(ctx context.Context, name, description string) (uuid.UUID, error)
 	// Update changes an entity's name and description, stating the Version it
@@ -434,11 +435,25 @@ func (p *Picker) selectNone(ctx app.Context) {
 // reuses a row whose handler it thinks is the same one, so a handler never
 // carries an entity's data from an older render (task 82).
 func (p *Picker) selectByID(ctx app.Context, id uuid.UUID) {
-	item, ok := p.find(id)
+	_, ok := p.find(id)
 	if !ok {
 		return
 	}
-	p.selectItem(ctx, item)
+	uiutil.Call(ctx, func(c context.Context) (Item, error) {
+		return p.source.Detail(c, id)
+	}, func(ctx app.Context, detail Item) {
+		if _, ok := p.find(id); ok {
+			for i := range p.items {
+				if p.items[i].ID == id {
+					p.items[i] = detail
+					break
+				}
+			}
+			p.selectItem(ctx, detail)
+		}
+	}, func(ctx app.Context, err error) {
+		uiutil.ShowError(ctx, err)
+	})
 }
 
 // selectItem shows the details of item: a click on its row, or the arrows of

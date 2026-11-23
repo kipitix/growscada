@@ -198,7 +198,7 @@ func (p *Project) loadImports(ctx app.Context) {
 // loadLibraries (re)loads the server's libraries: the names of the imported
 // ones and the saved states an import may take.
 func (p *Project) loadLibraries(ctx app.Context) {
-	uiutil.Load(p.compoCtx, &p.librariesReloader, p.client.ListLibraries, func(ctx app.Context, list []apiv0.LibraryResponse) {
+	uiutil.Load(p.compoCtx, &p.librariesReloader, p.client.ListLibraries, func(ctx app.Context, list []apiv0.LibraryListResponse) {
 		p.libraries, p.librariesLoaded = list, true
 	}, p.loadLibraries)
 }

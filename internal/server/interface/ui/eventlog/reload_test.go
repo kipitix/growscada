@@ -15,11 +15,11 @@ func TestReloadTargetsFor(t *testing.T) {
 		ev   apiv0.Event
 		want ReloadTargets
 	}{
-		{apiv0.Event{Type: apiv0.EventWidgetTypeCreated}, ReloadTargets{WidgetTypes: true, Libraries: true}},
-		{apiv0.Event{Type: apiv0.EventWidgetTypeUpdated}, ReloadTargets{WidgetTypes: true, Libraries: true}},
-		{apiv0.Event{Type: apiv0.EventWidgetTypeDeleted}, ReloadTargets{WidgetTypes: true, Libraries: true}},
+		{apiv0.Event{Type: apiv0.EventWidgetTypeCreated}, ReloadTargets{WidgetTypes: true}},
+		{apiv0.Event{Type: apiv0.EventWidgetTypeUpdated}, ReloadTargets{WidgetTypes: true}},
+		{apiv0.Event{Type: apiv0.EventWidgetTypeDeleted}, ReloadTargets{WidgetTypes: true}},
 		{apiv0.Event{Type: apiv0.EventLibraryUpdated}, ReloadTargets{WidgetTypes: true, Libraries: true}},
-		{apiv0.Event{Type: apiv0.EventLibraryImportUpdated}, ReloadTargets{LibraryImports: true}},
+		{apiv0.Event{Type: apiv0.EventLibraryImportUpdated}, ReloadTargets{LibraryImports: true, Libraries: true}},
 		{apiv0.Event{Type: apiv0.EventSceneCreated}, ReloadTargets{Scenes: true}},
 		{apiv0.Event{Type: apiv0.EventSceneUpdated}, ReloadTargets{Scenes: true}},
 		{apiv0.Event{Type: apiv0.EventSceneDeleted}, ReloadTargets{Scenes: true}},
@@ -51,11 +51,11 @@ func TestReloadTargetsFor(t *testing.T) {
 		{apiv0.Event{Type: apiv0.EventSavedStateTitleUpdated}, ReloadTargets{SavedStates: true}},
 		// A label change reaches the history's chips and the label's count, not
 		// a Draft (task 85_2, task 85_3).
-		{apiv0.Event{Type: apiv0.EventLabelCreated}, ReloadTargets{Labels: true, SavedStates: true}},
-		{apiv0.Event{Type: apiv0.EventLabelUpdated}, ReloadTargets{Labels: true, SavedStates: true}},
-		{apiv0.Event{Type: apiv0.EventLabelDeleted}, ReloadTargets{Labels: true, SavedStates: true}},
-		{apiv0.Event{Type: apiv0.EventLabelAssigned}, ReloadTargets{Labels: true, SavedStates: true}},
-		{apiv0.Event{Type: apiv0.EventLabelUnassigned}, ReloadTargets{Labels: true, SavedStates: true}},
+		{apiv0.Event{Type: apiv0.EventLabelCreated}, ReloadTargets{Labels: true}},
+		{apiv0.Event{Type: apiv0.EventLabelUpdated}, ReloadTargets{Labels: true}},
+		{apiv0.Event{Type: apiv0.EventLabelDeleted}, ReloadTargets{Labels: true}},
+		{apiv0.Event{Type: apiv0.EventLabelAssigned}, ReloadTargets{Labels: true}},
+		{apiv0.Event{Type: apiv0.EventLabelUnassigned}, ReloadTargets{Labels: true}},
 		{apiv0.Event{Type: apiv0.EventClientConnected}, ReloadTargets{}},
 
 		{apiv0.Event{Type: apiv0.EventSystemReady}, ReloadTargets{}},

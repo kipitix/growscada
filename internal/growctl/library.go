@@ -136,7 +136,7 @@ func planLibraries(ctx context.Context, client *Client, manifests Manifests, pru
 	}
 	byName := make(map[string]apiv0.LibraryResponse, len(libraries))
 	for _, l := range libraries {
-		byName[l.Name] = l
+		byName[l.Name] = apiv0.LibraryResponse{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
 	}
 	created := map[string]bool{}
 	for _, m := range manifests.Libraries {
@@ -421,7 +421,7 @@ func planDeleteLibraries(ctx context.Context, client *Client, manifests Manifest
 	}
 	byName := make(map[string]apiv0.LibraryResponse, len(libraries))
 	for _, l := range libraries {
-		byName[l.Name] = l
+		byName[l.Name] = apiv0.LibraryResponse{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
 	}
 	var types []WidgetTypeStep
 	drafts := map[string]map[string]apiv0.WidgetTypeResponse{}
@@ -548,7 +548,7 @@ func newGetLibrariesCommand(s *settings) *cobra.Command {
 		Use:     "libraries",
 		Aliases: []string{"library"},
 		Short:   "List libraries",
-		Long:    "List the server's libraries in creation order, with their latest saved state and whether each has unsaved changes.",
+			Long:    "List the server's libraries in creation order.",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			libraries, err := s.client().ListLibraries(cmd.Context())
@@ -560,9 +560,9 @@ func newGetLibrariesCommand(s *settings) *cobra.Command {
 				return nil
 			}
 			w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
-			fmt.Fprintln(w, "NAME\tSAVED STATE\tUNSAVED")
+			fmt.Fprintln(w, "NAME")
 			for _, l := range libraries {
-				fmt.Fprintf(w, "%s\t%d\t%t\n", l.Name, l.LatestSavedState, l.HasUnsavedChanges)
+				fmt.Fprintf(w, "%s\n", l.Name)
 			}
 			return w.Flush()
 		},

@@ -25,10 +25,18 @@ func newProjectResponse(p appdto.Project) apiv0.ProjectResponse {
 	}
 }
 
-func newGetProjectsResponse(list []appdto.Project) apiv0.GetProjectsResponse {
-	items := make([]apiv0.ProjectResponse, len(list))
+func newGetProjectsResponse(list []appdto.ProjectList) apiv0.GetProjectsResponse {
+	items := make([]apiv0.ProjectListResponse, len(list))
 	for i, p := range list {
-		items[i] = newProjectResponse(p)
+		items[i] = apiv0.ProjectListResponse{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}
+	}
+	return apiv0.GetProjectsResponse{Projects: items}
+}
+
+func newGetProjectsDetailResponse(list []appdto.Project) apiv0.GetProjectsResponse {
+	items := make([]apiv0.ProjectListResponse, len(list))
+	for i, p := range list {
+		items[i] = apiv0.ProjectListResponse{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}
 	}
 	return apiv0.GetProjectsResponse{Projects: items}
 }
@@ -523,10 +531,18 @@ func newLibraryResponse(l appdto.Library) apiv0.LibraryResponse {
 	}
 }
 
-func newGetLibrariesResponse(list []appdto.Library) apiv0.GetLibrariesResponse {
-	items := make([]apiv0.LibraryResponse, len(list))
+func newGetLibrariesResponse(list []appdto.LibraryList) apiv0.GetLibrariesResponse {
+	items := make([]apiv0.LibraryListResponse, len(list))
 	for i, l := range list {
-		items[i] = newLibraryResponse(l)
+		items[i] = apiv0.LibraryListResponse{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
+	}
+	return apiv0.GetLibrariesResponse{Libraries: items}
+}
+
+func newGetLibrariesDetailResponse(list []appdto.Library) apiv0.GetLibrariesResponse {
+	items := make([]apiv0.LibraryListResponse, len(list))
+	for i, l := range list {
+		items[i] = apiv0.LibraryListResponse{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
 	}
 	return apiv0.GetLibrariesResponse{Libraries: items}
 }

@@ -56,8 +56,8 @@ func (p *Project) libraryName(id uuid.UUID) string {
 }
 
 // libraryByID returns the server's library with the ID.
-func (p *Project) libraryByID(id uuid.UUID) (apiv0.LibraryResponse, bool) {
-	return uiutil.FindByID(p.libraries, id, uiutil.LibraryID)
+func (p *Project) libraryByID(id uuid.UUID) (apiv0.LibraryListResponse, bool) {
+	return uiutil.FindByID(p.libraries, id, uiutil.LibraryListID)
 }
 
 // importOf returns the project's import of the library id.
@@ -134,10 +134,10 @@ func (p *Project) sortableLibraries() bool {
 // Library created since the order was written goes last. A placed ID the list
 // does not have is ignored, since the order is a view of the content, never an
 // invariant about it (ADR 0024).
-func (p *Project) shownLibraries() []apiv0.LibraryResponse {
-	shown := make([]apiv0.LibraryResponse, 0, len(p.libraries))
+func (p *Project) shownLibraries() []apiv0.LibraryListResponse {
+	shown := make([]apiv0.LibraryListResponse, 0, len(p.libraries))
 	placed := make(map[uuid.UUID]struct{}, len(p.libraryOrder.IDs))
-	byID := make(map[uuid.UUID]apiv0.LibraryResponse, len(p.libraries))
+	byID := make(map[uuid.UUID]apiv0.LibraryListResponse, len(p.libraries))
 	for _, l := range p.libraries {
 		byID[l.ID] = l
 	}
@@ -262,7 +262,7 @@ func (p *Project) stepLibrarySelection(ctx app.Context, delta int) {
 	if len(shown) == 0 {
 		return
 	}
-	index := uiutil.IdxByID(shown, p.importLibraryID, uiutil.LibraryID)
+	index := uiutil.IdxByID(shown, p.importLibraryID, uiutil.LibraryListID)
 	next := index + delta
 	switch {
 	case index < 0:
@@ -278,7 +278,7 @@ func (p *Project) stepLibrarySelection(ctx app.Context, delta int) {
 // moveSelectedLibrary moves the selected Library one place, for Alt+Arrow.
 func (p *Project) moveSelectedLibrary(ctx app.Context, delta int) {
 	shown := p.shownLibraries()
-	index := uiutil.IdxByID(shown, p.importLibraryID, uiutil.LibraryID)
+	index := uiutil.IdxByID(shown, p.importLibraryID, uiutil.LibraryListID)
 	if index < 0 {
 		return
 	}
@@ -531,7 +531,7 @@ func (p *Project) renderImportLibraryListColumn() app.UI {
 // renderImportLibraryRow is one Library of the list: the handle of the order,
 // the blue dot of an import, its name and the saved state it names, or "not
 // imported". A click opens its details (task 103).
-func (p *Project) renderImportLibraryRow(index int, lib apiv0.LibraryResponse) app.UI {
+func (p *Project) renderImportLibraryRow(index int, lib apiv0.LibraryListResponse) app.UI {
 	imported, isImported := p.importOf(lib.ID)
 	active := p.importLibraryID == lib.ID
 	// go-app keeps a handler of the same func literal on a reused element:
@@ -632,7 +632,7 @@ func (p *Project) renderImportLibraryRow(index int, lib apiv0.LibraryResponse) a
 // renderLibraryGrip is the handle a drag of the row starts on: the browser's
 // own on a desktop screen, a pointer on a phone (task 103). Its click is not a
 // click on the row, so a drag never opens the Library.
-func (p *Project) renderLibraryGrip(index int, lib apiv0.LibraryResponse) app.UI {
+func (p *Project) renderLibraryGrip(index int, lib apiv0.LibraryListResponse) app.UI {
 	id := lib.ID
 	return app.Span().
 		Attr("data-library-grip", "1").
@@ -688,16 +688,20 @@ func (p *Project) renderImportDetails() app.UI {
 			Style("color", "var(--text-muted)").
 			Text(lib.Description))
 	}
-	latest := "never saved"
-	if lib.LatestSavedState > 0 {
-		latest = fmt.Sprintf("latest saved state #%d", lib.LatestSavedState)
-	}
-	body = append(body, app.Div().
-		Attr("data-import-details-latest", strconv.Itoa(lib.LatestSavedState)).
-		Style("font-size", "11px").
-		Style("color", "var(--text-muted)").
-		Style("margin-bottom", "8px").
-		Text(latest))
+		latestNumber := 0
+		if len(p.importSavedStates) > 0 {
+			latestNumber = p.importSavedStates[0].Number
+		}
+		latest := "never saved"
+		if latestNumber > 0 {
+			latest = fmt.Sprintf("latest saved state #%d", latestNumber)
+		}
+		body = append(body, app.Div().
+			Attr("data-import-details-latest", strconv.Itoa(latestNumber)).
+			Style("font-size", "11px").
+			Style("color", "var(--text-muted)").
+			Style("margin-bottom", "8px").
+			Text(latest))
 
 	imported, isImported := p.importOf(lib.ID)
 	if isImported {
@@ -799,7 +803,7 @@ func (p *Project) renderImportLabelFilter() app.UI {
 // each with its number, name, Author, time, labels and number of WidgetTypes,
 // and the Import (a library not imported), Switch (another saved state) or
 // Imported mark. A library without saved states says how to make one.
-func (p *Project) renderImportSavedStates(lib apiv0.LibraryResponse) app.UI {
+func (p *Project) renderImportSavedStates(lib apiv0.LibraryListResponse) app.UI {
 	rows := []app.UI{}
 	switch {
 	case !p.importSavedStatesLoaded:
@@ -828,7 +832,7 @@ func (p *Project) renderImportSavedStates(lib apiv0.LibraryResponse) app.UI {
 
 // renderImportSavedStateRow is one saved state of the opened library: what it
 // is, its labels and its one action.
-func (p *Project) renderImportSavedStateRow(lib apiv0.LibraryResponse, saved apiv0.SavedStateResponse) app.UI {
+func (p *Project) renderImportSavedStateRow(lib apiv0.LibraryListResponse, saved apiv0.SavedStateResponse) app.UI {
 	number := strconv.Itoa(saved.Number)
 	imported, hasImport := p.importOf(lib.ID)
 	body := []app.UI{

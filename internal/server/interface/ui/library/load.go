@@ -78,7 +78,7 @@ func (l *Library) applyDraftChanges(mark uiutil.Mark, state apiv0.DraftChangesRe
 // no longer holds is left by the page, which announces another one or none
 // (task 73).
 func (l *Library) loadLibraries(ctx app.Context) {
-	uiutil.Load(l.compoCtx, &l.librariesReloader, l.client.ListLibraries, func(ctx app.Context, list []apiv0.LibraryResponse) {
+	uiutil.Load(l.compoCtx, &l.librariesReloader, l.client.ListLibraries, func(ctx app.Context, list []apiv0.LibraryListResponse) {
 		l.libraries = list
 	}, l.loadLibraries)
 }

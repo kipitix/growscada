@@ -40,13 +40,17 @@ func (s projectSource) List(ctx context.Context) ([]Item, error) {
 	}
 	items := make([]Item, len(list))
 	for i, p := range list {
-		item := Item{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}
-		if p.HasUnsavedChanges {
-			item.State, item.StateKind = StateUnsavedChanges, "unsaved"
-		}
-		items[i] = item
+			items[i] = Item{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}
 	}
 	return items, nil
+}
+
+func (s projectSource) Detail(ctx context.Context, id uuid.UUID) (Item, error) {
+	p, err := s.client.GetProject(ctx, id)
+	if err != nil { return Item{}, err }
+	item := Item{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}
+	if p.HasUnsavedChanges { item.State, item.StateKind = StateUnsavedChanges, "unsaved" }
+	return item, nil
 }
 
 func (s projectSource) Create(ctx context.Context, name, description string) (uuid.UUID, error) {
@@ -104,11 +108,17 @@ func (s librarySource) List(ctx context.Context) ([]Item, error) {
 	}
 	items := make([]Item, len(list))
 	for i, l := range list {
-		item := Item{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
-		item.State, item.StateKind = libraryState(l)
-		items[i] = item
+			items[i] = Item{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
 	}
 	return items, nil
+}
+
+func (s librarySource) Detail(ctx context.Context, id uuid.UUID) (Item, error) {
+	l, err := s.client.GetLibrary(ctx, id)
+	if err != nil { return Item{}, err }
+	item := Item{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
+	item.State, item.StateKind = libraryState(l)
+	return item, nil
 }
 
 // libraryState is a Library's state as its selection row shows it: unsaved
