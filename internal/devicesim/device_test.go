@@ -700,7 +700,11 @@ func TestRun_GoneWriteIsRetried(t *testing.T) {
 		defer link.mu.Unlock()
 		return link.writeErrs >= 2
 	})
-	if d.Status().Tags[0].Lost {
+	tags := d.Status().Tags
+	if len(tags) != 1 {
+		t.Fatalf("status: %d tags, want 1", len(tags))
+	}
+	if tags[0].Lost {
 		t.Error("a 410 must not mark the tag lost")
 	}
 }

@@ -24,6 +24,12 @@ runtime:
     - expression: 'res.headers["content-type"]'
       operator: eq
       value: '"application/problem+json"'
+    - expression: 'res.body.status'
+      operator: eq
+      value: '410'
+    - expression: 'res.body.detail'
+      operator: contains
+      value: '/projects/{project_id}'
 
 settings:
   encodeUrl: true

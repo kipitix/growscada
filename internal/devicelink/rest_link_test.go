@@ -240,10 +240,12 @@ func TestIsTransient_BadURLIsNot(t *testing.T) {
 	}
 }
 
-// TestWrite_GoneIsNotATagLoss: a client of the API before the content of a
-// Project moved (task 31) writes to an old route and gets 410. That is neither
-// the tag's absence nor a transient failure, so the Gateway retries the write
-// instead of dropping the tag (task 62).
+// TestWrite_GoneIsNotATagLoss: the server answers the write's route with 410,
+// as it does to a client older than the move of a Project's content (task 31).
+// That is neither the tag's absence nor a transient failure, so the Gateway
+// retries the write instead of dropping the tag (task 62). The fake answers
+// 410 on the route this client calls, not on the old one: the classification,
+// not the server's routing, is what the test pins.
 func TestWrite_GoneIsNotATagLoss(t *testing.T) {
 	projectID, tagID := uuid.New(), uuid.New()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -253,14 +255,14 @@ func TestWrite_GoneIsNotATagLoss(t *testing.T) {
 			if err := json.NewEncoder(w).Encode(apiv0.DeviceIdentityResponse{ProjectID: projectID, DeviceID: uuid.New()}); err != nil {
 				t.Errorf("encode identity: %v", err)
 			}
-		case r.Method == http.MethodGet && r.URL.Path == apiv0.PathPrefix+"/projects/"+projectID.String()+"/tags":
+		case r.Method == http.MethodGet && r.URL.Path == apiv0.PathPrefix+apiv0.ProjectPath(projectID.String())+"/tags":
 			w.Header().Set("Content-Type", "application/json")
 			if err := json.NewEncoder(w).Encode(apiv0.GetTagsResponse{Tags: []apiv0.TagResponse{
 				{ID: tagID, Name: "pump.speed", Type: "integer"},
 			}}); err != nil {
 				t.Errorf("encode tags: %v", err)
 			}
-		case r.Method == http.MethodPatch && r.URL.Path == apiv0.PathPrefix+"/projects/"+projectID.String()+"/tags/"+tagID.String()+"/value":
+		case r.Method == http.MethodPatch && r.URL.Path == apiv0.PathPrefix+apiv0.ProjectPath(projectID.String())+"/tags/"+tagID.String()+"/value":
 			w.Header().Set("Content-Type", "application/problem+json")
 			w.WriteHeader(http.StatusGone)
 			if err := json.NewEncoder(w).Encode(apiv0.Problem{
