@@ -1,6 +1,9 @@
 package device_test
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/kipitix/growscada/internal/server/domain/device"
@@ -8,6 +11,21 @@ import (
 	"github.com/kipitix/growscada/internal/server/domain/id"
 	"github.com/kipitix/growscada/internal/server/domain/project"
 )
+
+func TestSimulationConfig_Fixture(t *testing.T) {
+	_, file, _, _ := runtime.Caller(0)
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "testdata", "simulation_device_config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := device.NewSimulationConfig(raw)
+	if err != nil {
+		t.Fatalf("NewSimulationConfig: %v", err)
+	}
+	if len(config.Tags()) != 5 || config.Tags()[0].Tag != "sim.constant" {
+		t.Fatalf("fixture parsed as %+v", config.Tags())
+	}
+}
 
 // testProject is the Project of the aggregates the tests build.
 var testProject = id.NewID[project.Project]()
@@ -51,14 +69,14 @@ func params(t *testing.T, raw string) device.EnvironmentDeviceParams {
 func TestCreateDevice_FieldsAndEvent(t *testing.T) {
 	anID := id.NewID[device.Device]()
 	d, err := device.CreateDevice(anID, testProject, deviceName(t, "sim-1"), "the simulator",
-		device.ProtocolSimulation, config(t, `{"patterns":{"pressure":{"min":1,"max":2}}}`))
+		device.ProtocolSimulation, config(t, `{}`))
 	if err != nil {
 		t.Fatalf("CreateDevice: %v", err)
 	}
 
 	if d.ID() != anID || d.ProjectID() != testProject || d.Name().String() != "sim-1" ||
 		d.Comment() != "the simulator" || d.Protocol() != device.ProtocolSimulation ||
-		d.Config().String() != `{"patterns":{"pressure":{"min":1,"max":2}}}` {
+		d.Config().String() != `{}` {
 		t.Fatalf("unexpected device %s", d)
 	}
 
@@ -88,19 +106,19 @@ func TestReconstituteDevice_RecordsNothing(t *testing.T) {
 
 func TestDevice_Update(t *testing.T) {
 	stored, err := device.ReconstituteDevice(id.NewID[device.Device](), testProject, deviceName(t, "sim-1"), "old",
-		device.ProtocolSimulation, config(t, `{"a":1}`))
+		device.ProtocolSimulation, config(t, `{}`))
 	if err != nil {
 		t.Fatalf("ReconstituteDevice: %v", err)
 	}
 
-	updated, err := stored.Update(deviceName(t, "sim-2"), "new", device.ProtocolSimulation, config(t, `{"b":2}`))
+	updated, err := stored.Update(deviceName(t, "sim-2"), "new", device.ProtocolSimulation, config(t, `{}`))
 	if err != nil {
 		t.Fatalf("Update: %v", err)
 	}
-	if updated.Name().String() != "sim-2" || updated.Comment() != "new" || updated.Config().String() != `{"b":2}` {
+	if updated.Name().String() != "sim-2" || updated.Comment() != "new" || updated.Config().String() != `{}` {
 		t.Errorf("unexpected updated device %s", updated)
 	}
-	if stored.Name().String() != "sim-1" || stored.Comment() != "old" || stored.Config().String() != `{"a":1}` {
+	if stored.Name().String() != "sim-1" || stored.Comment() != "old" || stored.Config().String() != `{}` {
 		t.Errorf("Update changed the device it was called on: %s", stored)
 	}
 	if got := updated.PendingEvents(); len(got) != 1 || got[0].Type() != event.EventTypeDeviceUpdated {
@@ -175,23 +193,23 @@ func TestDeviceConfig_ZeroValueIsTheEmptyObject(t *testing.T) {
 }
 
 func TestDeviceConfig_IsCopiedInAndOut(t *testing.T) {
-	raw := []byte(`{"a":1}`)
+	raw := []byte(`{"tags":[{"tag":"x","pattern":{"kind":"constant","value":1}}]}`)
 	cfg, err := device.NewDeviceConfig(raw)
 	if err != nil {
 		t.Fatalf("NewDeviceConfig: %v", err)
 	}
-	raw[2] = 'b'
+	raw[3] = 'a'
 
 	out := cfg.Bytes()
-	out[2] = 'c'
+	out[3] = 'b'
 
-	if got := cfg.String(); got != `{"a":1}` {
+	if got := cfg.String(); got != `{"tags":[{"tag":"x","pattern":{"kind":"constant","value":1}}]}` {
 		t.Errorf("config = %s: neither the input nor the output is shared", got)
 	}
 }
 
 func TestDeviceConfig_RequiresAJSONObject(t *testing.T) {
-	for _, raw := range []string{`[1]`, `"text"`, `{`, `null`} {
+	for _, raw := range []string{`[1]`, `"text"`, `{`, `null`, `{"tags":[{"tag":"x","pattern":{"kind":"unknown"}}]}`} {
 		if _, err := device.NewDeviceConfig([]byte(raw)); err == nil {
 			t.Errorf("NewDeviceConfig(%q): expected an error", raw)
 		}

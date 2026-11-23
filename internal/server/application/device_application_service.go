@@ -10,6 +10,7 @@ import (
 	"github.com/kipitix/growscada/internal/server/domain/device"
 	"github.com/kipitix/growscada/internal/server/domain/draft"
 	"github.com/kipitix/growscada/internal/server/domain/id"
+	"github.com/kipitix/growscada/internal/server/domain/tag"
 )
 
 // DeviceService is the service interface for working with the Devices of a
@@ -102,7 +103,7 @@ func (s deviceServiceImpl) FindDeviceByName(ctx context.Context, rawProjectID uu
 }
 
 func (s deviceServiceImpl) CreateDevice(ctx context.Context, rawProjectID uuid.UUID, rawVersion int, input appdto.DeviceInput) (appdto.Device, error) {
-	projectID, _, err := s.content.open(ctx, rawProjectID)
+	projectID, scope, err := s.content.open(ctx, rawProjectID)
 	if err != nil {
 		return appdto.Device{}, err
 	}
@@ -112,6 +113,9 @@ func (s deviceServiceImpl) CreateDevice(ctx context.Context, rawProjectID uuid.U
 	}
 	fields, err := parseDeviceInput(input)
 	if err != nil {
+		return appdto.Device{}, fmt.Errorf("cannot create device: %w", err)
+	}
+	if err := validateDeviceConfig(ctx, scope, fields.config); err != nil {
 		return appdto.Device{}, fmt.Errorf("cannot create device: %w", err)
 	}
 	created, err := device.CreateDevice(id.NewID[device.Device](), projectID, fields.name, fields.comment, fields.protocol, fields.config)
@@ -130,7 +134,7 @@ func (s deviceServiceImpl) CreateDevice(ctx context.Context, rawProjectID uuid.U
 }
 
 func (s deviceServiceImpl) UpdateDevice(ctx context.Context, rawProjectID, rawDeviceID uuid.UUID, rawVersion int, input appdto.DeviceInput) (appdto.Device, error) {
-	projectID, _, err := s.content.open(ctx, rawProjectID)
+	projectID, scope, err := s.content.open(ctx, rawProjectID)
 	if err != nil {
 		return appdto.Device{}, err
 	}
@@ -140,6 +144,9 @@ func (s deviceServiceImpl) UpdateDevice(ctx context.Context, rawProjectID, rawDe
 	}
 	fields, err := parseDeviceInput(input)
 	if err != nil {
+		return appdto.Device{}, fmt.Errorf("cannot update device: %w", err)
+	}
+	if err := validateDeviceConfig(ctx, scope, fields.config); err != nil {
 		return appdto.Device{}, fmt.Errorf("cannot update device: %w", err)
 	}
 	deviceID := id.NewID(id.IDWithUUID[device.Device](rawDeviceID))
@@ -200,9 +207,28 @@ func parseDeviceInput(input appdto.DeviceInput) (deviceFields, error) {
 	if err != nil {
 		return deviceFields{}, invalidInputField("protocol", err)
 	}
-	config, err := device.NewDeviceConfig(input.Config)
+	config, err := device.ParseDeviceConfig(protocol, input.Config)
 	if err != nil {
 		return deviceFields{}, invalidInputField("config", err)
 	}
 	return deviceFields{name: name, comment: input.Comment, protocol: protocol, config: config}, nil
+}
+
+func validateDeviceConfig(ctx context.Context, scope ProjectScope, config device.DeviceConfig) error {
+	types := make(map[string]string)
+	for _, configured := range config.Tags() {
+		name, err := tag.NewTagName(configured.Tag)
+		if err != nil {
+			return invalidInputField("config", err)
+		}
+		found, err := scope.Tags().FindByName(ctx, name)
+		if err != nil {
+			return invalidInputField("config", fmt.Errorf("tag %q: %w", configured.Tag, err))
+		}
+		types[configured.Tag] = found.Type().String()
+	}
+	if err := config.ValidateTagTypes(types); err != nil {
+		return invalidInputField("config", err)
+	}
+	return nil
 }

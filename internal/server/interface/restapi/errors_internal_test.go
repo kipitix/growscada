@@ -324,6 +324,7 @@ var domainSentinels = map[string]error{
 	"scene.ErrNothingToMove":                 scene.ErrNothingToMove,
 	"scene.ErrTagTypesOfAnotherProject":      scene.ErrTagTypesOfAnotherProject,
 	"device.ErrDeviceNotFound":               device.ErrDeviceNotFound,
+	"device.ErrConfigOfAnotherProtocol":      device.ErrConfigOfAnotherProtocol,
 	"device.ErrDeviceNameTaken":              device.ErrDeviceNameTaken,
 	"device.ErrDeviceInUse":                  device.ErrDeviceInUse,
 	"device.ErrEnvironmentNotFound":          device.ErrEnvironmentNotFound,
@@ -356,6 +357,7 @@ var domainSentinels = map[string]error{
 // unmappedSentinels are the domain sentinels errorMappings leaves out on
 // purpose, with the answer they get instead.
 var unmappedSentinels = map[string]string{
+	"device.ErrConfigOfAnotherProtocol": "400: the service marks a protocol/config mismatch as invalid input",
 	"library.ErrInvalidWidgetType":      "400: the service marks it invalid input",
 	"library.ErrDuplicateInputPortName": "400: comes inside ErrInvalidWidgetType or a create, marked invalid input",
 	"scene.ErrPortNotDeclared":          "400: the service marks it invalid input (port_bindings)",

@@ -232,7 +232,7 @@ func contentOfProjectFile(projectID id.ID[project.Project], file projectv0.Proje
 		if err != nil {
 			return draft.Content{}, fmt.Errorf("device %s: %w", d.ID, err)
 		}
-		config, err := device.NewDeviceConfig([]byte(d.Config))
+		config, err := device.ParseDeviceConfig(protocol, []byte(d.Config))
 		if err != nil {
 			return draft.Content{}, fmt.Errorf("device %s: %w", d.ID, err)
 		}

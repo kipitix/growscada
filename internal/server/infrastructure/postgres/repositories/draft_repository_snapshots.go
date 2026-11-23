@@ -787,7 +787,7 @@ func scanDeviceRow(projectID id.ID[project.Project], scan func(...any) error) (d
 	if err != nil {
 		return nil, err
 	}
-	config, err := device.NewDeviceConfig(rawConfig)
+	config, err := device.ParseDeviceConfig(protocol, rawConfig)
 	if err != nil {
 		return nil, err
 	}

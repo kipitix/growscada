@@ -41,7 +41,7 @@ func newDevices(t *testing.T) (application.DeviceService, appdto.Device) {
 	t.Helper()
 	svc := newDeviceService()
 	created, err := svc.CreateDevice(context.Background(), mainProject, draftVersionOf(t, mainProject), appdto.DeviceInput{
-		Name: "device-" + uuid.NewString(), Comment: "the pump", Protocol: "simulation", Config: []byte(`{"pattern":"ramp"}`),
+		Name: "device-" + uuid.NewString(), Comment: "the pump", Protocol: "simulation", Config: []byte(`{}`),
 	})
 	if err != nil {
 		t.Fatalf("CreateDevice: %v", err)
@@ -68,7 +68,7 @@ func TestDeviceService_CRUD(t *testing.T) {
 	}
 
 	updated, err := svc.UpdateDevice(ctx, mainProject, created.ID, created.Version, appdto.DeviceInput{
-		Name: created.Name, Comment: "renamed", Protocol: "simulation", Config: []byte(`{"pattern":"sine"}`),
+		Name: created.Name, Comment: "renamed", Protocol: "simulation", Config: []byte(`{}`),
 	})
 	if err != nil || updated.Version != created.Version+1 || updated.Comment != "renamed" {
 		t.Fatalf("UpdateDevice: %+v, %v", updated, err)
@@ -88,6 +88,32 @@ func TestDeviceService_CRUD(t *testing.T) {
 	}
 	if _, err := svc.FindDeviceByID(ctx, mainProject, created.ID); !errors.Is(err, device.ErrDeviceNotFound) {
 		t.Errorf("after Delete: %v, want ErrDeviceNotFound", err)
+	}
+}
+
+func TestDeviceService_RejectsPatternForTagType_OnCreateAndUpdate(t *testing.T) {
+	cleanDevices(t)
+	ctx := context.Background()
+	mustCreateTag(t, "switch", "boolean")
+	svc := newDeviceService()
+	input := appdto.DeviceInput{
+		Name: "sim-" + uuid.NewString(), Protocol: "simulation",
+		Config: []byte(`{"tags":[{"tag":"switch","pattern":{"kind":"sine","offset":0,"amplitude":1,"period":"1s"}}]}`),
+	}
+	if _, err := svc.CreateDevice(ctx, mainProject, draftVersionOf(t, mainProject), input); !errors.Is(err, application.ErrInvalidInput) {
+		t.Fatalf("CreateDevice accepted an integer-only pattern for a boolean Tag: %v", err)
+	}
+
+	created, err := svc.CreateDevice(ctx, mainProject, draftVersionOf(t, mainProject), appdto.DeviceInput{
+		Name: input.Name, Protocol: "simulation",
+		Config: []byte(`{"tags":[{"tag":"switch","pattern":{"kind":"constant","value":true}}]}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateDevice with a compatible pattern: %v", err)
+	}
+	input.Name = created.Name
+	if _, err := svc.UpdateDevice(ctx, mainProject, created.ID, created.Version, input); !errors.Is(err, application.ErrInvalidInput) {
+		t.Fatalf("UpdateDevice accepted an integer-only pattern for a boolean Tag: %v", err)
 	}
 }
 

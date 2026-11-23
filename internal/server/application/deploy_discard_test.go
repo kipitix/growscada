@@ -275,7 +275,7 @@ func TestDiscard_RestoresTheLastSavedState(t *testing.T) {
 	tag := mustCreateTag(t, "speed", "integer")
 	devices := newDeviceService()
 	device, err := devices.CreateDevice(ctx, mainProject, draftVersionOf(t, mainProject), appdto.DeviceInput{
-		Name: "pump", Comment: "the pump", Protocol: "simulation", Config: []byte(`{"pattern":"ramp"}`),
+		Name: "pump", Comment: "the pump", Protocol: "simulation", Config: []byte(`{"tags":[{"tag":"speed","pattern":{"kind":"ramp","start":0,"rate":1}}]}`),
 	})
 	if err != nil {
 		t.Fatalf("CreateDevice: %v", err)
@@ -356,7 +356,7 @@ func TestDiscard_RemovesADeviceAndAnEnvironmentOfTheDraft(t *testing.T) {
 
 	devices := newDeviceService()
 	added, err := devices.CreateDevice(ctx, mainProject, draftVersionOf(t, mainProject), appdto.DeviceInput{
-		Name: "added-" + uuid.NewString(), Protocol: "simulation", Config: []byte(`{"pattern":"ramp"}`),
+		Name: "added-" + uuid.NewString(), Protocol: "simulation", Config: []byte(`{}`),
 	})
 	if err != nil {
 		t.Fatalf("CreateDevice: %v", err)

@@ -117,7 +117,7 @@ func (r deviceRepositoryPostgresImpl) scanDevice(scan func(...any) error) (devic
 	if err != nil {
 		return nil, fmt.Errorf("cannot create device protocol: %w", err)
 	}
-	config, err := device.NewDeviceConfig(rawConfig)
+	config, err := device.ParseDeviceConfig(protocol, rawConfig)
 	if err != nil {
 		return nil, fmt.Errorf("cannot create device config: %w", err)
 	}

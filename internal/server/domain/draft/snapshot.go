@@ -306,7 +306,7 @@ func (s Snapshot) Device(projectID id.ID[project.Project]) (device.Device, error
 	if err != nil {
 		return nil, fmt.Errorf("snapshot of device %s: %w", s.ID, err)
 	}
-	config, err := device.NewDeviceConfig(state.Config)
+	config, err := device.ParseDeviceConfig(protocol, state.Config)
 	if err != nil {
 		return nil, fmt.Errorf("snapshot of device %s: %w", s.ID, err)
 	}

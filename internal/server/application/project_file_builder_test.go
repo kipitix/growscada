@@ -32,7 +32,7 @@ func TestBuild_IsCanonical(t *testing.T) {
 	mustCreateTag(t, "b-tag", "integer")
 	mustCreateTag(t, "a-tag", "boolean")
 	created, err := newDeviceService().CreateDevice(ctx, mainProject, draftVersionOf(t, mainProject), appdto.DeviceInput{
-		Name: "pump", Protocol: "simulation", Config: []byte(`{"b": 1, "a": {"y": 2, "x": 3}}`),
+		Name: "pump", Protocol: "simulation", Config: []byte(`{}`),
 	})
 	if err != nil {
 		t.Fatalf("CreateDevice: %v", err)
@@ -57,8 +57,8 @@ func TestBuild_IsCanonical(t *testing.T) {
 	if len(file.Tags) != 2 {
 		t.Errorf("the tags of the ProjectFile: %d, want both", len(file.Tags))
 	}
-	if got := string(file.Devices[0].Config); got != `{"a":{"x":3,"y":2},"b":1}` {
-		t.Errorf("the config of the device: %s, want its keys sorted", got)
+	if got := string(file.Devices[0].Config); got != `{}` {
+		t.Errorf("the config of the device: %s, want the empty typed config", got)
 	}
 	if file.Devices[0].ID != created.ID.String() {
 		t.Errorf("the device of the ProjectFile: %s, want %s", file.Devices[0].ID, created.ID)

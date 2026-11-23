@@ -235,10 +235,10 @@ func validateProjectFileShape(file projectv0.ProjectFile, problems *fileProblems
 			problems.add(path+".name", "the name %q appears more than once", d.Name)
 		}
 		deviceNames[d.Name] = struct{}{}
-		if _, err := device.NewDeviceProtocol(d.Protocol); err != nil {
+		protocol, err := device.NewDeviceProtocol(d.Protocol)
+		if err != nil {
 			problems.add(path+".protocol", "%s", err)
-		}
-		if _, err := device.NewDeviceConfig([]byte(d.Config)); err != nil {
+		} else if _, err := device.ParseDeviceConfig(protocol, []byte(d.Config)); err != nil {
 			problems.add(path+".config", "%s", err)
 		}
 	}
