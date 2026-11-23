@@ -95,7 +95,7 @@ func (s widgetTypeServiceImpl) CreateWidgetType(ctx context.Context, rawLibraryI
 	}
 	def, err := parseWidgetTypeDefinition(input, library.NoWidgetTypeDescription())
 	if err != nil {
-		return appdto.WidgetType{}, fmt.Errorf("cannot create widget type: %w", invalidInput(err))
+		return appdto.WidgetType{}, fmt.Errorf("cannot create widget type: %w", err)
 	}
 	newID := repo.NextID()
 	newWt, err := library.CreateWidgetType(newID, libraryID, def.name, def.description, def.html, def.script, def.lang, def.defaultSize, def.inputPorts)
@@ -134,7 +134,7 @@ func (s widgetTypeServiceImpl) UpdateWidgetType(ctx context.Context, rawLibraryI
 	}
 	def, err := parseWidgetTypeDefinition(input, found.Description())
 	if err != nil {
-		return appdto.WidgetType{}, fmt.Errorf("cannot update widget type: %w", invalidInput(err))
+		return appdto.WidgetType{}, fmt.Errorf("cannot update widget type: %w", err)
 	}
 
 	var updated library.WidgetType
@@ -170,33 +170,33 @@ type widgetTypeDefinition struct {
 // parseWidgetTypeDefinition parses the client's fields; each error names the
 // field it comes from. A nil Description keeps the current one, so a client
 // that sends only a name does not erase it; a pointer to an empty string clears
-// it. The caller marks the error as invalid input.
+// it.
 func parseWidgetTypeDefinition(input appdto.WidgetTypeInput, current library.WidgetTypeDescription) (widgetTypeDefinition, error) {
 	var def widgetTypeDefinition
 	var err error
 	if def.name, err = library.NewWidgetTypeName(input.Name); err != nil {
-		return def, fmt.Errorf("name: %w", err)
+		return def, invalidInputField("name", err)
 	}
 	def.description = current
 	if input.Description != nil {
 		if def.description, err = library.NewWidgetTypeDescription(*input.Description); err != nil {
-			return def, err
+			return def, invalidInputField("description", err)
 		}
 	}
 	if def.html, err = library.NewHtmlTemplate(input.HtmlTemplate); err != nil {
-		return def, fmt.Errorf("html_template: %w", err)
+		return def, invalidInputField("html_template", err)
 	}
 	if def.script, err = library.NewScript(input.Script); err != nil {
-		return def, fmt.Errorf("script: %w", err)
+		return def, invalidInputField("script", err)
 	}
 	if def.lang, err = library.NewScriptLanguage(input.ScriptLanguage); err != nil {
-		return def, fmt.Errorf("script_language: %w", err)
+		return def, invalidInputField("script_language", err)
 	}
 	if def.defaultSize, err = library.NewSize(input.DefaultWidth, input.DefaultHeight); err != nil {
-		return def, fmt.Errorf("default_width, default_height: %w", err)
+		return def, invalidInputField("default_width, default_height", err)
 	}
 	if def.inputPorts, err = dtoInputPortsToDomain(input.InputPorts); err != nil {
-		return def, fmt.Errorf("input_ports: %w", err)
+		return def, invalidInputField("input_ports", err)
 	}
 	return def, nil
 }

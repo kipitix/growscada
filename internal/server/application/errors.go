@@ -36,22 +36,8 @@ func (e InvalidInputError) Unwrap() error { return e.err }
 
 func (e InvalidInputError) Is(target error) bool { return target == ErrInvalidInput }
 
-// invalidInput marks err as caused by the caller's input (see ErrInvalidInput).
-func invalidInput(err error) error {
-	field, _ := splitInvalidInput(err.Error())
-	return InvalidInputError{Field: field, err: err}
-}
-
 func invalidInputField(field string, err error) error {
 	return InvalidInputError{Field: field, err: err}
-}
-
-func splitInvalidInput(message string) (string, string) {
-	field, detail, ok := strings.Cut(message, ": ")
-	if !ok {
-		return "", message
-	}
-	return field, detail
 }
 
 // ErrRaceLost matches (errors.Is) the error of an operation that states no

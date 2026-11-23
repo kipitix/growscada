@@ -48,10 +48,6 @@ func (e InvalidInputError) Error() string {
 func (e InvalidInputError) Unwrap() error        { return e.err }
 func (e InvalidInputError) Is(target error) bool { return target == ErrInvalidInput }
 
-func invalidInput(err error) error {
-	return InvalidInputError{err: err}
-}
-
 func invalidInputField(field string, err error) error {
 	return InvalidInputError{Field: field, err: err}
 }

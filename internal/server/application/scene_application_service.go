@@ -143,7 +143,7 @@ func (s sceneServiceImpl) CreateScene(ctx context.Context, rawProjectID uuid.UUI
 	}
 	name, size, background, err := parseSceneFields(input)
 	if err != nil {
-		return appdto.Scene{}, fmt.Errorf("cannot create scene: %w", invalidInput(err))
+		return appdto.Scene{}, fmt.Errorf("cannot create scene: %w", err)
 	}
 	newScene := scene.CreateScene(id.NewID[scene.Scene](), projectID, name, size, background)
 	result, err := s.content.Drafts().Update(ctx, s.content.ScopeOf(projectID), expected, "Create scene "+name.String(),
@@ -168,7 +168,7 @@ func (s sceneServiceImpl) UpdateScene(ctx context.Context, rawProjectID, rawID u
 	}
 	name, size, background, err := parseSceneFields(input)
 	if err != nil {
-		return appdto.Scene{}, fmt.Errorf("cannot update scene: %w", invalidInput(err))
+		return appdto.Scene{}, fmt.Errorf("cannot update scene: %w", err)
 	}
 	sceneID := id.NewID(id.IDWithUUID[scene.Scene](rawID))
 	var updated scene.Scene
@@ -184,16 +184,16 @@ func (s sceneServiceImpl) UpdateScene(ctx context.Context, rawProjectID, rawID u
 	return appdto.NewScene(updated, result.Version().Number()), nil
 }
 
-// parseSceneFields parses the scene's own fields from the client; each error
-// names the field it comes from. The caller marks the error as invalid input.
+// parseSceneFields parses the scene's own fields from the client and marks
+// each error with the field it comes from.
 func parseSceneFields(input appdto.SceneInput) (scene.SceneName, scene.SceneSize, scene.BackgroundHTML, error) {
 	name, err := scene.NewSceneName(input.Name)
 	if err != nil {
-		return scene.SceneName{}, scene.SceneSize{}, scene.BackgroundHTML{}, fmt.Errorf("name: %w", err)
+		return scene.SceneName{}, scene.SceneSize{}, scene.BackgroundHTML{}, invalidInputField("name", err)
 	}
 	size, err := scene.NewSceneSize(input.Width, input.Height)
 	if err != nil {
-		return scene.SceneName{}, scene.SceneSize{}, scene.BackgroundHTML{}, fmt.Errorf("width, height: %w", err)
+		return scene.SceneName{}, scene.SceneSize{}, scene.BackgroundHTML{}, invalidInputField("width, height", err)
 	}
 	return name, size, scene.NewBackgroundHTML(input.BackgroundHTML), nil
 }
@@ -276,7 +276,7 @@ func (s sceneServiceImpl) CreateWidget(ctx context.Context, rawProjectID, rawSce
 	}
 	newWidget, err := parseWidget(id.NewID[scene.Widget](), input)
 	if err != nil {
-		return appdto.Widget{}, fmt.Errorf("cannot create widget: %w", invalidInput(err))
+		return appdto.Widget{}, fmt.Errorf("cannot create widget: %w", err)
 	}
 	sceneID := id.NewID(id.IDWithUUID[scene.Scene](rawSceneID))
 	result, err := s.content.Drafts().Update(ctx, s.content.ScopeOf(projectID), expected, "Create widget "+newWidget.Name().String(),
@@ -303,7 +303,7 @@ func (s sceneServiceImpl) UpdateWidget(ctx context.Context, rawProjectID, rawSce
 	widgetID := id.NewID(id.IDWithUUID[scene.Widget](rawWidgetID))
 	updated, err := parseWidget(widgetID, input)
 	if err != nil {
-		return appdto.Widget{}, fmt.Errorf("cannot update widget: %w", invalidInput(err))
+		return appdto.Widget{}, fmt.Errorf("cannot update widget: %w", err)
 	}
 	result, err := s.content.Drafts().Update(ctx, s.content.ScopeOf(projectID), expected, "Update widget "+updated.Name().String(),
 		func(session *draft.Session) error {
@@ -371,27 +371,27 @@ func parseWidgetMoves(moves []appdto.WidgetMove) ([]scene.WidgetMove, error) {
 	return parsed, nil
 }
 
-// parseWidget builds a widget from the client's fields; each error names the
-// field it comes from. The caller marks the error as invalid input.
+// parseWidget builds a widget from the client's fields and marks each error
+// with the field it comes from.
 func parseWidget(widgetID id.ID[scene.Widget], input appdto.WidgetInput) (scene.Widget, error) {
 	if input.TypeID == uuid.Nil {
-		return nil, errors.New("type_id: is required")
+		return nil, invalidInputField("type_id", errors.New("is required"))
 	}
 	name, err := scene.NewWidgetName(input.Name)
 	if err != nil {
-		return nil, fmt.Errorf("name: %w", err)
+		return nil, invalidInputField("name", err)
 	}
 	size, err := library.NewSize(input.Width, input.Height)
 	if err != nil {
-		return nil, fmt.Errorf("size: %w", err)
+		return nil, invalidInputField("size", err)
 	}
 	origin, err := scene.NewOrigin(input.OriginX, input.OriginY)
 	if err != nil {
-		return nil, fmt.Errorf("origin: %w", err)
+		return nil, invalidInputField("origin", err)
 	}
 	portBindings, err := dtoPortBindingsToDomain(input.PortBindings)
 	if err != nil {
-		return nil, fmt.Errorf("port_bindings: %w", err)
+		return nil, invalidInputField("port_bindings", err)
 	}
 	return scene.NewWidget(
 		widgetID, name,

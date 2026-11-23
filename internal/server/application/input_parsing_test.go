@@ -3,6 +3,7 @@ package application_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -136,6 +137,9 @@ func TestWidgetTypeInput_InvalidField_IsInvalidInputOnCreateAndUpdate(t *testing
 		"empty name":         {"name", func(in *appdto.WidgetTypeInput) { in.Name = "" }},
 		"unknown language":   {"script_language", func(in *appdto.WidgetTypeInput) { in.ScriptLanguage = "ruby" }},
 		"zero default width": {"default_width, default_height", func(in *appdto.WidgetTypeInput) { in.DefaultWidth = 0 }},
+		"description too long": {"description", func(in *appdto.WidgetTypeInput) {
+			in.Description = ptr(strings.Repeat("x", 501))
+		}},
 		"bad port name": {"input_ports", func(in *appdto.WidgetTypeInput) {
 			in.InputPorts = []appdto.InputPort{{Name: "not an identifier"}}
 		}},
