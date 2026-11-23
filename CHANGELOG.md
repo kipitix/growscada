@@ -1,5 +1,14 @@
 # growscada [CHANGELOG](https://keepachangelog.com/en/1.1.0/)
 
+## [0.0.144] - 2026-11-23
+
+### Fixed
+
+- **Detail invalid input в Problem Details** (задача 59)
+  - application-слой передаёт REST имя поля и исходное сообщение без внутренних обёрток; это работает для Engineering и Runtime
+  - все ошибки разбора входных данных получают явное поле, включая `description`; формат ответа остаётся `field: сообщение`, контракт API и коды ответов не меняются
+  - тесты: проверка поля `description`; `make build`, `make test`
+
 ## [0.0.143] - 2026-11-23
 
 ### Fixed
