@@ -88,7 +88,7 @@ func (s deviceServiceImpl) FindDeviceByName(ctx context.Context, rawProjectID uu
 	}
 	name, err := device.NewDeviceName(rawName)
 	if err != nil {
-		return appdto.Device{}, fmt.Errorf("cannot find device because of name: %w", invalidInput(err))
+		return appdto.Device{}, fmt.Errorf("cannot find device because of name: %w", invalidInputField("name", err))
 	}
 	found, err := scope.Devices().FindByName(ctx, name)
 	if err != nil {
@@ -194,15 +194,15 @@ type deviceFields struct {
 func parseDeviceInput(input appdto.DeviceInput) (deviceFields, error) {
 	name, err := device.NewDeviceName(input.Name)
 	if err != nil {
-		return deviceFields{}, invalidInput(fmt.Errorf("name: %w", err))
+		return deviceFields{}, invalidInputField("name", err)
 	}
 	protocol, err := device.NewDeviceProtocol(input.Protocol)
 	if err != nil {
-		return deviceFields{}, invalidInput(fmt.Errorf("protocol: %w", err))
+		return deviceFields{}, invalidInputField("protocol", err)
 	}
 	config, err := device.NewDeviceConfig(input.Config)
 	if err != nil {
-		return deviceFields{}, invalidInput(fmt.Errorf("config: %w", err))
+		return deviceFields{}, invalidInputField("config", err)
 	}
 	return deviceFields{name: name, comment: input.Comment, protocol: protocol, config: config}, nil
 }

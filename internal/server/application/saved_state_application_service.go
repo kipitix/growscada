@@ -62,15 +62,15 @@ func NewSavedStateService(aContent ProjectContent, aLibraries LibraryContent, aB
 
 func (s savedStateServiceImpl) Save(ctx context.Context, scope draft.Scope, rawVersion int, rawTitle, rawAuthor string) (appdto.SavedState, error) {
 	if !scope.IsProject() && !scope.IsLibrary() {
-		return appdto.SavedState{}, invalidInput(fmt.Errorf("scope: a project or a library is required"))
+		return appdto.SavedState{}, invalidInputField("scope", fmt.Errorf("a project or a library is required"))
 	}
 	title, err := draft.NewSavedStateTitle(rawTitle)
 	if err != nil {
-		return appdto.SavedState{}, invalidInput(err)
+		return appdto.SavedState{}, invalidInputField("title", err)
 	}
 	author, err := draft.NewAuthor(rawAuthor)
 	if err != nil {
-		return appdto.SavedState{}, invalidInput(err)
+		return appdto.SavedState{}, invalidInputField("author", err)
 	}
 	expected, err := draftVersion(rawVersion)
 	if err != nil {
@@ -201,7 +201,7 @@ func (s savedStateServiceImpl) Rename(ctx context.Context, scope draft.Scope, ra
 	}
 	title, err := draft.NewSavedStateTitle(rawTitle)
 	if err != nil {
-		return appdto.SavedState{}, invalidInput(err)
+		return appdto.SavedState{}, invalidInputField("title", err)
 	}
 	savedState, err := s.content.Drafts().RenameSavedState(ctx, scope, number, title)
 	if err != nil {
@@ -213,7 +213,7 @@ func (s savedStateServiceImpl) Rename(ctx context.Context, scope draft.Scope, ra
 
 func (s savedStateServiceImpl) ProjectFile(ctx context.Context, scope draft.Scope, rawNumber int) (ProjectFileDownload, error) {
 	if !scope.IsProject() {
-		return ProjectFileDownload{}, invalidInput(fmt.Errorf("saved states of a library have no project file"))
+		return ProjectFileDownload{}, invalidInputField("scope", fmt.Errorf("saved states of a library have no project file"))
 	}
 	number, err := savedStateNumber(rawNumber)
 	if err != nil {
@@ -242,7 +242,7 @@ func (s savedStateServiceImpl) ProjectFile(ctx context.Context, scope draft.Scop
 // below 1 is the client's input, not a missing saved state.
 func savedStateNumber(raw int) (int, error) {
 	if raw < 1 {
-		return 0, invalidInput(fmt.Errorf("saved state number must be positive, got %d", raw))
+		return 0, invalidInputField("number", fmt.Errorf("saved state number must be positive, got %d", raw))
 	}
 	return raw, nil
 }

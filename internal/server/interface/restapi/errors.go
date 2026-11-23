@@ -200,6 +200,16 @@ func sendError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	if errors.Is(err, application.ErrInvalidInput) || errors.Is(err, runtimeapp.ErrInvalidInput) {
+		var engineeringInvalid application.InvalidInputError
+		if errors.As(err, &engineeringInvalid) {
+			sendProblem(w, NewBadRequest(invalidInputDetail(engineeringInvalid), r.URL.Path))
+			return
+		}
+		var runtimeInvalid runtimeapp.InvalidInputError
+		if errors.As(err, &runtimeInvalid) {
+			sendProblem(w, NewBadRequest(invalidInputDetail(runtimeInvalid), r.URL.Path))
+			return
+		}
 		sendProblem(w, NewBadRequest(err.Error(), r.URL.Path))
 		return
 	}
@@ -262,6 +272,20 @@ func sendError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	sendInternalError(w, r, err)
+}
+
+func invalidInputDetail(err interface{ Error() string }) string {
+	switch e := err.(type) {
+	case application.InvalidInputError:
+		if e.Field != "" {
+			return e.Field + ": " + e.Error()
+		}
+	case runtimeapp.InvalidInputError:
+		if e.Field != "" {
+			return e.Field + ": " + e.Error()
+		}
+	}
+	return err.Error()
 }
 
 // notFoundInPath returns the ID of m's resource if err, a not-found of that

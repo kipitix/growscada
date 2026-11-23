@@ -72,7 +72,7 @@ func NewDeploymentService(someDeployments DeploymentRepository, publish func(eve
 
 func (s deploymentServiceImpl) DeploySavedState(ctx context.Context, rawProjectID uuid.UUID, savedStateNumber int, file projectv0.ProjectFile) (Deployment, error) {
 	if savedStateNumber < 1 {
-		return Deployment{}, invalidInput(fmt.Errorf("saved state number must be positive, got %d", savedStateNumber))
+		return Deployment{}, invalidInputField("saved_state", fmt.Errorf("saved state number must be positive, got %d", savedStateNumber))
 	}
 	deployment, err := s.deployContent(ctx, rawProjectID, file, &savedStateNumber, DeploymentCauseDeploy)
 	if err != nil {
@@ -96,7 +96,7 @@ func (s deploymentServiceImpl) DeployFile(ctx context.Context, rawProjectID uuid
 func (s deploymentServiceImpl) deployContent(ctx context.Context, rawProjectID uuid.UUID, file projectv0.ProjectFile,
 	savedStateNumber *int, cause DeploymentCause) (Deployment, error) {
 	if file.ProjectID != rawProjectID {
-		return Deployment{}, invalidInput(fmt.Errorf("cannot deploy a document of project %s to project %s", file.ProjectID, rawProjectID))
+		return Deployment{}, invalidInputField("project_id", fmt.Errorf("cannot deploy a document of project %s to project %s", file.ProjectID, rawProjectID))
 	}
 	deployment, err := s.deployments.CreateDeployment(ctx, rawProjectID, file, cause, savedStateNumber, s.now())
 	if err != nil {

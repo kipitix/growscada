@@ -160,7 +160,7 @@ func (s libraryServiceImpl) FindLibraryByID(ctx context.Context, rawID uuid.UUID
 func (s libraryServiceImpl) FindLibraryByName(ctx context.Context, rawName string) (appdto.Library, error) {
 	name, err := library.NewLibraryName(rawName)
 	if err != nil {
-		return appdto.Library{}, fmt.Errorf("cannot find library because of name: %w", invalidInput(err))
+		return appdto.Library{}, fmt.Errorf("cannot find library because of name: %w", invalidInputField("name", err))
 	}
 	found, err := s.libraries.FindByName(ctx, s.organization, name)
 	if err != nil {
@@ -172,7 +172,7 @@ func (s libraryServiceImpl) FindLibraryByName(ctx context.Context, rawName strin
 func (s libraryServiceImpl) CreateLibrary(ctx context.Context, input appdto.LibraryInput) (appdto.Library, error) {
 	name, err := library.NewLibraryName(input.Name)
 	if err != nil {
-		return appdto.Library{}, fmt.Errorf("cannot create library: name: %w", invalidInput(err))
+		return appdto.Library{}, fmt.Errorf("cannot create library: %w", invalidInputField("name", err))
 	}
 	desc, err := descriptionOf(input.Description, description.Description{})
 	if err != nil {
@@ -203,7 +203,7 @@ func (s libraryServiceImpl) UpdateLibrary(ctx context.Context, rawID uuid.UUID, 
 	}
 	name, err := library.NewLibraryName(input.Name)
 	if err != nil {
-		return appdto.Library{}, fmt.Errorf("cannot update library: name: %w", invalidInput(err))
+		return appdto.Library{}, fmt.Errorf("cannot update library: %w", invalidInputField("name", err))
 	}
 	desc, err := descriptionOf(input.Description, found.Description())
 	if err != nil {
@@ -225,7 +225,7 @@ func (s libraryServiceImpl) UpdateLibrary(ctx context.Context, rawID uuid.UUID, 
 func libraryVersion(raw int) (version.Version[library.Library], error) {
 	expected, err := version.New(version.WithNumber[library.Library](raw))
 	if err != nil {
-		return expected, invalidInput(fmt.Errorf("version: %w", err))
+		return expected, invalidInputField("version", err)
 	}
 	return expected, nil
 }

@@ -3,7 +3,6 @@ package application_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -22,8 +21,12 @@ func assertInvalidField(t *testing.T, err error, field string) {
 	if !errors.Is(err, application.ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput, got: %v", err)
 	}
-	if !strings.Contains(err.Error(), field+":") {
-		t.Errorf("expected the message to name %q, got: %v", field, err)
+	var invalid application.InvalidInputError
+	if !errors.As(err, &invalid) {
+		t.Fatalf("expected InvalidInputError, got: %v", err)
+	}
+	if invalid.Field != field {
+		t.Errorf("expected field %q, got %q", field, invalid.Field)
 	}
 }
 

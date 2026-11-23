@@ -14,7 +14,7 @@ func descriptionOf(stated *string, current description.Description) (description
 	}
 	desc, err := description.New(*stated)
 	if err != nil {
-		return description.Description{}, invalidInput(err)
+		return description.Description{}, invalidInputField("description", err)
 	}
 	return desc, nil
 }

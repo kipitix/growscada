@@ -100,7 +100,7 @@ func (s widgetTypeServiceImpl) CreateWidgetType(ctx context.Context, rawLibraryI
 	newID := repo.NextID()
 	newWt, err := library.CreateWidgetType(newID, libraryID, def.name, def.description, def.html, def.script, def.lang, def.defaultSize, def.inputPorts)
 	if err != nil {
-		return appdto.WidgetType{}, fmt.Errorf("cannot create widget type: %w", invalidInput(err))
+		return appdto.WidgetType{}, fmt.Errorf("cannot create widget type: %w", invalidInputField("input_ports", err))
 	}
 
 	result, err := s.content.Drafts().Update(ctx, s.content.ScopeOf(libraryID), expected,
@@ -146,7 +146,7 @@ func (s widgetTypeServiceImpl) UpdateWidgetType(ctx context.Context, rawLibraryI
 			return err
 		})
 	if errors.Is(err, library.ErrInvalidWidgetType) {
-		return appdto.WidgetType{}, fmt.Errorf("cannot update widget type: %w", invalidInput(err))
+		return appdto.WidgetType{}, fmt.Errorf("cannot update widget type: %w", invalidInputField("input_ports", err))
 	}
 	if err != nil {
 		return appdto.WidgetType{}, fmt.Errorf("cannot update widget type: %w", err)

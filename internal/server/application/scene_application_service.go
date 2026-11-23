@@ -75,7 +75,7 @@ func widgetChangeError(err error) error {
 	if errors.Is(err, scene.ErrPortNotDeclared) ||
 		errors.Is(err, scene.ErrBoundTagNotFound) ||
 		errors.Is(err, scene.ErrPortTypeMismatch) {
-		return fmt.Errorf("port_bindings: %w", invalidInput(err))
+		return fmt.Errorf("port_bindings: %w", invalidInputField("port_bindings", err))
 	}
 	return err
 }
@@ -86,7 +86,7 @@ func widgetChangeError(err error) error {
 // (ADR 0012).
 func widgetSaveError(err error) error {
 	if errors.Is(err, library.ErrWidgetTypeNotFound) {
-		return fmt.Errorf("cannot save scene: type_id: %w", invalidInput(err))
+		return fmt.Errorf("cannot save scene: %w", invalidInputField("type_id", err))
 	}
 	return fmt.Errorf("cannot save scene: %w", err)
 }
@@ -330,7 +330,7 @@ func (s sceneServiceImpl) MoveWidgets(ctx context.Context, rawProjectID, rawScen
 	}
 	domainMoves, err := parseWidgetMoves(moves)
 	if err != nil {
-		return 0, fmt.Errorf("cannot move widgets: %w", invalidInput(err))
+		return 0, fmt.Errorf("cannot move widgets: %w", invalidInputField("position", err))
 	}
 	sceneID := id.NewID(id.IDWithUUID[scene.Scene](rawSceneID))
 	result, err := s.content.Drafts().Update(ctx, s.content.ScopeOf(projectID), expected,
@@ -341,7 +341,7 @@ func (s sceneServiceImpl) MoveWidgets(ctx context.Context, rawProjectID, rawScen
 		})
 	if err != nil {
 		if errors.Is(err, scene.ErrWidgetMovedTwice) {
-			return 0, fmt.Errorf("cannot move widgets: %w", invalidInput(err))
+			return 0, fmt.Errorf("cannot move widgets: %w", invalidInputField("position", err))
 		}
 		return 0, widgetSaveError(err)
 	}

@@ -110,7 +110,7 @@ func (s operationStateServiceImpl) Get(ctx context.Context, projectID uuid.UUID)
 
 func (s operationStateServiceImpl) GetAt(ctx context.Context, projectID uuid.UUID, at int64) (OperationState, error) {
 	if at < 0 {
-		return OperationState{}, invalidInput(fmt.Errorf("operation position %d is negative", at))
+		return OperationState{}, invalidInputField("at", fmt.Errorf("operation position %d is negative", at))
 	}
 	position, err := s.journal.Position(ctx, projectID)
 	if err != nil {

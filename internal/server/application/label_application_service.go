@@ -83,11 +83,11 @@ func (s labelServiceImpl) List(ctx context.Context) ([]appdto.Label, error) {
 func (s labelServiceImpl) Create(ctx context.Context, rawName, rawColor string) (appdto.Label, error) {
 	name, err := label.NewName(rawName)
 	if err != nil {
-		return appdto.Label{}, fmt.Errorf("cannot create label: name: %w", invalidInput(err))
+		return appdto.Label{}, fmt.Errorf("cannot create label: %w", invalidInputField("name", err))
 	}
 	color, err := label.NewColor(rawColor)
 	if err != nil {
-		return appdto.Label{}, fmt.Errorf("cannot create label: color: %w", invalidInput(err))
+		return appdto.Label{}, fmt.Errorf("cannot create label: %w", invalidInputField("color", err))
 	}
 	created, err := s.repository.Create(ctx,
 		label.CreateLabel(s.repository.NextID(), s.organization, name, color, s.now()))
@@ -106,19 +106,19 @@ func (s labelServiceImpl) Update(ctx context.Context, rawID uuid.UUID, rawName, 
 	if rawName != nil && *rawName != found.Name().String() {
 		name, err := label.NewName(*rawName)
 		if err != nil {
-			return appdto.Label{}, fmt.Errorf("cannot update label: name: %w", invalidInput(err))
+			return appdto.Label{}, fmt.Errorf("cannot update label: %w", invalidInputField("name", err))
 		}
 		if changed, err = changed.Rename(name); err != nil {
-			return appdto.Label{}, fmt.Errorf("cannot update label: name: %w", invalidInput(err))
+			return appdto.Label{}, fmt.Errorf("cannot update label: %w", invalidInputField("name", err))
 		}
 	}
 	if rawColor != nil && *rawColor != found.Color().String() {
 		color, err := label.NewColor(*rawColor)
 		if err != nil {
-			return appdto.Label{}, fmt.Errorf("cannot update label: color: %w", invalidInput(err))
+			return appdto.Label{}, fmt.Errorf("cannot update label: %w", invalidInputField("color", err))
 		}
 		if changed, err = changed.Recolor(color); err != nil {
-			return appdto.Label{}, fmt.Errorf("cannot update label: color: %w", invalidInput(err))
+			return appdto.Label{}, fmt.Errorf("cannot update label: %w", invalidInputField("color", err))
 		}
 	}
 	if changed == found {
@@ -153,7 +153,7 @@ func (s labelServiceImpl) Assign(ctx context.Context, scope draft.Scope, rawNumb
 	}
 	assigned, err := found.Assign(savedState.ID(), scope, number, s.now())
 	if err != nil {
-		return nil, fmt.Errorf("cannot assign label: %w", invalidInput(err))
+		return nil, fmt.Errorf("cannot assign label: %w", invalidInputField("saved_state", err))
 	}
 	if len(assigned.PendingEvents()) > 0 {
 		if _, err := s.repository.Assign(ctx, assigned, savedState.ID()); err != nil {
@@ -174,7 +174,7 @@ func (s labelServiceImpl) Unassign(ctx context.Context, scope draft.Scope, rawNu
 	}
 	unassigned, err := found.Unassign(savedState.ID())
 	if err != nil {
-		return nil, fmt.Errorf("cannot unassign label: %w", invalidInput(err))
+		return nil, fmt.Errorf("cannot unassign label: %w", invalidInputField("saved_state", err))
 	}
 	if len(unassigned.PendingEvents()) > 0 {
 		if _, err := s.repository.Unassign(ctx, unassigned, savedState.ID()); err != nil {
@@ -207,7 +207,7 @@ func (s labelServiceImpl) labelsOfSavedState(ctx context.Context, scope draft.Sc
 // live.
 func (s labelServiceImpl) savedStateOf(ctx context.Context, scope draft.Scope, rawNumber int) (int, draft.SavedState, error) {
 	if !scope.IsProject() && !scope.IsLibrary() {
-		return 0, nil, invalidInput(fmt.Errorf("scope: a project or a library is required"))
+		return 0, nil, invalidInputField("scope", fmt.Errorf("a project or a library is required"))
 	}
 	number, err := savedStateNumber(rawNumber)
 	if err != nil {

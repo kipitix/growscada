@@ -59,10 +59,10 @@ func NewJournalService(journal JournalRepository) JournalService {
 
 func (s journalServiceImpl) Read(ctx context.Context, projectID uuid.UUID, from int64, limit int) ([]recordv0.Entry, error) {
 	if from < 0 {
-		return nil, invalidInput(fmt.Errorf("journal position %d is negative", from))
+		return nil, invalidInputField("from", fmt.Errorf("journal position %d is negative", from))
 	}
 	if limit <= 0 || limit > JournalMaxPageSize {
-		return nil, invalidInput(fmt.Errorf("journal page size %d is not between 1 and %d", limit, JournalMaxPageSize))
+		return nil, invalidInputField("limit", fmt.Errorf("journal page size %d is not between 1 and %d", limit, JournalMaxPageSize))
 	}
 	entries, err := s.journal.FindAfter(ctx, projectID, from, limit)
 	if err != nil {

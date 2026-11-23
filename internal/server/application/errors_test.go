@@ -57,8 +57,20 @@ func TestErrInvalidInput_KeepsMessageAndCause(t *testing.T) {
 
 	_, err := svc.CreateTag(context.Background(), mainProject, appdto.CreateTagInput{Version: draftVersionOf(t, mainProject), Name: "t", Type: "bogus"})
 
-	want := `cannot create tag because of type: unknown tag type: "bogus"`
-	if err == nil || err.Error() != want {
-		t.Errorf("message: expected %q, got: %v", want, err)
+	if err == nil {
+		t.Fatal("expected invalid input")
+	}
+	var invalid application.InvalidInputError
+	if !errors.As(err, &invalid) {
+		t.Fatalf("expected InvalidInputError, got: %v", err)
+	}
+	if invalid.Field != "type" {
+		t.Errorf("field: expected %q, got %q", "type", invalid.Field)
+	}
+	if invalid.Error() != `unknown tag type: "bogus"` {
+		t.Errorf("message: expected %q, got: %v", `unknown tag type: "bogus"`, invalid.Error())
+	}
+	if errors.Unwrap(invalid) == nil {
+		t.Error("cause: expected the original domain error")
 	}
 }

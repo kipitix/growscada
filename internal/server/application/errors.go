@@ -3,6 +3,7 @@ package application
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // ErrInvalidInput matches (errors.Is) an error caused by the caller's input:
@@ -12,20 +13,45 @@ import (
 // and a stored value they reject is a server fault, not invalid input.
 var ErrInvalidInput = errors.New("invalid input")
 
-// invalidInputError marks err as invalid input without changing its message.
-type invalidInputError struct {
-	err error
+// InvalidInputError marks an error as invalid input and names the request
+// field that caused it. Field is empty for input errors that have no single
+// corresponding field.
+type InvalidInputError struct {
+	Field string
+	err   error
 }
 
-func (e invalidInputError) Error() string { return e.err.Error() }
+func (e InvalidInputError) Error() string {
+	message := e.err.Error()
+	if e.Field != "" {
+		prefix := e.Field + ": "
+		if strings.HasPrefix(message, prefix) {
+			return strings.TrimPrefix(message, prefix)
+		}
+	}
+	return message
+}
 
-func (e invalidInputError) Unwrap() error { return e.err }
+func (e InvalidInputError) Unwrap() error { return e.err }
 
-func (e invalidInputError) Is(target error) bool { return target == ErrInvalidInput }
+func (e InvalidInputError) Is(target error) bool { return target == ErrInvalidInput }
 
 // invalidInput marks err as caused by the caller's input (see ErrInvalidInput).
 func invalidInput(err error) error {
-	return invalidInputError{err: err}
+	field, _ := splitInvalidInput(err.Error())
+	return InvalidInputError{Field: field, err: err}
+}
+
+func invalidInputField(field string, err error) error {
+	return InvalidInputError{Field: field, err: err}
+}
+
+func splitInvalidInput(message string) (string, string) {
+	field, detail, ok := strings.Cut(message, ": ")
+	if !ok {
+		return "", message
+	}
+	return field, detail
 }
 
 // ErrRaceLost matches (errors.Is) the error of an operation that states no

@@ -144,7 +144,7 @@ func (t tagServiceImpl) FindTagByName(ctx context.Context, rawProjectID uuid.UUI
 	}
 	tagName, err := tag.NewTagName(rawName)
 	if err != nil {
-		return appdto.Tag{}, fmt.Errorf("cannot find tag because of name: %w", invalidInput(err))
+		return appdto.Tag{}, fmt.Errorf("cannot find tag because of name: %w", invalidInputField("name", err))
 	}
 
 	foundTag, err := repo.FindByName(ctx, tagName)
@@ -164,7 +164,7 @@ func (t tagServiceImpl) FindTagByName(ctx context.Context, rawProjectID uuid.UUI
 func (t tagServiceImpl) FindTagsByNamePattern(ctx context.Context, rawProjectID uuid.UUID, pattern string) ([]appdto.Tag, error) {
 	matcher, err := tag.NewTagNamePattern(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("cannot find tags because of name pattern: %w", invalidInput(err))
+		return nil, fmt.Errorf("cannot find tags because of name pattern: %w", invalidInputField("name_pattern", err))
 	}
 	return t.findTagsMatching(ctx, rawProjectID, matcher)
 }
@@ -175,7 +175,7 @@ func (t tagServiceImpl) FindTagsByNamePattern(ctx context.Context, rawProjectID 
 func (t tagServiceImpl) FindTagsByNameRegex(ctx context.Context, rawProjectID uuid.UUID, expr string) ([]appdto.Tag, error) {
 	matcher, err := tag.NewTagNameRegex(expr)
 	if err != nil {
-		return nil, fmt.Errorf("cannot find tags because of name regex: %w", invalidInput(err))
+		return nil, fmt.Errorf("cannot find tags because of name regex: %w", invalidInputField("name_regex", err))
 	}
 	return t.findTagsMatching(ctx, rawProjectID, matcher)
 }
@@ -314,17 +314,17 @@ func parseTagDefinition(rawName, rawDescription, rawType string, supplierDeviceI
 	name, err := tag.NewTagName(rawName)
 	if err != nil {
 		return tag.TagName{}, tag.TagDescription{}, tag.TagType{}, tag.Supplier{},
-			invalidInput(fmt.Errorf("name: %w", err))
+			invalidInputField("name", err)
 	}
 	description, err := tag.NewTagDescription(rawDescription)
 	if err != nil {
 		return tag.TagName{}, tag.TagDescription{}, tag.TagType{}, tag.Supplier{},
-			invalidInput(fmt.Errorf("description: %w", err))
+			invalidInputField("description", err)
 	}
 	tagType, err := tag.NewTagType(rawType)
 	if err != nil {
 		return tag.TagName{}, tag.TagDescription{}, tag.TagType{}, tag.Supplier{},
-			invalidInput(fmt.Errorf("type: %w", err))
+			invalidInputField("type", err)
 	}
 	supplier := tag.NoSupplier()
 	if supplierDeviceID != nil {
@@ -338,7 +338,7 @@ func parseTagDefinition(rawName, rawDescription, rawType string, supplierDeviceI
 func draftVersion(raw int) (version.Version[draft.Draft], error) {
 	expected, err := version.New(version.WithNumber[draft.Draft](raw))
 	if err != nil {
-		return expected, invalidInput(fmt.Errorf("version: %w", err))
+		return expected, invalidInputField("version", err)
 	}
 	return expected, nil
 }

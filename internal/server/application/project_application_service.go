@@ -72,7 +72,7 @@ func (s projectServiceImpl) FindProjectByID(ctx context.Context, rawID uuid.UUID
 func (s projectServiceImpl) FindProjectByName(ctx context.Context, rawName string) (appdto.Project, error) {
 	name, err := project.NewProjectName(rawName)
 	if err != nil {
-		return appdto.Project{}, fmt.Errorf("cannot find project because of name: %w", invalidInput(err))
+		return appdto.Project{}, fmt.Errorf("cannot find project because of name: %w", invalidInputField("name", err))
 	}
 	found, err := s.repository.FindByName(ctx, s.organization, name)
 	if err != nil {
@@ -84,7 +84,7 @@ func (s projectServiceImpl) FindProjectByName(ctx context.Context, rawName strin
 func (s projectServiceImpl) CreateProject(ctx context.Context, input appdto.ProjectInput) (appdto.Project, error) {
 	name, err := project.NewProjectName(input.Name)
 	if err != nil {
-		return appdto.Project{}, fmt.Errorf("cannot create project: name: %w", invalidInput(err))
+		return appdto.Project{}, fmt.Errorf("cannot create project: %w", invalidInputField("name", err))
 	}
 	desc, err := descriptionOf(input.Description, description.Description{})
 	if err != nil {
@@ -108,7 +108,7 @@ func (s projectServiceImpl) UpdateProject(ctx context.Context, rawID uuid.UUID, 
 	// A negative version is no version at all: the client's input, not a conflict.
 	expected, err := version.New(version.WithNumber[project.Project](rawExpectedVersion))
 	if err != nil {
-		return appdto.Project{}, invalidInput(fmt.Errorf("version: %w", err))
+		return appdto.Project{}, invalidInputField("version", err)
 	}
 	// A stale write is a conflict whatever it sends.
 	if err := found.CheckVersion(expected); err != nil {
@@ -116,7 +116,7 @@ func (s projectServiceImpl) UpdateProject(ctx context.Context, rawID uuid.UUID, 
 	}
 	name, err := project.NewProjectName(input.Name)
 	if err != nil {
-		return appdto.Project{}, fmt.Errorf("cannot update project: name: %w", invalidInput(err))
+		return appdto.Project{}, fmt.Errorf("cannot update project: %w", invalidInputField("name", err))
 	}
 	desc, err := descriptionOf(input.Description, found.Description())
 	if err != nil {

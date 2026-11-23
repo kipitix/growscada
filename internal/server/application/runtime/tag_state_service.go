@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -28,16 +29,31 @@ import (
 // Engineering node's.
 var ErrInvalidInput = errors.New("invalid input")
 
-type invalidInputError struct {
-	err error
+// InvalidInputError marks an error as invalid input and names its request
+// field. Field is empty when the error has no single field.
+type InvalidInputError struct {
+	Field string
+	err   error
 }
 
-func (e invalidInputError) Error() string        { return e.err.Error() }
-func (e invalidInputError) Unwrap() error        { return e.err }
-func (e invalidInputError) Is(target error) bool { return target == ErrInvalidInput }
+func (e InvalidInputError) Error() string {
+	if e.Field != "" {
+		prefix := e.Field + ": "
+		if strings.HasPrefix(e.err.Error(), prefix) {
+			return strings.TrimPrefix(e.err.Error(), prefix)
+		}
+	}
+	return e.err.Error()
+}
+func (e InvalidInputError) Unwrap() error        { return e.err }
+func (e InvalidInputError) Is(target error) bool { return target == ErrInvalidInput }
 
 func invalidInput(err error) error {
-	return invalidInputError{err: err}
+	return InvalidInputError{err: err}
+}
+
+func invalidInputField(field string, err error) error {
+	return InvalidInputError{Field: field, err: err}
 }
 
 // TagState is a Tag's state with its definition's copy. Seq 0: written by no
@@ -115,7 +131,7 @@ func (s tagStateServiceImpl) SetTagValue(ctx context.Context, rawProjectID uuid.
 	tagID := tagIDOf(input.TagID)
 	quality, err := tag.NewTagQuality(input.Quality)
 	if err != nil {
-		return TagState{}, fmt.Errorf("cannot parse quality: %w", invalidInput(err))
+		return TagState{}, fmt.Errorf("cannot parse quality: %w", invalidInputField("quality", err))
 	}
 
 	current, err := s.states.FindInLiveProject(ctx, projectID, tagID, s.organization)
@@ -132,7 +148,7 @@ func (s tagStateServiceImpl) SetTagValue(ctx context.Context, rawProjectID uuid.
 	// fails only when the caller's value does not fit it.
 	written, err := current.Write(input.Value, quality)
 	if err != nil {
-		return TagState{}, fmt.Errorf("cannot set tag value: %w", invalidInput(err))
+		return TagState{}, fmt.Errorf("cannot set tag value: %w", invalidInputField("value", err))
 	}
 	// Apart from the caller's cancellation: a write cancelled after its
 	// UPDATE committed would store the state and publish no tag_updated.

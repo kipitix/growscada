@@ -103,7 +103,7 @@ func (s environmentServiceImpl) FindEnvironmentByName(ctx context.Context, rawPr
 	}
 	name, err := device.NewEnvironmentName(rawName)
 	if err != nil {
-		return appdto.Environment{}, fmt.Errorf("cannot find environment because of name: %w", invalidInput(err))
+		return appdto.Environment{}, fmt.Errorf("cannot find environment because of name: %w", invalidInputField("name", err))
 	}
 	found, err := scope.Environments().FindByName(ctx, name)
 	if err != nil {
@@ -127,7 +127,7 @@ func (s environmentServiceImpl) CreateEnvironment(ctx context.Context, rawProjec
 	}
 	name, err := device.NewEnvironmentName(input.Name)
 	if err != nil {
-		return appdto.Environment{}, fmt.Errorf("cannot create environment: name: %w", invalidInput(err))
+		return appdto.Environment{}, fmt.Errorf("cannot create environment: %w", invalidInputField("name", err))
 	}
 	created, err := device.CreateEnvironment(id.NewID[device.Environment](), projectID, name, input.Comment)
 	if err != nil {
@@ -155,7 +155,7 @@ func (s environmentServiceImpl) UpdateEnvironment(ctx context.Context, rawProjec
 	}
 	name, err := device.NewEnvironmentName(input.Name)
 	if err != nil {
-		return appdto.Environment{}, fmt.Errorf("cannot update environment: name: %w", invalidInput(err))
+		return appdto.Environment{}, fmt.Errorf("cannot update environment: %w", invalidInputField("name", err))
 	}
 	environmentID := id.NewID(id.IDWithUUID[device.Environment](rawEnvironmentID))
 	var updated device.Environment
@@ -228,7 +228,7 @@ func (s environmentServiceImpl) PutEnvironmentDevice(ctx context.Context, rawPro
 		func(session *draft.Session) error {
 			params, err := device.NewEnvironmentDeviceParams(input.Params)
 			if err != nil {
-				return invalidInput(fmt.Errorf("params: %w", err))
+				return invalidInputField("params", err)
 			}
 			saved, added, err = session.PutEnvironmentDevice(ctx, environmentID, deviceID, params)
 			return err
