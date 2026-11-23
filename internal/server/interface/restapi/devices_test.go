@@ -55,7 +55,7 @@ func serveAs(router servingRouter, method, path string, body any, authorization 
 	return rec
 }
 
-var testDeviceConfig = apiv0.JSONObject(`{"patterns":[{"tag":"speed","kind":"sine"}]}`)
+var testDeviceConfig = apiv0.JSONObject(`{}`)
 
 // createDeviceRest creates a Device through the API.
 func createDeviceRest(t *testing.T, router servingRouter, name string) apiv0.CreateDeviceResponse {
@@ -152,7 +152,7 @@ func TestDevices_CRUD(t *testing.T) {
 
 	rec = serve(router, http.MethodPut, path, apiv0.UpdateDeviceRequest{
 		Name: "sim-renamed", Comment: "the simulator", Protocol: "simulation",
-		Config: apiv0.JSONObject(`{"patterns":[]}`), Version: created.Version,
+		Config: apiv0.JSONObject(`{}`), Version: created.Version,
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT device: %d %s", rec.Code, rec.Body)

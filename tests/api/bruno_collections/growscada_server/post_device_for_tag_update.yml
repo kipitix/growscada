@@ -13,7 +13,7 @@ http:
         "name": "tag-supplier",
         "comment": "the Device the tag update below names",
         "protocol": "simulation",
-        "config": {"patterns": []},
+        "config": {},
         "version": {{TAG_UPDATE_DRAFT_VERSION}}
       }
   auth: inherit

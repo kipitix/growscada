@@ -29,7 +29,7 @@ func TestFindConfig_ReadsTheRunningDeploymentsCopies(t *testing.T) {
 	supplied, alsoSupplied, foreign := uuid.New(), uuid.New(), uuid.New()
 	file := documentOf(projectID,
 		withDevices(
-			projectv0.Device{ID: deviceID, Name: "sim", Protocol: "simulation", Config: projectv0.JSONObject(`{"patterns":[]}`)},
+			projectv0.Device{ID: deviceID, Name: "sim", Protocol: "simulation", Config: projectv0.JSONObject(`{}`)},
 			projectv0.Device{ID: otherDeviceID, Name: "sim-2", Protocol: "simulation"},
 		),
 		withEnvironments(projectv0.Environment{ID: environmentID, Name: "bench"}),
@@ -53,7 +53,7 @@ func TestFindConfig_ReadsTheRunningDeploymentsCopies(t *testing.T) {
 	if config.Device.ID != deviceID || config.Device.Name != "sim" || config.Device.Protocol != "simulation" {
 		t.Errorf("config.Device = %+v", config.Device)
 	}
-	if !sameJSON(t, config.Device.Config, `{"patterns":[]}`) {
+	if !sameJSON(t, config.Device.Config, `{}`) {
 		t.Errorf("config.Device.Config = %s", config.Device.Config)
 	}
 	if config.Environment.ID != environmentID || config.Environment.Name != "bench" {

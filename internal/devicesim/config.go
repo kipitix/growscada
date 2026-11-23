@@ -2,6 +2,7 @@ package devicesim
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -46,10 +47,52 @@ type Config struct {
 // TagConfig is one simulated tag.
 type TagConfig struct {
 	// Tag is the tag's name, unique in the project.
-	Tag      string             `yaml:"tag"`
-	Interval *Duration          `yaml:"interval"`
-	Quality  devicelink.Quality `yaml:"quality"`
-	Pattern  PatternSpec        `yaml:"pattern"`
+	Tag      string             `yaml:"tag" json:"tag"`
+	Interval *Duration          `yaml:"interval" json:"interval,omitempty"`
+	Quality  devicelink.Quality `yaml:"quality" json:"-"`
+	Pattern  PatternSpec        `yaml:"pattern" json:"pattern"`
+}
+
+// ParseDeviceConfig parses the protocol configuration delivered by the
+// Runtime node. Quality is deliberately absent: it belongs to the Gateway's
+// local policy, not to the simulation protocol.
+func ParseDeviceConfig(raw []byte) ([]TagConfig, error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		raw = []byte("{}")
+	}
+	var document struct {
+		Tags []TagConfig `json:"tags"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&document); err != nil {
+		return nil, fmt.Errorf("cannot decode simulation device config: %w", err)
+	}
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return nil, errors.New("cannot decode simulation device config: trailing data")
+		}
+		return nil, fmt.Errorf("cannot decode simulation device config: %w", err)
+	}
+	seen := make(map[string]struct{}, len(document.Tags))
+	for i := range document.Tags {
+		tag := &document.Tags[i]
+		if tag.Tag == "" {
+			return nil, fmt.Errorf("tags[%d]: tag is required", i)
+		}
+		if _, ok := seen[tag.Tag]; ok {
+			return nil, fmt.Errorf("tags[%d]: tag %q is listed twice", i, tag.Tag)
+		}
+		seen[tag.Tag] = struct{}{}
+		if tag.Interval != nil && tag.Interval.D <= 0 {
+			return nil, fmt.Errorf("tag %q: interval must be positive", tag.Tag)
+		}
+		if err := tag.Pattern.Validate(); err != nil {
+			return nil, fmt.Errorf("tag %q: %w", tag.Tag, err)
+		}
+	}
+	return document.Tags, nil
 }
 
 // ReadConfig parses and validates a config; unknown fields are errors.

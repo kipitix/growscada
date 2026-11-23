@@ -215,6 +215,17 @@ type warning struct {
 
 // applyConfigurationLocked does applyConfiguration's work; d.mu held.
 func (d *Device) applyConfigurationLocked(cfg apiv0.DeviceConfigResponse, strict bool) ([]warning, error) {
+	protocolTags, err := ParseDeviceConfig([]byte(cfg.Device.Config))
+	if err != nil {
+		if strict {
+			return nil, fmt.Errorf("%w: %w", ErrConfig, err)
+		}
+		return []warning{{"device configuration is invalid, keeping the previous one", []any{"error", err}}}, nil
+	}
+	protocolByName := make(map[string]TagConfig, len(protocolTags))
+	for _, configured := range protocolTags {
+		protocolByName[configured.Tag] = configured
+	}
 	supplied := make(map[string]apiv0.DeviceConfigTagResponse, len(cfg.Tags))
 	for _, tag := range cfg.Tags {
 		supplied[tag.Name] = tag
@@ -261,6 +272,12 @@ func (d *Device) applyConfigurationLocked(cfg apiv0.DeviceConfigResponse, strict
 			continue
 		}
 		t.tag = devicelink.Tag{ID: definition.ID, Name: name, Type: tagType}
+		if configured, ok := protocolByName[name]; ok {
+			if configured.Interval != nil {
+				t.interval = configured.Interval.D
+			}
+			t.pattern = configured.Pattern
+		}
 		// The tag's identity or type changed: build its generator for the new
 		// type. A pattern that does not fit it leaves the tag without a
 		// generator, so the next reload tries again and the tag stays lost

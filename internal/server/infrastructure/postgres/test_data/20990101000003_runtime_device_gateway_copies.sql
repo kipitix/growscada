@@ -15,7 +15,7 @@ INSERT INTO runtime.devices (id, project_id, name, comment, protocol, config, ve
      'sim',
      'the seeded Device Gateway fixture',
      'simulation',
-     '{"patterns":[]}',
+     '{}',
      1),
     ('e0000000-0000-4000-8000-000000000002',
      'b0000000-0000-4000-8000-000000000001',

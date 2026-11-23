@@ -12,7 +12,7 @@ http:
         "name": "sim-extra",
         "comment": "created by the Bruno collection",
         "protocol": "simulation",
-        "config": {"patterns": []},
+        "config": {},
         "version": 11
       }
   auth: inherit

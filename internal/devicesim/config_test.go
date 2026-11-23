@@ -2,12 +2,30 @@ package devicesim
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/kipitix/growscada/internal/devicelink"
 )
+
+func TestParseDeviceConfig_Fixture(t *testing.T) {
+	_, file, _, _ := runtime.Caller(0)
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", "testdata", "simulation_device_config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tags, err := ParseDeviceConfig(raw)
+	if err != nil {
+		t.Fatalf("ParseDeviceConfig: %v", err)
+	}
+	if len(tags) != 5 || tags[0].Tag != "sim.constant" || tags[2].Pattern.Kind != KindSine {
+		t.Fatalf("fixture parsed as %+v", tags)
+	}
+}
 
 func TestReadConfig_FillsDefaults(t *testing.T) {
 	cfg, err := ReadConfig(strings.NewReader(`
