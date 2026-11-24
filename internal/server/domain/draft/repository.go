@@ -28,6 +28,10 @@ type Repository interface {
 	// either.
 	Read(ctx context.Context, scope Scope) (Draft, bool, error)
 
+	// ReadMany reads the existing Draft rows of scopes in one operation. Scopes
+	// without a row are absent from the result.
+	ReadMany(ctx context.Context, scopes []Scope) (map[Scope]Draft, error)
+
 	// Update runs one write of the Draft's content: it locks the Draft's row,
 	// checks expected — a stale Version is ErrDraftConflict — runs change,
 	// writes the rows its snapshots name, its events and one DraftChange

@@ -29,10 +29,11 @@ type LibraryResponse struct {
 
 // LibraryListResponse is the cheap representation used by GET /libraries.
 type LibraryListResponse struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Version     int       `json:"version"`
+	ID                uuid.UUID `json:"id"`
+	Name              string    `json:"name"`
+	Description       string    `json:"description"`
+	Version           int       `json:"version"`
+	HasUnsavedChanges bool      `json:"has_unsaved_changes"`
 }
 
 // GetLibrariesResponse is the HTTP DTO for a list of libraries.

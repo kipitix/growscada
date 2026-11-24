@@ -26,10 +26,11 @@ type Library struct {
 }
 
 type LibraryList struct {
-	ID          uuid.UUID
-	Name        string
-	Description string
-	Version     int
+	ID                uuid.UUID
+	Name              string
+	Description       string
+	Version           int
+	HasUnsavedChanges bool
 }
 
 // LibraryInput holds the fields of a library a client creates or updates.

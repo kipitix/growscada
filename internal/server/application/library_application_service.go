@@ -113,6 +113,7 @@ func (s libraryServiceImpl) describe(ctx context.Context, l library.Library) (ap
 // describeAll is describe of every library of list: its last saved state and
 // whether its Draft moved since it (task 74).
 func (s libraryServiceImpl) describeAll(list []library.Library) []appdto.LibraryList {
+	// Kept as a pure mapper; FindAllLibraries attaches the batch-read state.
 	result := make([]appdto.LibraryList, len(list))
 	for i, l := range list {
 		result[i] = appdto.LibraryList{ID: l.ID().UUID(), Name: l.Name().String(), Description: l.Description().String(), Version: l.Version().Number()}
@@ -140,7 +141,21 @@ func (s libraryServiceImpl) FindAllLibraries(ctx context.Context) ([]appdto.Libr
 	if err != nil {
 		return nil, fmt.Errorf("error on find libraries in repository: %w", err)
 	}
-	return s.describeAll(list), nil
+	scopes := make([]draft.Scope, len(list))
+	for i, l := range list {
+		scopes[i] = s.content.ScopeOf(l.ID())
+	}
+	found, err := s.content.Drafts().ReadMany(ctx, scopes)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read library drafts: %w", err)
+	}
+	result := s.describeAll(list)
+	for i := range list {
+		if d, ok := found[scopes[i]]; ok {
+			result[i].HasUnsavedChanges = d.HasUnsavedChanges()
+		}
+	}
+	return result, nil
 }
 
 func (s libraryServiceImpl) FindLibraryByID(ctx context.Context, rawID uuid.UUID) (appdto.Library, error) {

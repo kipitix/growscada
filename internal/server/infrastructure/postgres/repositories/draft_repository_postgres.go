@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 
 	"github.com/kipitix/growscada/internal/server/domain/draft"
 	"github.com/kipitix/growscada/internal/server/domain/event"
@@ -66,6 +67,50 @@ func (r draftRepositoryPostgres) Read(ctx context.Context, scope draft.Scope) (d
 		return nil, false, fmt.Errorf("cannot read the draft of %s: %w", scope, err)
 	}
 	return draftOf(*found, scope), true, nil
+}
+
+func (r draftRepositoryPostgres) ReadMany(ctx context.Context, scopes []draft.Scope) (map[draft.Scope]draft.Draft, error) {
+	result := make(map[draft.Scope]draft.Draft, len(scopes))
+	if len(scopes) == 0 {
+		return result, nil
+	}
+	projectIDs := make([]uuid.UUID, 0, len(scopes))
+	libraryIDs := make([]uuid.UUID, 0, len(scopes))
+	for _, scope := range scopes {
+		if scope.IsLibrary() {
+			libraryIDs = append(libraryIDs, scope.LibraryID().UUID())
+		} else if scope.IsProject() {
+			projectIDs = append(projectIDs, scope.ProjectID().UUID())
+		}
+	}
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT `+selectDraftColumns+` FROM engineering.drafts
+		 WHERE project_id = ANY($1) OR library_id = ANY($2)`,
+		pq.Array(projectIDs), pq.Array(libraryIDs))
+	if err != nil {
+		return nil, fmt.Errorf("cannot read drafts: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		row, err := scanDraftRow(rows.Scan)
+		if err != nil {
+			return nil, fmt.Errorf("cannot scan draft: %w", err)
+		}
+		var scope draft.Scope
+		switch {
+		case row.projectID.Valid:
+			scope = draft.ProjectScope(id.NewID(id.IDWithUUID[project.Project](row.projectID.UUID)))
+		case row.libraryID.Valid:
+			scope = draft.LibraryScope(id.NewID(id.IDWithUUID[library.Library](row.libraryID.UUID)))
+		default:
+			return nil, fmt.Errorf("draft %s has neither a project nor a library", row.id)
+		}
+		result[scope] = draftOf(*row, scope)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read drafts: %w", err)
+	}
+	return result, nil
 }
 
 // draftOf is the Draft a row describes.

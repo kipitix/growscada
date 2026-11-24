@@ -41,6 +41,9 @@ func (s projectSource) List(ctx context.Context) ([]Item, error) {
 	items := make([]Item, len(list))
 	for i, p := range list {
 		items[i] = Item{ID: p.ID, Name: p.Name, Description: p.Description, Version: p.Version}
+		if p.HasUnsavedChanges {
+			items[i].State, items[i].StateKind = StateUnsavedChanges, "unsaved"
+		}
 	}
 	return items, nil
 }
@@ -113,6 +116,9 @@ func (s librarySource) List(ctx context.Context) ([]Item, error) {
 	items := make([]Item, len(list))
 	for i, l := range list {
 		items[i] = Item{ID: l.ID, Name: l.Name, Description: l.Description, Version: l.Version}
+		if l.HasUnsavedChanges {
+			items[i].State, items[i].StateKind = StateUnsavedChanges, "unsaved"
+		}
 	}
 	return items, nil
 }
@@ -130,14 +136,10 @@ func (s librarySource) Detail(ctx context.Context, id uuid.UUID) (Item, error) {
 // libraryState is a Library's state as its selection row shows it: unsaved
 // changes first, then whether it has a saved state at all (task 85_7).
 func libraryState(l apiv0.LibraryResponse) (text, kind string) {
-	switch {
-	case l.HasUnsavedChanges:
+	if l.HasUnsavedChanges {
 		return StateUnsavedChanges, "unsaved"
-	case l.LatestSavedState > 0:
-		return StateSaved, "saved"
-	default:
-		return StateNeverSaved, "new"
 	}
+	return "", ""
 }
 
 func (s librarySource) Create(ctx context.Context, name, description string) (uuid.UUID, error) {

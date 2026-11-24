@@ -19,10 +19,11 @@ type Project struct {
 }
 
 type ProjectList struct {
-	ID          uuid.UUID
-	Name        string
-	Description string
-	Version     int
+	ID                uuid.UUID
+	Name              string
+	Description       string
+	Version           int
+	HasUnsavedChanges bool
 }
 
 // ProjectDraftState is what a Project's Draft tells of it: the Version of the
@@ -79,10 +80,11 @@ func NewProject(p project.Project, state ProjectDraftState) Project {
 
 // NewProjectList creates a slice of Project DTOs from domain aggregates and
 // their Draft states, in the same order.
-func NewProjectList(list []project.Project) []ProjectList {
+func NewProjectList(list []project.Project, unsaved map[uuid.UUID]bool) []ProjectList {
 	result := make([]ProjectList, len(list))
 	for i, p := range list {
-		result[i] = ProjectList{ID: p.ID().UUID(), Name: p.Name().String(), Description: p.Description().String(), Version: p.Version().Number()}
+		id := p.ID().UUID()
+		result[i] = ProjectList{ID: id, Name: p.Name().String(), Description: p.Description().String(), Version: p.Version().Number(), HasUnsavedChanges: unsaved[id]}
 	}
 	return result
 }

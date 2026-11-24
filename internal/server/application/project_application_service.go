@@ -48,7 +48,19 @@ func (s projectServiceImpl) FindAllProjects(ctx context.Context) ([]appdto.Proje
 	if err != nil {
 		return nil, fmt.Errorf("error on find projects in repository: %w", err)
 	}
-	return appdto.NewProjectList(list), nil
+	scopes := make([]draft.Scope, len(list))
+	for i, p := range list {
+		scopes[i] = draft.ProjectScope(p.ID())
+	}
+	drafts, err := s.drafts.ReadMany(ctx, scopes)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read project drafts: %w", err)
+	}
+	unsaved := make(map[uuid.UUID]bool, len(drafts))
+	for scope, found := range drafts {
+		unsaved[scope.ProjectID().UUID()] = found.HasUnsavedChanges()
+	}
+	return appdto.NewProjectList(list, unsaved), nil
 }
 
 func (s projectServiceImpl) FindProjectByID(ctx context.Context, rawID uuid.UUID) (appdto.Project, error) {

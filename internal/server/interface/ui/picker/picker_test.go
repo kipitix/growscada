@@ -136,8 +136,8 @@ func TestPicker_ListsSortedWithDescriptionAndState(t *testing.T) {
 			alpha = item
 		}
 	}
-	if zulu.Description != "The last line" || zulu.State != "" || zulu.StateKind != "" {
-		t.Errorf("zulu: %+v, want its description and no list badge", zulu)
+	if zulu.Description != "The last line" || zulu.State != StateUnsavedChanges || zulu.StateKind != "unsaved" {
+		t.Errorf("zulu: %+v, want its description and unsaved list badge", zulu)
 	}
 	if alpha.Description != "" || alpha.State != "" {
 		t.Errorf("alpha: %+v, want no description and no badge", alpha)
@@ -677,8 +677,8 @@ func TestPicker_LibraryStates(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("CreateWidgetType: %v", err)
 	}
-	if item := reload(); item.State != "" || item.StateKind != "" {
-		t.Errorf("after a write: %+v, want no state in the list", item)
+	if item := reload(); item.State != StateUnsavedChanges || item.StateKind != "unsaved" {
+		t.Errorf("after a write: %+v, want unsaved state in the list", item)
 	}
 
 	// A Save fixes the saved state.
