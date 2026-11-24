@@ -12,7 +12,6 @@ import (
 	"github.com/kipitix/growscada/internal/server/domain/id"
 	"github.com/kipitix/growscada/internal/server/domain/organization"
 	"github.com/kipitix/growscada/internal/server/domain/project"
-	"github.com/kipitix/growscada/internal/server/domain/version"
 )
 
 // ProjectService is the service interface for working with the projects of
@@ -109,10 +108,9 @@ func (s projectServiceImpl) UpdateProject(ctx context.Context, rawID uuid.UUID, 
 		return appdto.Project{}, err
 	}
 
-	// A negative version is no version at all: the client's input, not a conflict.
-	expected, err := version.New(version.WithNumber[project.Project](rawExpectedVersion))
+	expected, err := clientVersion[project.Project](rawExpectedVersion)
 	if err != nil {
-		return appdto.Project{}, invalidInputField("version", err)
+		return appdto.Project{}, err
 	}
 	// A stale write is a conflict whatever it sends.
 	if err := found.CheckVersion(expected); err != nil {

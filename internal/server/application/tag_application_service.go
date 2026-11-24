@@ -12,7 +12,6 @@ import (
 	"github.com/kipitix/growscada/internal/server/domain/draft"
 	"github.com/kipitix/growscada/internal/server/domain/id"
 	"github.com/kipitix/growscada/internal/server/domain/tag"
-	"github.com/kipitix/growscada/internal/server/domain/version"
 )
 
 // TagService is the service interface for working with the tags of a
@@ -217,7 +216,7 @@ func (t tagServiceImpl) CreateTag(ctx context.Context, rawProjectID uuid.UUID, n
 	if err != nil {
 		return appdto.Tag{}, fmt.Errorf("cannot create tag because of %w", err)
 	}
-	expected, err := draftVersion(newTagData.Version)
+	expected, err := clientVersion[draft.Draft](newTagData.Version)
 	if err != nil {
 		return appdto.Tag{}, err
 	}
@@ -257,7 +256,7 @@ func (t tagServiceImpl) UpdateTag(ctx context.Context, rawProjectID, rawID uuid.
 	if err != nil {
 		return appdto.Tag{}, fmt.Errorf("cannot update tag because of %w", err)
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Tag{}, err
 	}
@@ -290,7 +289,7 @@ func (t tagServiceImpl) DeleteTagByID(ctx context.Context, rawProjectID, rawID u
 	if err != nil {
 		return appdto.Tag{}, fmt.Errorf("error on find tag by id in repository: %w", err)
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Tag{}, err
 	}
@@ -331,14 +330,4 @@ func parseTagDefinition(rawName, rawDescription, rawType string, supplierDeviceI
 		supplier = tag.SuppliedByDevice(id.NewID(id.IDWithUUID[device.Device](*supplierDeviceID)))
 	}
 	return name, description, tagType, supplier, nil
-}
-
-// draftVersion parses the Version of the Draft a client states; a negative
-// one is no version at all: the client's input, not a conflict.
-func draftVersion(raw int) (version.Version[draft.Draft], error) {
-	expected, err := version.New(version.WithNumber[draft.Draft](raw))
-	if err != nil {
-		return expected, invalidInputField("version", err)
-	}
-	return expected, nil
 }

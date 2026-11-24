@@ -159,7 +159,7 @@ func (s libraryImportServiceImpl) PutLibraryImport(ctx context.Context, rawProje
 	if err != nil {
 		return appdto.LibraryImport{}, false, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.LibraryImport{}, false, err
 	}
@@ -197,7 +197,7 @@ func (s libraryImportServiceImpl) DeleteLibraryImport(ctx context.Context, rawPr
 	if err != nil {
 		return appdto.LibraryImport{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.LibraryImport{}, err
 	}

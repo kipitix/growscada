@@ -337,14 +337,28 @@ func validateProject(doc manifestv0.ProjectDocument) (ProjectManifest, error) {
 	m := ProjectManifest{Name: name}
 	if doc.Spec != nil && doc.Spec.LibraryImports != nil {
 		m.LibraryImports = make(map[string]int, len(doc.Spec.LibraryImports))
-		for libraryName, savedState := range doc.Spec.LibraryImports {
+		// The imports are checked by their sorted names and every problem is
+		// named at once, so the message never depends on the map's order.
+		importNames := make([]string, 0, len(doc.Spec.LibraryImports))
+		for libraryName := range doc.Spec.LibraryImports {
+			importNames = append(importNames, libraryName)
+		}
+		sort.Strings(importNames)
+		var problems []string
+		for _, libraryName := range importNames {
+			savedState := doc.Spec.LibraryImports[libraryName]
 			if _, err := library.NewLibraryName(libraryName); err != nil {
-				return ProjectManifest{}, fmt.Errorf("project/%s: invalid spec.libraryImports: %w", name, err)
+				problems = append(problems, fmt.Sprintf("invalid spec.libraryImports.%s: %s", libraryName, err))
+				continue
 			}
 			if savedState < 1 {
-				return ProjectManifest{}, fmt.Errorf("project/%s: invalid spec.libraryImports.%s: a saved state number is positive, got %d", name, libraryName, savedState)
+				problems = append(problems, fmt.Sprintf("invalid spec.libraryImports.%s: a saved state number is positive, got %d", libraryName, savedState))
+				continue
 			}
 			m.LibraryImports[libraryName] = savedState
+		}
+		if len(problems) != 0 {
+			return ProjectManifest{}, fmt.Errorf("project/%s: %s", name, strings.Join(problems, "; "))
 		}
 	}
 	return m, nil
@@ -393,10 +407,27 @@ func validateWidgetType(doc manifestv0.WidgetTypeDocument) (WidgetTypeManifest, 
 		return WidgetTypeManifest{}, fmt.Errorf("%s: invalid metadata.name: %w", ref, err)
 	}
 	spec := doc.Spec
-	for field, missing := range map[string]bool{"html": spec.HTML == nil, "script": spec.Script == nil, "width": spec.Width == nil, "height": spec.Height == nil} {
-		if missing {
-			return WidgetTypeManifest{}, fmt.Errorf("%s: spec.%s is required", ref, field)
-		}
+	// The required spec fields are checked in this fixed order and named
+	// together, so a document missing several reports the same fields every
+	// time.
+	missing := make([]string, 0, 4)
+	if spec.HTML == nil {
+		missing = append(missing, "html")
+	}
+	if spec.Script == nil {
+		missing = append(missing, "script")
+	}
+	if spec.Width == nil {
+		missing = append(missing, "width")
+	}
+	if spec.Height == nil {
+		missing = append(missing, "height")
+	}
+	if len(missing) == 1 {
+		return WidgetTypeManifest{}, fmt.Errorf("%s: spec.%s is required", ref, missing[0])
+	}
+	if len(missing) > 1 {
+		return WidgetTypeManifest{}, fmt.Errorf("%s: spec.%s are required", ref, strings.Join(missing, ", spec."))
 	}
 	language := spec.ScriptLanguage
 	if language == "" {

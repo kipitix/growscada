@@ -107,7 +107,7 @@ func (s deviceServiceImpl) CreateDevice(ctx context.Context, rawProjectID uuid.U
 	if err != nil {
 		return appdto.Device{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Device{}, err
 	}
@@ -138,7 +138,7 @@ func (s deviceServiceImpl) UpdateDevice(ctx context.Context, rawProjectID, rawDe
 	if err != nil {
 		return appdto.Device{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Device{}, err
 	}
@@ -170,7 +170,7 @@ func (s deviceServiceImpl) DeleteDeviceByID(ctx context.Context, rawProjectID, r
 	if err != nil {
 		return appdto.Device{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Device{}, err
 	}

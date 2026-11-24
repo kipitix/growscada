@@ -67,12 +67,15 @@ func TestParseManifests_InvalidLibraryDocuments(t *testing.T) {
 		{"library with a spec", "apiVersion: growscada/v0.4\nkind: Library\nmetadata: {name: Gauges}\nspec: {}\n", "field spec not found"},
 		{"widget type without library", "apiVersion: growscada/v0.4\nkind: WidgetType\nmetadata: {name: Lamp}\nspec: {html: '', script: '', width: 1, height: 1}\n", "metadata.library is required"},
 		{"widget type without html", widgetType("{script: '', width: 1, height: 1}"), "spec.html is required"},
+		{"widget type without every spec field", widgetType("{}"), "spec.html, spec.script, spec.width, spec.height are required"},
+		{"widget type without script and height", widgetType("{html: '', width: 1}"), "spec.script, spec.height are required"},
 		{"zero width", widgetType("{html: '', script: '', width: 0, height: 1}"), "invalid spec.width"},
 		{"unknown language", widgetType("{html: '', script: '', scriptLanguage: ruby, width: 1, height: 1}"), "invalid spec.scriptLanguage"},
 		{"bad port name", widgetType("{html: '', script: '', width: 1, height: 1, inputPorts: [{name: 'a b'}]}"), "invalid spec.inputPorts"},
 		{"duplicate port", widgetType("{html: '', script: '', width: 1, height: 1, inputPorts: [{name: a}, {name: a}]}"), "duplicate input port name"},
 		{"unknown type hint", widgetType("{html: '', script: '', width: 1, height: 1, inputPorts: [{name: a, typeHint: float}]}"), "typeHint"},
 		{"import of saved state 0", "apiVersion: growscada/v0.5\nkind: Project\nmetadata: {name: a}\nspec: {libraryImports: {Gauges: 0}}\n", "invalid spec.libraryImports.Gauges"},
+		{"imports of saved state 0, sorted and together", "apiVersion: growscada/v0.5\nkind: Project\nmetadata: {name: a}\nspec: {libraryImports: {Zephyr: 0, Alpha: 0}}\n", "invalid spec.libraryImports.Alpha: a saved state number is positive, got 0; invalid spec.libraryImports.Zephyr: a saved state number is positive, got 0"},
 		{"imports of an older version", "apiVersion: growscada/v0.4\nkind: Project\nmetadata: {name: a}\nspec: {libraryImports: {Gauges: 1}}\n", "spec.libraryImports appeared in apiVersion"},
 	}
 	for _, tc := range cases {

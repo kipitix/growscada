@@ -137,7 +137,7 @@ func (s sceneServiceImpl) CreateScene(ctx context.Context, rawProjectID uuid.UUI
 	if err != nil {
 		return appdto.Scene{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Scene{}, err
 	}
@@ -162,7 +162,7 @@ func (s sceneServiceImpl) UpdateScene(ctx context.Context, rawProjectID, rawID u
 	if err != nil {
 		return appdto.Scene{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Scene{}, err
 	}
@@ -205,7 +205,7 @@ func (s sceneServiceImpl) DeleteSceneByID(ctx context.Context, rawProjectID, raw
 	if err != nil {
 		return appdto.Scene{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Scene{}, err
 	}
@@ -270,7 +270,7 @@ func (s sceneServiceImpl) CreateWidget(ctx context.Context, rawProjectID, rawSce
 	if err != nil {
 		return appdto.Widget{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Widget{}, err
 	}
@@ -295,7 +295,7 @@ func (s sceneServiceImpl) UpdateWidget(ctx context.Context, rawProjectID, rawSce
 	if err != nil {
 		return appdto.Widget{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Widget{}, err
 	}
@@ -324,7 +324,7 @@ func (s sceneServiceImpl) MoveWidgets(ctx context.Context, rawProjectID, rawScen
 	if err != nil {
 		return 0, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return 0, err
 	}
@@ -410,7 +410,7 @@ func (s sceneServiceImpl) DeleteWidgetByID(ctx context.Context, rawProjectID, ra
 	if err != nil {
 		return appdto.Widget{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Widget{}, err
 	}

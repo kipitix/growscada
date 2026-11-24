@@ -89,7 +89,7 @@ func (s widgetTypeServiceImpl) CreateWidgetType(ctx context.Context, rawLibraryI
 	if err != nil {
 		return appdto.WidgetType{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.WidgetType{}, err
 	}
@@ -128,7 +128,7 @@ func (s widgetTypeServiceImpl) UpdateWidgetType(ctx context.Context, rawLibraryI
 	if err != nil {
 		return appdto.WidgetType{}, fmt.Errorf("error on find widget type by id in repository: %w", err)
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.WidgetType{}, err
 	}
@@ -214,7 +214,7 @@ func (s widgetTypeServiceImpl) DeleteWidgetTypeByID(ctx context.Context, rawLibr
 	if err != nil {
 		return appdto.WidgetType{}, fmt.Errorf("error on find widget type by id in repository: %w", err)
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.WidgetType{}, err
 	}

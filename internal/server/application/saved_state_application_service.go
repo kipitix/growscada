@@ -72,7 +72,7 @@ func (s savedStateServiceImpl) Save(ctx context.Context, scope draft.Scope, rawV
 	if err != nil {
 		return appdto.SavedState{}, invalidInputField("author", err)
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.SavedState{}, err
 	}

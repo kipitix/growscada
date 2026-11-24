@@ -111,7 +111,7 @@ func (s projectFileServiceImpl) Open(ctx context.Context, rawProjectID uuid.UUID
 	if err != nil {
 		return appdto.DraftState{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.DraftState{}, err
 	}

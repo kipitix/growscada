@@ -12,7 +12,6 @@ import (
 	"github.com/kipitix/growscada/internal/server/domain/id"
 	"github.com/kipitix/growscada/internal/server/domain/library"
 	"github.com/kipitix/growscada/internal/server/domain/organization"
-	"github.com/kipitix/growscada/internal/server/domain/version"
 )
 
 // LibraryService is the service interface for working with the libraries of
@@ -204,7 +203,7 @@ func (s libraryServiceImpl) UpdateLibrary(ctx context.Context, rawID uuid.UUID, 
 	if err != nil {
 		return appdto.Library{}, err
 	}
-	expected, err := libraryVersion(rawExpectedVersion)
+	expected, err := clientVersion[library.Library](rawExpectedVersion)
 	if err != nil {
 		return appdto.Library{}, err
 	}
@@ -229,16 +228,6 @@ func (s libraryServiceImpl) UpdateLibrary(ctx context.Context, rawID uuid.UUID, 
 		return appdto.Library{}, fmt.Errorf("cannot save library: %w", err)
 	}
 	return s.describe(ctx, saved)
-}
-
-// libraryVersion parses the Version a client states; a negative one is no
-// version at all: the client's input, not a conflict.
-func libraryVersion(raw int) (version.Version[library.Library], error) {
-	expected, err := version.New(version.WithNumber[library.Library](raw))
-	if err != nil {
-		return expected, invalidInputField("version", err)
-	}
-	return expected, nil
 }
 
 // DeleteLibraryByID marks a library deleted, while no live Project imports it

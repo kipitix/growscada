@@ -53,7 +53,7 @@ func (s draftChangesServiceImpl) Undo(ctx context.Context, scope draft.Scope, ra
 	if err := s.open(ctx, scope); err != nil {
 		return appdto.DraftChanges{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.DraftChanges{}, err
 	}
@@ -67,7 +67,7 @@ func (s draftChangesServiceImpl) Redo(ctx context.Context, scope draft.Scope, ra
 	if err := s.open(ctx, scope); err != nil {
 		return appdto.DraftChanges{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.DraftChanges{}, err
 	}

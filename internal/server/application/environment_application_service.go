@@ -121,7 +121,7 @@ func (s environmentServiceImpl) CreateEnvironment(ctx context.Context, rawProjec
 	if err != nil {
 		return appdto.Environment{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Environment{}, err
 	}
@@ -149,7 +149,7 @@ func (s environmentServiceImpl) UpdateEnvironment(ctx context.Context, rawProjec
 	if err != nil {
 		return appdto.Environment{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Environment{}, err
 	}
@@ -177,7 +177,7 @@ func (s environmentServiceImpl) DeleteEnvironmentByID(ctx context.Context, rawPr
 	if err != nil {
 		return appdto.Environment{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.Environment{}, err
 	}
@@ -216,7 +216,7 @@ func (s environmentServiceImpl) PutEnvironmentDevice(ctx context.Context, rawPro
 	if err != nil {
 		return appdto.EnvironmentDevice{}, false, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.EnvironmentDevice{}, false, err
 	}
@@ -244,7 +244,7 @@ func (s environmentServiceImpl) DeleteEnvironmentDevice(ctx context.Context, raw
 	if err != nil {
 		return appdto.EnvironmentDevice{}, err
 	}
-	expected, err := draftVersion(rawVersion)
+	expected, err := clientVersion[draft.Draft](rawVersion)
 	if err != nil {
 		return appdto.EnvironmentDevice{}, err
 	}
