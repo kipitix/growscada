@@ -75,7 +75,7 @@ func TestParseManifests_InvalidLibraryDocuments(t *testing.T) {
 		{"duplicate port", widgetType("{html: '', script: '', width: 1, height: 1, inputPorts: [{name: a}, {name: a}]}"), "duplicate input port name"},
 		{"unknown type hint", widgetType("{html: '', script: '', width: 1, height: 1, inputPorts: [{name: a, typeHint: float}]}"), "typeHint"},
 		{"import of saved state 0", "apiVersion: growscada/v0.5\nkind: Project\nmetadata: {name: a}\nspec: {libraryImports: {Gauges: 0}}\n", "invalid spec.libraryImports.Gauges"},
-		{"imports of saved state 0, sorted and together", "apiVersion: growscada/v0.5\nkind: Project\nmetadata: {name: a}\nspec: {libraryImports: {Zephyr: 0, Alpha: 0}}\n", "invalid spec.libraryImports.Alpha: a saved state number is positive, got 0; invalid spec.libraryImports.Zephyr: a saved state number is positive, got 0"},
+		{"imports of saved state 0, sorted and together", "apiVersion: growscada/v0.5\nkind: Project\nmetadata: {name: a}\nspec: {libraryImports: {Zephyr: 0, Alpha: 0}}\n", "invalid spec.libraryImports.Alpha: a saved state number is positive, got 0\ninvalid spec.libraryImports.Zephyr: a saved state number is positive, got 0"},
 		{"imports of an older version", "apiVersion: growscada/v0.4\nkind: Project\nmetadata: {name: a}\nspec: {libraryImports: {Gauges: 1}}\n", "spec.libraryImports appeared in apiVersion"},
 	}
 	for _, tc := range cases {

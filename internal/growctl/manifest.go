@@ -344,21 +344,21 @@ func validateProject(doc manifestv0.ProjectDocument) (ProjectManifest, error) {
 			importNames = append(importNames, libraryName)
 		}
 		sort.Strings(importNames)
-		var problems []string
+		var problems []error
 		for _, libraryName := range importNames {
 			savedState := doc.Spec.LibraryImports[libraryName]
 			if _, err := library.NewLibraryName(libraryName); err != nil {
-				problems = append(problems, fmt.Sprintf("invalid spec.libraryImports.%s: %s", libraryName, err))
+				problems = append(problems, fmt.Errorf("invalid spec.libraryImports.%s: %w", libraryName, err))
 				continue
 			}
 			if savedState < 1 {
-				problems = append(problems, fmt.Sprintf("invalid spec.libraryImports.%s: a saved state number is positive, got %d", libraryName, savedState))
+				problems = append(problems, fmt.Errorf("invalid spec.libraryImports.%s: a saved state number is positive, got %d", libraryName, savedState))
 				continue
 			}
 			m.LibraryImports[libraryName] = savedState
 		}
 		if len(problems) != 0 {
-			return ProjectManifest{}, fmt.Errorf("project/%s: %s", name, strings.Join(problems, "; "))
+			return ProjectManifest{}, fmt.Errorf("project/%s: %w", name, errors.Join(problems...))
 		}
 	}
 	return m, nil
