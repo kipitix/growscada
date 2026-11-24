@@ -110,8 +110,8 @@ func (s libraryServiceImpl) describe(ctx context.Context, l library.Library) (ap
 	return appdto.NewLibrary(l, last, unsaved), nil
 }
 
-// describeAll is describe of every library of list: its last saved state and
-// whether its Draft moved since it (task 74).
+// describeAll maps the cheap fields of every library in list order. The Draft
+// state is attached by FindAllLibraries after its batch read.
 func (s libraryServiceImpl) describeAll(list []library.Library) []appdto.LibraryList {
 	// Kept as a pure mapper; FindAllLibraries attaches the batch-read state.
 	result := make([]appdto.LibraryList, len(list))
