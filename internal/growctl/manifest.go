@@ -407,21 +407,22 @@ func validateWidgetType(doc manifestv0.WidgetTypeDocument) (WidgetTypeManifest, 
 		return WidgetTypeManifest{}, fmt.Errorf("%s: invalid metadata.name: %w", ref, err)
 	}
 	spec := doc.Spec
-	// The required spec fields are checked in this fixed order and named
-	// together, so a document missing several reports the same fields every
-	// time.
+	// The required spec fields are checked through this fixed field slice and
+	// named together, so a document missing several reports the same fields
+	// every time.
 	missing := make([]string, 0, 4)
-	if spec.HTML == nil {
-		missing = append(missing, "html")
-	}
-	if spec.Script == nil {
-		missing = append(missing, "script")
-	}
-	if spec.Width == nil {
-		missing = append(missing, "width")
-	}
-	if spec.Height == nil {
-		missing = append(missing, "height")
+	for _, field := range []struct {
+		name    string
+		missing bool
+	}{
+		{"html", spec.HTML == nil},
+		{"script", spec.Script == nil},
+		{"width", spec.Width == nil},
+		{"height", spec.Height == nil},
+	} {
+		if field.missing {
+			missing = append(missing, field.name)
+		}
 	}
 	if len(missing) == 1 {
 		return WidgetTypeManifest{}, fmt.Errorf("%s: spec.%s is required", ref, missing[0])
