@@ -694,6 +694,40 @@ func TestPicker_LibraryStates(t *testing.T) {
 	}
 }
 
+func TestLibraryStateDetail(t *testing.T) {
+	for _, test := range []struct {
+		name          string
+		library       apiv0.LibraryResponse
+		wantState     string
+		wantStateKind string
+	}{
+		{
+			name:          "never saved",
+			wantState:     StateNeverSaved,
+			wantStateKind: "new",
+		},
+		{
+			name:          "saved",
+			library:       apiv0.LibraryResponse{LatestSavedState: 1},
+			wantState:     StateSaved,
+			wantStateKind: "saved",
+		},
+		{
+			name:          "unsaved changes",
+			library:       apiv0.LibraryResponse{LatestSavedState: 1, HasUnsavedChanges: true},
+			wantState:     StateUnsavedChanges,
+			wantStateKind: "unsaved",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			state, kind := libraryState(test.library)
+			if state != test.wantState || kind != test.wantStateKind {
+				t.Fatalf("libraryState() = (%q, %q), want (%q, %q)", state, kind, test.wantState, test.wantStateKind)
+			}
+		})
+	}
+}
+
 // TestPicker_StoredSelectionReported: the selection a previous visit kept is
 // announced once the list is known — with its name — and one that is gone is
 // reported as none (task 73).

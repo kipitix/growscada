@@ -139,7 +139,10 @@ func libraryState(l apiv0.LibraryResponse) (text, kind string) {
 	if l.HasUnsavedChanges {
 		return StateUnsavedChanges, "unsaved"
 	}
-	return "", ""
+	if l.LatestSavedState > 0 {
+		return StateSaved, "saved"
+	}
+	return StateNeverSaved, "new"
 }
 
 func (s librarySource) Create(ctx context.Context, name, description string) (uuid.UUID, error) {
