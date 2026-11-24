@@ -13,7 +13,6 @@
 | 1 | `59_invalid_input_problem_detail.md` | `detail` у 400 без обёрток сервиса | — |
 | 2 | `69_typed_device_config.md` | Типизированный конфиг `simulation` в домене и проверка в application | — |
 | 3 | `63_ui_library_event_reloads.md` | Лишние перезагрузки UI на события библиотек и лейблов | — |
-| 4 | `112_unsaved_changes_list_indicator.md` | Вернуть индикатор несохранённых изменений в списки Project и Library | После 63 |
 | 5 | `64_library_code_cleanup.md` | Порядок полей growctl и разбор версии клиента | — |
 
 69 — `ready-for-agent`. 59, 63 и 64 стоят `needs-triage` только по формальному статусу: объём и приёмка в них описаны.

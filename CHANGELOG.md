@@ -1,5 +1,15 @@
 # growscada [CHANGELOG](https://keepachangelog.com/en/1.1.0/)
 
+## [0.0.147] - 2026-11-24
+
+### Fixed
+
+- **Индикатор несохранённых изменений в списках Project и Library** (задача 112)
+  - list-ответы снова несут `has_unsaved_changes`, вычисленный одной batch-операцией Draft на список; чистые и отсутствующие Draft дают `false`
+  - picker показывает точку только для несохранённых изменений, а detail Library сохраняет состояния `saved` и `never saved`
+  - API поднят до 0.49, схема и Bruno синхронизированы; добавлен тест регрессии detail-состояний
+  - проверки: `make build`, `make test`, `make bruno_test`; PWA проверена в браузере
+
 ## [0.0.146] - 2026-11-24
 
 ### Changed
