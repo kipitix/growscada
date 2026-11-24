@@ -51,7 +51,15 @@ if [ -f todo/PRIORITY.md ]; then
     | awk '!seen[$0]++')
 fi
 
-# 2. P1 первыми, затем остальной backlog по номеру; дубликаты убираем.
+# 2. Убираем из P1 задачи, уже перенесённые в done.
+filtered_priority=""
+for name in $priority; do
+  [ -f "todo/done/$name" ] || filtered_priority="$filtered_priority
+$name"
+done
+priority=$(printf '%s\n' "$filtered_priority" | awk 'NF && !seen[$0]++')
+
+# 3. P1 первыми, затем остальной backlog по номеру; дубликаты убираем.
 rest=$(find todo/backlog -maxdepth 1 -name '*.md' | sed 's#^todo/backlog/##' | sort -V)
 ordered=$(printf '%s\n%s\n' "$priority" "$rest" | awk 'NF && !seen[$0]++')
 
