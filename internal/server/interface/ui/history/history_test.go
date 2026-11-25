@@ -262,6 +262,45 @@ func TestParseScrub_ReadsTheRangeString(t *testing.T) {
 	}
 }
 
+func TestHistory_ZoomWheel(t *testing.T) {
+	start := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	h := &History{entries: []recordv0.Entry{
+		historyEntry(1, start),
+		historyEntry(2, start.Add(time.Hour)),
+	}, live: 2}
+	h.setZoom(10 * time.Minute)
+	h.zoomWheel(-1)
+	if h.zoom != 5*time.Minute {
+		t.Fatalf("wheel up zoom = %v, want 5m", h.zoom)
+	}
+	h.zoomWheel(1)
+	if h.zoom != 10*time.Minute {
+		t.Fatalf("wheel down zoom = %v, want 10m", h.zoom)
+	}
+	h.zoomWheel(0)
+	if h.zoom != 10*time.Minute {
+		t.Fatalf("horizontal wheel changed zoom to %v", h.zoom)
+	}
+}
+
+func TestHistory_ZoomAllLoadsWholeHistory(t *testing.T) {
+	f := mountHistoryFixture(t)
+	h := f.history
+	h.allLoaded = false
+	h.zoom = time.Minute
+	f.run(func() { h.zoomAll() })
+	if h.zoom != 0 || !h.allLoaded || h.loadingAll || h.zoomLabel() != "All history" {
+		t.Fatalf("zoom all: zoom=%v allLoaded=%v loading=%v label=%q", h.zoom, h.allLoaded, h.loadingAll, h.zoomLabel())
+	}
+	entries, err := f.project.Journal(context.Background(), 0, 1000)
+	if err != nil {
+		t.Fatalf("read whole journal: %v", err)
+	}
+	if len(entries) != len(h.entries) {
+		t.Fatalf("loaded %d entries, want all %d", len(h.entries), len(entries))
+	}
+}
+
 func TestEntryAtOrBefore_SnapsByWallClock(t *testing.T) {
 	h := &History{entries: []recordv0.Entry{
 		historyEntry(2, time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)),

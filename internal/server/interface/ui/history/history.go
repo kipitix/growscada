@@ -84,6 +84,8 @@ type History struct {
 	journalWidth     int
 	journalCollapsed bool
 	loadingEarlier   bool
+	loadingAll       bool
+	allLoaded        bool
 	resizingJournal  bool
 	resizeStartX     float64
 	resizeStartWidth int
@@ -157,6 +159,7 @@ func (h *History) SetProject(id uuid.UUID) {
 	}
 	h.entries, h.cursor, h.live = nil, 0, 0
 	h.loaded, h.loading, h.loadErr = false, false, ""
+	h.loadingEarlier, h.loadingAll, h.allLoaded = false, false, false
 	h.selectedSceneID = uuid.Nil
 	if !h.mounted {
 		return
@@ -180,6 +183,7 @@ func (h *History) openCurrent() {
 	h.generation++
 	gen := h.generation
 	h.loading, h.loaded, h.loadErr = true, false, ""
+	h.loadingEarlier, h.loadingAll, h.allLoaded = false, false, false
 	h.compoCtx.Update()
 	uiutil.Call(h.compoCtx, h.content.Operation, func(ctx app.Context, snapshot apiv0.OperationStateResponse) {
 		if gen != h.generation {
@@ -213,6 +217,7 @@ func (h *History) loadRecentPage(ctx app.Context, gen uint64, from int64) {
 			return
 		}
 		h.loading, h.loaded = false, true
+		h.allLoaded = from == 0
 		ctx.Update()
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
@@ -235,6 +240,7 @@ func (h *History) startAt(position int64, follow bool) {
 	h.generation++
 	gen := h.generation
 	h.loading, h.loadErr = true, ""
+	h.loadingEarlier, h.loadingAll = false, false
 	h.compoCtx.Update()
 	uiutil.Call(h.compoCtx, func(c context.Context) (apiv0.OperationStateResponse, error) {
 		return h.content.OperationAt(c, position)

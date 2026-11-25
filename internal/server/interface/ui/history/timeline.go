@@ -66,6 +66,14 @@ func (h *History) renderTimeline() app.UI {
 		Style("padding", "8px 12px 6px").
 		Style("border-top", "1px solid var(--border)").
 		Style("background", "var(--bg-elevated)").
+		OnWheel(func(_ app.Context, event app.Event) {
+			delta := event.Get("deltaY").Float()
+			if delta == 0 {
+				return
+			}
+			event.PreventDefault()
+			h.zoomWheel(delta)
+		}).
 		Body(
 			app.Div().
 				Style("position", "relative").
@@ -197,6 +205,9 @@ func (h *History) renderZoomControls() app.UI {
 				Text(h.zoomLabel()),
 			uiutil.Button("+", "", h.zoom > 0, "Zoom out", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.zoomOut() }),
+			uiutil.Button("All", "", len(h.entries) > 0 && !h.allLoaded && !h.loadingAll && !h.loadingEarlier,
+				"Show the whole History", uiutil.ButtonBar,
+				func(app.Context, app.Event) { h.zoomAll() }),
 		)
 }
 
@@ -213,6 +224,9 @@ func (h *History) loadedSpan() time.Duration {
 
 func (h *History) zoomLabel() string {
 	if h.zoom <= 0 {
+		if h.allLoaded {
+			return "All history"
+		}
 		return "Loaded window"
 	}
 	return formatZoom(h.zoom)
@@ -242,6 +256,50 @@ func (h *History) zoomOut() {
 		return
 	}
 	h.setZoom(next)
+}
+
+func (h *History) zoomWheel(delta float64) {
+	switch {
+	case delta < 0:
+		h.zoomIn()
+	case delta > 0:
+		h.zoomOut()
+	}
+}
+
+// zoomAll shows the Project's whole retained history, paging backwards until
+// the first entry is loaded rather than stopping at the initial window.
+func (h *History) zoomAll() {
+	h.stopPlayback()
+	h.zoom = 0
+	h.loadErr = ""
+	if len(h.entries) == 0 || h.allLoaded {
+		h.updateTimeline()
+		return
+	}
+	if h.loadingAll {
+		return
+	}
+	h.loadingAll = true
+	h.loadAllEarlier(func() {
+		h.loadingAll = false
+		h.updateTimeline()
+	})
+	h.updateTimeline()
+}
+
+func (h *History) loadAllEarlier(done func()) {
+	if len(h.entries) == 0 || h.allLoaded || h.loadErr != "" {
+		done()
+		return
+	}
+	h.loadEarlier(func() { h.loadAllEarlier(done) })
+}
+
+func (h *History) updateTimeline() {
+	if h.mounted {
+		h.compoCtx.Update()
+	}
 }
 
 func (h *History) setZoom(zoom time.Duration) {
@@ -306,6 +364,9 @@ func (h *History) loadEarlierPage(from int64, done func()) {
 		if len(older) == 0 && from > 0 {
 			h.loadEarlierPage(max64(0, from-journalPageSize), done)
 			return
+		}
+		if from == 0 {
+			h.allLoaded = true
 		}
 		h.loadingEarlier = false
 		done()
