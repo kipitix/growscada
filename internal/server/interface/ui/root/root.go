@@ -64,6 +64,7 @@ type Root struct {
 	project   *project.Project
 	library   *library.Library
 	operation *operation.Operation
+	history   *history.History
 	// bar follows the event stream of the project of the mode shown (the
 	// last such mode while Library, which does not depend on one, is shown).
 	bar *eventlog.Bar
@@ -132,6 +133,7 @@ func NewRoot(anAPIServerURL string) *Root {
 	r.project.OnBack = func() { r.showListPage(ModeProject) }
 	r.project.OnScreen = r.onScreenChanged
 	r.operation = operation.NewOperation(r.client)
+	r.history = history.New(r.client)
 	r.bar = eventlog.NewBar(anAPIServerURL)
 	r.misc = misc.New(r.client)
 	r.misc.OnPage = func(page misc.Page) {
@@ -153,7 +155,7 @@ func NewRoot(anAPIServerURL string) *Root {
 			func(id uuid.UUID) { r.openEntity(ModeProject, id) },
 		)},
 		{mode: ModeOperation, ui: r.operation},
-		{mode: ModeHistory, ui: &history.History{}},
+		{mode: ModeHistory, ui: r.history},
 		{mode: ModeMisc, ui: r.misc},
 	}
 	// The main menu reads the entities of both selection pages itself, so it
@@ -271,6 +273,9 @@ func (r *Root) OnMount(ctx app.Context) {
 		if id := r.selected[ModeOperation]; id != uuid.Nil {
 			r.operation.SetProject(id)
 		}
+		if id := r.selected[ModeHistory]; id != uuid.Nil {
+			r.history.SetProject(id)
+		}
 		// Only now, so a mode is not opened (and loaded) just for being
 		// the default before the saved one is known.
 		r.SetMode(mode)
@@ -363,8 +368,11 @@ func (r *Root) selectProject(mode Mode, id uuid.UUID) {
 	if id == uuid.Nil {
 		r.entityName[mode] = ""
 	}
-	if mode == ModeOperation {
+	switch mode {
+	case ModeOperation:
 		r.operation.SetProject(id)
+	case ModeHistory:
+		r.history.SetProject(id)
 	}
 	switch {
 	case r.bar.Project() == id:
@@ -843,6 +851,7 @@ button[data-gs-icon] {
 
 func (r *Root) Render() app.UI {
 	r.misc.SetShown(r.currentMode == ModeMisc)
+	r.history.Shown = r.currentMode == ModeHistory
 	return app.Div().
 		Style("display", "flex").
 		Style("flex-direction", "column").
