@@ -262,6 +262,20 @@ func TestParseScrub_ReadsTheRangeString(t *testing.T) {
 	}
 }
 
+func TestHistory_JournalViewStateIsNotPersisted(t *testing.T) {
+	f := mountHistoryFixture(t)
+	h := f.history
+	_ = h.compoCtx.LocalStorage().Set("history:journalWidth", 999)
+	_ = h.compoCtx.LocalStorage().Set("history:journalCollapsed", true)
+	h.OnDismount()
+	h.journalWidth, h.journalCollapsed = defaultJournalWidth, false
+	h.OnMount(h.compoCtx)
+	f.engine.ConsumeAll()
+	if h.journalWidth != defaultJournalWidth || h.journalCollapsed {
+		t.Fatalf("Journal view state was restored: width=%d collapsed=%v", h.journalWidth, h.journalCollapsed)
+	}
+}
+
 func TestHistory_ZoomWheel(t *testing.T) {
 	start := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
 	h := &History{entries: []recordv0.Entry{

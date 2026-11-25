@@ -103,7 +103,6 @@ func (h *History) renderCollapsedJournal() app.UI {
 func (h *History) toggleJournal() {
 	h.journalCollapsed = !h.journalCollapsed
 	if h.mounted {
-		h.compoCtx.LocalStorage().Set(journalClosedKey, h.journalCollapsed)
 		h.compoCtx.Update()
 	}
 }
@@ -276,10 +275,9 @@ func (h *History) workspaceMouseMove(ctx app.Context, event app.Event) {
 	ctx.Update()
 }
 
-func (h *History) workspaceMouseUp(ctx app.Context, _ app.Event) {
+func (h *History) workspaceMouseUp(_ app.Context, _ app.Event) {
 	if !h.resizingJournal {
 		return
 	}
 	h.resizingJournal = false
-	ctx.LocalStorage().Set(journalWidthKey, h.journalWidth)
 }

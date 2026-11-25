@@ -23,10 +23,8 @@ import (
 )
 
 const (
-	sceneStorageKey  = "history:sceneID"
-	playbackKey      = "history:playback"
-	journalWidthKey  = "history:journalWidth"
-	journalClosedKey = "history:journalCollapsed"
+	sceneStorageKey = "history:sceneID"
+	playbackKey     = "history:playback"
 
 	journalPageSize     = 1000
 	defaultJournalWidth = 320
@@ -125,9 +123,6 @@ func (h *History) OnMount(ctx app.Context) {
 	if playbackMode(stored).valid() {
 		h.playback = playbackMode(stored)
 	}
-	_ = ctx.LocalStorage().Get(journalWidthKey, &h.journalWidth)
-	h.journalWidth = clampWidth(h.journalWidth)
-	_ = ctx.LocalStorage().Get(journalClosedKey, &h.journalCollapsed)
 	h.watchWidth()
 	h.listenKeys()
 	h.openCurrent()
@@ -614,16 +609,6 @@ func selectScene(scenes []apiv0.SceneResponse, selected uuid.UUID) uuid.UUID {
 		return scenes[0].ID
 	}
 	return uuid.Nil
-}
-
-func clampWidth(width int) int {
-	if width < minJournalWidth {
-		return defaultJournalWidth
-	}
-	if width > maxJournalWidth {
-		return maxJournalWidth
-	}
-	return width
 }
 
 func max64(a, b int64) int64 {
