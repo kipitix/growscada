@@ -99,12 +99,7 @@ func (s *ReplaySource) Close() {
 // on the UI goroutine. The next page is started only after this one has been
 // applied, preserving the Journal's order.
 func (s *ReplaySource) readReplayPage(gen uint64, from, until int64) {
-	uiutil.Call(s.ctx, func(c context.Context) ([]recordv0.Entry, error) {
-		return s.project.Journal(c, from, replayPageSize)
-	}, func(_ app.Context, entries []recordv0.Entry) {
-		if gen != s.generation {
-			return
-		}
+	s.readJournalPage(gen, from, func(entries []recordv0.Entry) {
 		position := from
 		exhausted := false
 		for _, entry := range entries {
@@ -123,10 +118,6 @@ func (s *ReplaySource) readReplayPage(gen uint64, from, until int64) {
 			s.openLive(gen, position)
 		default:
 			s.readReplayPage(gen, position, until)
-		}
-	}, func(_ app.Context, err error) {
-		if gen == s.generation {
-			s.failed(err)
 		}
 	})
 }
@@ -178,12 +169,7 @@ func (s *ReplaySource) refresh(gen uint64, position int64) {
 // Player.
 func (s *ReplaySource) readLivePage(gen uint64) {
 	from := s.known
-	uiutil.Call(s.ctx, func(c context.Context) ([]recordv0.Entry, error) {
-		return s.project.Journal(c, from, replayPageSize)
-	}, func(_ app.Context, entries []recordv0.Entry) {
-		if gen != s.generation {
-			return
-		}
+	s.readJournalPage(gen, from, func(entries []recordv0.Entry) {
 		s.reading = false
 		advanced := false
 		for _, entry := range entries {
@@ -201,12 +187,22 @@ func (s *ReplaySource) readLivePage(gen uint64) {
 			s.reading = true
 			s.readLivePage(gen)
 		}
-	}, func(_ app.Context, err error) {
-		if gen != s.generation {
-			return
+	})
+}
+
+// readJournalPage owns the shared Async/Call/Dispatch, generation and error
+// shape. Replay and live-tail reads differ only in what they do with a page.
+func (s *ReplaySource) readJournalPage(gen uint64, from int64, onPage func([]recordv0.Entry)) {
+	uiutil.Call(s.ctx, func(c context.Context) ([]recordv0.Entry, error) {
+		return s.project.Journal(c, from, replayPageSize)
+	}, func(_ app.Context, entries []recordv0.Entry) {
+		if gen == s.generation {
+			onPage(entries)
 		}
-		s.reading = false
-		s.failed(err)
+	}, func(_ app.Context, err error) {
+		if gen == s.generation {
+			s.failed(err)
+		}
 	})
 }
 
@@ -223,6 +219,7 @@ func (s *ReplaySource) deliver(entry recordv0.Entry, toPlayer bool) {
 // full resync: a resync would move a paused History cursor to the present. The
 // next stream notification retries the read.
 func (s *ReplaySource) failed(err error) {
+	s.reading = false
 	if errors.Is(err, apiclient.ErrNotFound) {
 		s.ctx.NewActionWithValue(uiutil.ActionProjectGone, s.project.ID())
 	}
