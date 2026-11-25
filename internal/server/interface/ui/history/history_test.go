@@ -216,6 +216,14 @@ func TestJournalSummary_NamesSavedStateAndTag(t *testing.T) {
 	}
 }
 
+func TestParseScrub_ReadsTheRangeString(t *testing.T) {
+	for text, want := range map[string]int{"0": 0, "500": 500, "1000": 1000, "": 0, "bad": 0, "-1": 0, "2000": timelineSteps} {
+		if got := parseScrub(text); got != want {
+			t.Errorf("parseScrub(%q) = %d, want %d", text, got, want)
+		}
+	}
+}
+
 func TestEntryAtOrBefore_SnapsByWallClock(t *testing.T) {
 	h := &History{entries: []recordv0.Entry{
 		historyEntry(2, time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)),

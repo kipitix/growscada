@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -25,10 +26,14 @@ func (h *History) renderTimeline() app.UI {
 	if value < 0 {
 		value = h.timelineRatio(h.positionTime(h.cursor), start, end)
 	}
-	ticks := make([]app.UI, 5)
+	tickCount := 5
+	if h.compact {
+		tickCount = 3
+	}
+	ticks := make([]app.UI, tickCount)
 	for i := range ticks {
 		ratio := float64(i) / float64(len(ticks)-1)
-		at := start.Add(end.Sub(start) * time.Duration(ratio))
+		at := start.Add(time.Duration(ratio * float64(end.Sub(start))))
 		ticks[i] = app.Div().
 			Style("position", "absolute").
 			Style("left", fmt.Sprintf("%.2f%%", float64(ratio)*100)).
@@ -93,7 +98,7 @@ func (h *History) renderTimeline() app.UI {
 						Style("margin", "0").
 						Style("accent-color", "var(--accent)").
 						OnInput(func(ctx app.Context, _ app.Event) {
-							h.scrub = ctx.JSSrc().Get("value").Int()
+							h.scrub = parseScrub(ctx.JSSrc().Get("value").String())
 							ctx.Update()
 						}).
 						OnChange(func(ctx app.Context, _ app.Event) { h.commitScrub(ctx) }),
@@ -320,6 +325,19 @@ func (h *History) loadEarlierPage(from int64, done func()) {
 		h.readFailed(ctx, err)
 		done()
 	})
+}
+
+// parseScrub reads the range input's string value without assuming the DOM
+// coercion syscall/js.Int performs on numbers.
+func parseScrub(text string) int {
+	value, err := strconv.Atoi(text)
+	if err != nil || value < 0 {
+		return 0
+	}
+	if value > timelineSteps {
+		return timelineSteps
+	}
+	return value
 }
 
 func formatTick(at time.Time) string {

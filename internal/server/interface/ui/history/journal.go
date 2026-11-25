@@ -53,9 +53,12 @@ func (h *History) renderJournal(view player.View) app.UI {
 	if h.compact {
 		return app.Div().
 			Attr("data-history-journal", "true").
+			Style("display", "flex").
+			Style("flex-direction", "column").
 			Style("flex-shrink", "0").
 			Style("height", "40%").
 			Style("min-height", "140px").
+			Style("overflow", "hidden").
 			Style("border-top", "1px solid var(--border)").
 			Body(panel)
 	}
