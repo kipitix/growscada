@@ -694,6 +694,55 @@ func TestPicker_LibraryStates(t *testing.T) {
 	}
 }
 
+// TestPicker_RowDotIsTheUnsavedMarkAlone: the dot a row carries is the
+// unsaved-changes mark of the list (task 112), never the details read's richer
+// state. Selecting a row replaces its item with the detail read (selectByID),
+// whose "saved"/"never saved" belongs to the details pane's words, not to the
+// row: a selected library whose changes are all saved keeps no dot.
+func TestPicker_RowDotIsTheUnsavedMarkAlone(t *testing.T) {
+	f := startLibraries(t, nil)
+	ctx := context.Background()
+	created, err := f.api.CreateLibrary(ctx, apiv0.CreateLibraryRequest{Name: "Widgets"})
+	if err != nil {
+		t.Fatalf("create library: %v", err)
+	}
+	lib := f.api.Library(created.ID)
+	state, err := lib.DraftState(ctx)
+	if err != nil {
+		t.Fatalf("DraftState: %v", err)
+	}
+	if _, err := lib.CreateWidgetType(ctx, apiv0.CreateWidgetTypeRequest{
+		Name: "gauge", HtmlTemplate: "<div></div>", Script: "function update(){}",
+		ScriptLanguage: "javascript", DefaultWidth: 100, DefaultHeight: 100, Version: state.Version,
+	}); err != nil {
+		t.Fatalf("CreateWidgetType: %v", err)
+	}
+	f.p.load(f.p.compoCtx)
+	f.run()
+
+	// A selected library with unsaved changes carries the mark.
+	f.selectByName("Widgets")
+	if html := app.HTMLString(f.p.Render()); !strings.Contains(html, `data-picker-dot="unsaved"`) {
+		t.Errorf("a selected library with unsaved changes: the row carries no dot")
+	}
+
+	// A Save makes the detail read say "saved"; the row carries no dot.
+	state, err = lib.DraftState(ctx)
+	if err != nil {
+		t.Fatalf("DraftState: %v", err)
+	}
+	if _, err := lib.SaveSavedState(ctx, apiv0.CreateSavedStateRequest{Version: state.Version, Title: "First", Author: "Ada"}); err != nil {
+		t.Fatalf("SaveSavedState: %v", err)
+	}
+	f.selectByName("Widgets")
+	if html := app.HTMLString(f.p.Render()); strings.Contains(html, `data-picker-dot=`) {
+		t.Errorf("a selected saved library: the row carries a dot, want none")
+	}
+	if item, ok := f.p.find(created.ID); !ok || item.State != StateSaved {
+		t.Errorf("the details read of a saved library: %+v, want the saved state in words", item)
+	}
+}
+
 func TestLibraryStateDetail(t *testing.T) {
 	for _, test := range []struct {
 		name          string

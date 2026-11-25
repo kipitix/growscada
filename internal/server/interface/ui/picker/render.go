@@ -169,7 +169,11 @@ func (p *Picker) renderRow(index int, item Item) app.UI {
 			Style("white-space", "nowrap").
 			Text(item.Name),
 	)
-	if item.State != "" {
+	// The dot a row carries is the unsaved-changes mark alone (task 112): the
+	// state in words is the details pane's, and selecting a row replaces its
+	// item with that detail read, whose richer state ("saved", "never saved")
+	// must not leak onto the row.
+	if item.StateKind == "unsaved" {
 		body = append(body, p.renderStateDot(item))
 	}
 	selected := id == p.selected && !p.creating
