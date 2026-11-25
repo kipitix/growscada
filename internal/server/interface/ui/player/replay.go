@@ -1,6 +1,7 @@
 package player
 
 import (
+	"context"
 	"errors"
 
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -98,36 +99,35 @@ func (s *ReplaySource) Close() {
 // on the UI goroutine. The next page is started only after this one has been
 // applied, preserving the Journal's order.
 func (s *ReplaySource) readReplayPage(gen uint64, from, until int64) {
-	s.ctx.Async(func() {
-		entries, err := s.project.Journal(s.ctx, from, replayPageSize)
-		s.ctx.Dispatch(func(app.Context) {
-			if gen != s.generation {
-				return
+	uiutil.Call(s.ctx, func(c context.Context) ([]recordv0.Entry, error) {
+		return s.project.Journal(c, from, replayPageSize)
+	}, func(_ app.Context, entries []recordv0.Entry) {
+		if gen != s.generation {
+			return
+		}
+		position := from
+		exhausted := false
+		for _, entry := range entries {
+			if entry.Seq <= position {
+				continue
 			}
-			if err != nil {
-				s.failed(err)
-				return
+			if entry.Seq > until {
+				exhausted = true
+				break
 			}
-			position := from
-			exhausted := false
-			for _, entry := range entries {
-				if entry.Seq <= position {
-					continue
-				}
-				if entry.Seq > until {
-					exhausted = true
-					break
-				}
-				s.deliver(entry, true)
-				position = entry.Seq
-			}
-			switch {
-			case position >= until, exhausted, position == from, len(entries) < replayPageSize:
-				s.openLive(gen, position)
-			default:
-				s.readReplayPage(gen, position, until)
-			}
-		})
+			s.deliver(entry, true)
+			position = entry.Seq
+		}
+		switch {
+		case position >= until, exhausted, position == from, len(entries) < replayPageSize:
+			s.openLive(gen, position)
+		default:
+			s.readReplayPage(gen, position, until)
+		}
+	}, func(_ app.Context, err error) {
+		if gen == s.generation {
+			s.failed(err)
+		}
 	})
 }
 
@@ -178,34 +178,35 @@ func (s *ReplaySource) refresh(gen uint64, position int64) {
 // Player.
 func (s *ReplaySource) readLivePage(gen uint64) {
 	from := s.known
-	s.ctx.Async(func() {
-		entries, err := s.project.Journal(s.ctx, from, replayPageSize)
-		s.ctx.Dispatch(func(app.Context) {
-			if gen != s.generation {
-				return
+	uiutil.Call(s.ctx, func(c context.Context) ([]recordv0.Entry, error) {
+		return s.project.Journal(c, from, replayPageSize)
+	}, func(_ app.Context, entries []recordv0.Entry) {
+		if gen != s.generation {
+			return
+		}
+		s.reading = false
+		advanced := false
+		for _, entry := range entries {
+			if entry.Seq <= s.known {
+				continue
 			}
-			s.reading = false
-			if err != nil {
-				s.failed(err)
-				return
+			s.deliver(entry, s.follow)
+			s.known = entry.Seq
+			if entry.Seq > s.pending {
+				s.pending = entry.Seq
 			}
-			advanced := false
-			for _, entry := range entries {
-				if entry.Seq <= s.known {
-					continue
-				}
-				s.deliver(entry, s.follow)
-				s.known = entry.Seq
-				if entry.Seq > s.pending {
-					s.pending = entry.Seq
-				}
-				advanced = true
-			}
-			if advanced && s.known < s.pending && len(entries) == replayPageSize {
-				s.reading = true
-				s.readLivePage(gen)
-			}
-		})
+			advanced = true
+		}
+		if advanced && s.known < s.pending && len(entries) == replayPageSize {
+			s.reading = true
+			s.readLivePage(gen)
+		}
+	}, func(_ app.Context, err error) {
+		if gen != s.generation {
+			return
+		}
+		s.reading = false
+		s.failed(err)
 	})
 }
 
