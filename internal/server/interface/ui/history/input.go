@@ -4,8 +4,6 @@ import (
 	"strings"
 
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
-
-	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 )
 
 // watchWidth switches the Journal from a right pane to a lower pane at the
@@ -73,7 +71,7 @@ func (h *History) noKeys() {
 }
 
 func (h *History) handleKey(event app.Value) {
-	if uiutil.KeyEventTyping(event) {
+	if keyComesFromField(event) {
 		return
 	}
 	switch strings.ToUpper(event.Get("target").Get("tagName").String()) {
@@ -97,4 +95,18 @@ func (h *History) handleKey(event app.Value) {
 		event.Call("preventDefault")
 		h.compoCtx.Dispatch(func(app.Context) { h.openCurrent() })
 	}
+}
+
+// keyComesFromField leaves typing and native controls alone. A synthetic event
+// may target window rather than an Element, where isContentEditable is absent;
+// reading it as text keeps that case from panicking in WASM.
+func keyComesFromField(event app.Value) bool {
+	target := event.Get("target")
+	switch strings.ToUpper(target.Get("tagName").String()) {
+	case "INPUT", "TEXTAREA", "SELECT":
+		return true
+	case "":
+		return false
+	}
+	return target.Get("isContentEditable").String() == "true"
 }
