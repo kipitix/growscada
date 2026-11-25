@@ -7,6 +7,7 @@ import (
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
 	apiv0 "github.com/kipitix/growscada/contract/api/v0"
+	projectv0 "github.com/kipitix/growscada/contract/project/v0"
 )
 
 // recordingSource records what the Player asks of it and lets a test report
@@ -91,6 +92,36 @@ func TestPlayer_LostConnection(t *testing.T) {
 	source.events.Lost(true)
 	if len(*scheduled) != scheduledRetry {
 		t.Errorf("repeated losses scheduled %d callbacks, want %d", len(*scheduled), scheduledRetry)
+	}
+}
+
+// TestPlayer_ApplyReplay: a replay entry moves the same model a Source entry
+// does, and an older entry cannot roll the picture back.
+func TestPlayer_ApplyReplay(t *testing.T) {
+	tagID := id("speed")
+	p, _ := newTestPlayer(&recordingSource{})
+	p.model.SetDeployment(deployment(1, []projectv0.TagDefinition{{ID: tagID, Name: "speed", Type: "integer"}}, nil, nil))
+
+	p.Apply(tagEntry(5, tagID, "42", "good"))
+	if p.Position() != 5 {
+		t.Fatalf("position = %d, want 5", p.Position())
+	}
+	if state, ok := p.model.TagState(tagID); !ok || state.Value != "42" || state.Seq != 5 {
+		t.Fatalf("state = %+v, %v, want 42 at 5", state, ok)
+	}
+
+	p.Apply(tagEntry(4, tagID, "old", "bad"))
+	if p.Position() != 5 {
+		t.Errorf("an older entry moved the position back to %d", p.Position())
+	}
+	if state, _ := p.model.TagState(tagID); state.Value != "42" {
+		t.Errorf("an older entry rolled the state back: %+v", state)
+	}
+
+	p.Close()
+	p.Apply(tagEntry(6, tagID, "43", "good"))
+	if p.Position() != 5 {
+		t.Error("a closed Player applied a replay entry")
 	}
 }
 

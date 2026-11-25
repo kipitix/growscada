@@ -141,6 +141,18 @@ func (p *Player) Connected() bool { return p.model.Connected() }
 // View returns the picture Operation renders.
 func (p *Player) View() View { return p.model.View() }
 
+// Apply delivers one replayed Journal entry to the model. History uses it to
+// move through entries it has already read without reopening the starting
+// state; a Source delivers through the same path. The greater position and
+// Deployment number still win, so a live entry that overtook the replay is
+// never rolled back.
+func (p *Player) Apply(entry recordv0.Entry) {
+	if p == nil || p.closed {
+		return
+	}
+	p.apply(entry)
+}
+
 // Resync is the explicit open: it reads a starting state (GET …/operation)
 // and opens the stream after its position. It runs on mount, on a switch of
 // Project and on a reconnect the browser has given up on (ADR 0020). The
