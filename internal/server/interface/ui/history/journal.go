@@ -133,37 +133,22 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 	for _, entry := range h.entries[start:end] {
 		entry := entry
 		active := entry.Seq == h.cursor
-		bg, border := "transparent", "3px solid transparent"
+		kind := ""
 		if active {
-			bg, border = "var(--accent-bg)", "3px solid var(--accent)"
+			kind = "accent"
 		}
-		rows = append(rows, app.Button().
-			Attr("data-journal-seq", fmt.Sprint(entry.Seq)).
-			Attr("id", fmt.Sprintf("gs-journal-%d", entry.Seq)).
-			Attr("aria-current", boolText(active)).
+		content := app.Div().
 			Style("display", "flex").
 			Style("align-items", "center").
 			Style("gap", "8px").
-			Style("box-sizing", "border-box").
 			Style("width", "100%").
-			Style("min-height", "26px").
-			Style("padding", "3px 8px").
-			Style("border", "none").
-			Style("border-left", border).
-			Style("background", bg).
-			Style("color", "var(--text)").
-			Style("text-align", "left").
-			Style("cursor", "pointer").
 			Body(
 				app.Span().
 					Style("flex-shrink", "0").
-					Style("font-size", "10px").
 					Style("font-variant-numeric", "tabular-nums").
-					Style("color", "var(--text-3)").
 					Text(entryTime(entry).Format("15:04:05")),
 				app.Span().
 					Style("flex-shrink", "0").
-					Style("font-size", "10px").
 					Style("color", journalColor(entry.Type)).
 					Text(string(entry.Type)),
 				app.Span().
@@ -172,10 +157,17 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 					Style("overflow", "hidden").
 					Style("text-overflow", "ellipsis").
 					Style("white-space", "nowrap").
-					Style("font-size", "11px").
 					Text(journalSummary(entry, view)),
-			).
-			OnClick(func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }))
+			)
+		rows = append(rows, uiutil.ButtonWithContent(content, kind, true,
+			fmt.Sprintf("Jump to Journal entry #%d", entry.Seq), uiutil.ButtonRow,
+			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }).
+			Attr("data-journal-seq", fmt.Sprint(entry.Seq)).
+			Attr("id", fmt.Sprintf("gs-journal-%d", entry.Seq)).
+			Attr("aria-current", boolText(active)).
+			Style("display", "flex").
+			Style("width", "100%").
+			Style("text-align", "left"))
 	}
 	return rows
 }

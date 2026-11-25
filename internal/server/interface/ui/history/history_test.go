@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -258,5 +259,24 @@ func TestEntryAtOrBefore_SnapsByWallClock(t *testing.T) {
 	}
 	if got := h.entryAtOrBefore(time.Date(2026, 11, 25, 10, 3, 0, 0, time.UTC)); got != 5 {
 		t.Errorf("after the window = %d, want 5", got)
+	}
+}
+
+func TestHistory_ActionsUseSharedButtonMetric(t *testing.T) {
+	entry := historyEntry(1, time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC))
+	entry.Type = recordv0.EntryTypeDeployment
+	entry.TagState = nil
+	entry.Deployment = &recordv0.Deployment{Number: 1, Cause: recordv0.DeploymentCauseDeploy}
+	h := &History{entries: []recordv0.Entry{entry}, cursor: 1, live: 1, scrub: -1}
+
+	for name, html := range map[string]string{
+		"journal row":       app.HTMLString(h.renderJournalRows(player.View{})[0]),
+		"deployment marker": app.HTMLString(h.renderTimeline()),
+	} {
+		for _, want := range []string{"data-gs-button", "min-height:30px", "font-size:12px"} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s lacks %q: %s", name, want, html)
+			}
+		}
 	}
 }

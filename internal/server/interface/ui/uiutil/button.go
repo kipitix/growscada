@@ -32,7 +32,14 @@ const (
 // the picker's page, the Library's and the Project's headers and dialogs, and
 // the rows of their lists (task 77, task 80).
 func Button(text, kind string, enabled bool, title string, layout ButtonLayout, onClick func(app.Context, app.Event), options ...app.EventOption) app.HTMLButton {
-	return button(kind, enabled, title, layout, app.Text(text), onClick, options...)
+	return ButtonWithContent(app.Text(text), kind, enabled, title, layout, onClick, options...)
+}
+
+// ButtonWithContent renders one action around custom content, such as a Journal
+// row. It shares Button's palette, metric and disabled state; only the content
+// and the handler belong to the caller.
+func ButtonWithContent(content app.UI, kind string, enabled bool, title string, layout ButtonLayout, onClick func(app.Context, app.Event), options ...app.EventOption) app.HTMLButton {
+	return button(kind, enabled, title, layout, content, onClick, options...)
 }
 
 // IconButton is Button with an icon and no text: the picker's actions

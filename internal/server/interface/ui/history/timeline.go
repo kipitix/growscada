@@ -51,21 +51,14 @@ func (h *History) renderTimeline() app.UI {
 		}
 		entry := entry
 		ratio := h.timelineRatio(entryTime(entry), start, end)
-		markers = append(markers, app.Button().
+		markers = append(markers, uiutil.IconButton(app.Text("◆"), "accent", true,
+			deploymentSummary(entry), uiutil.ButtonBar,
+			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }).
 			Attr("data-history-deployment-marker", fmt.Sprint(entry.Deployment.Number)).
-			Attr("aria-label", deploymentSummary(entry)).
-			Title(deploymentSummary(entry)).
 			Style("position", "absolute").
 			Style("left", fmt.Sprintf("%.2f%%", float64(ratio)*100)).
 			Style("top", "0").
-			Style("transform", "translateX(-50%)").
-			Style("padding", "0").
-			Style("border", "none").
-			Style("background", "transparent").
-			Style("color", "var(--accent)").
-			Style("cursor", "pointer").
-			Text("◆").
-			OnClick(func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }))
+			Style("transform", "translateX(-50%)"))
 	}
 	return app.Div().
 		Attr("data-history-timeline", "true").
