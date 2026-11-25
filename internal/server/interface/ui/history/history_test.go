@@ -23,18 +23,30 @@ type mountHistory struct{ *History }
 func (m mountHistory) OnPreRender(ctx app.Context) { m.OnMount(ctx) }
 
 type historySource struct {
-	from   int64
-	until  int64
-	follow bool
-	closed bool
+	from    int64
+	until   int64
+	follow  bool
+	closed  bool
+	events  player.Events
+	observe func(recordv0.Entry)
 }
 
-func (s *historySource) Open(_ app.Context, from int64, _ player.Events) {
-	s.from, s.closed = from, false
+func (s *historySource) Open(_ app.Context, from int64, events player.Events) {
+	s.from, s.events, s.closed = from, events, false
 }
 
 func (s *historySource) Seek(until int64, follow bool) { s.until, s.follow = until, follow }
+func (s *historySource) Follow(follow bool)            { s.follow = follow }
 func (s *historySource) Close()                        { s.closed = true }
+
+func (s *historySource) emit(entry recordv0.Entry) {
+	if s.observe != nil {
+		s.observe(entry)
+	}
+	if s.events.Entry != nil {
+		s.events.Entry(entry)
+	}
+}
 
 func historyEntry(seq int64, at time.Time) recordv0.Entry {
 	return recordv0.Entry{
@@ -99,7 +111,10 @@ func mountHistoryFixture(t *testing.T) *historyFixture {
 	t.Cleanup(server.Close)
 	source := &historySource{}
 	h := New(apiclient.New(server.URL, server.Client()))
-	h.newSource = func(*apiclient.ProjectClient, func(recordv0.Entry), func(error)) replaySource { return source }
+	h.newSource = func(_ *apiclient.ProjectClient, observe func(recordv0.Entry), _ func(error)) replaySource {
+		source.observe = observe
+		return source
+	}
 	h.SetProject(historyProject)
 	engine := uitest.Load(t, mountHistory{h})
 	return &historyFixture{history: h, source: source, engine: engine}
@@ -135,13 +150,19 @@ func TestHistory_LoadsPausesAndSeeks(t *testing.T) {
 	}
 
 	f.run(func() { h.seekTo(4, true) })
-	if h.cursor != 4 || h.player.Position() != 4 {
-		t.Fatalf("forward replay cursor=%d player=%d, want 4/4", h.cursor, h.player.Position())
+	if h.cursor != 4 || h.player.Position() != 4 || !f.source.follow {
+		t.Fatalf("forward replay cursor=%d player=%d follow=%v, want 4/4/true", h.cursor, h.player.Position(), f.source.follow)
+	}
+
+	live := historyEntry(5, time.Date(2026, 11, 25, 10, 4, 0, 0, time.UTC))
+	f.run(func() { f.source.emit(live) })
+	if h.cursor != 5 || h.live != 5 || h.player.Position() != 5 {
+		t.Fatalf("live follow cursor=%d live=%d player=%d, want 5/5/5", h.cursor, h.live, h.player.Position())
 	}
 
 	f.run(func() { h.step(-1) })
-	if h.cursor != 3 || f.source.until != 3 || f.source.follow {
-		t.Fatalf("backward step cursor=%d target=%d follow=%v, want 3/3/false", h.cursor, f.source.until, f.source.follow)
+	if h.cursor != 4 || f.source.until != 4 || f.source.follow {
+		t.Fatalf("backward step cursor=%d target=%d follow=%v, want 4/4/false", h.cursor, f.source.until, f.source.follow)
 	}
 }
 

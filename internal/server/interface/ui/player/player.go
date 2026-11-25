@@ -78,6 +78,9 @@ type Player struct {
 	closed         bool
 	retryScheduled bool
 	retryDelay     time.Duration
+	// reconnect is the owner's policy after an exhausted stream or Deployment
+	// read. Operation resyncs the present; History rereads its own cursor.
+	reconnect func()
 	// after schedules a delayed callback on the UI goroutine; ctx.After by
 	// default, replaceable by a test.
 	after func(time.Duration, func())
@@ -113,6 +116,15 @@ func New(ctx app.Context, project *apiclient.ProjectClient, source Source) *Play
 // entries silently.
 func (p *Player) WithOnChange(onChange func()) *Player {
 	p.onChange = onChange
+	return p
+}
+
+// WithReconnect sets the owner's policy after an exhausted stream or Deployment
+// read. The default is Resync, which reads the present for Operation. History
+// supplies a reread of its own cursor so a paused past is never replaced by the
+// present.
+func (p *Player) WithReconnect(reconnect func()) *Player {
+	p.reconnect = reconnect
 	return p
 }
 
@@ -331,6 +343,10 @@ func (p *Player) scheduleResync() {
 	p.after(delay, func() {
 		p.retryScheduled = false
 		if p.opens != open {
+			return
+		}
+		if p.reconnect != nil {
+			p.reconnect()
 			return
 		}
 		p.Resync()

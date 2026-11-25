@@ -95,6 +95,25 @@ func TestPlayer_LostConnection(t *testing.T) {
 	}
 }
 
+// TestPlayer_ExhaustedLossUsesOwnerReconnect: Operation keeps the default
+// current-state resync, while History can reconnect at its own cursor.
+func TestPlayer_ExhaustedLossUsesOwnerReconnect(t *testing.T) {
+	source := &recordingSource{}
+	p, scheduled := newTestPlayer(source)
+	reconnected := 0
+	p.WithReconnect(func() { reconnected++ })
+	p.open()
+
+	source.events.Lost(true)
+	if len(*scheduled) != 1 {
+		t.Fatalf("scheduled callbacks = %d, want one reconnect", len(*scheduled))
+	}
+	(*scheduled)[0]()
+	if reconnected != 1 {
+		t.Fatalf("owner reconnect called %d times, want 1", reconnected)
+	}
+}
+
 // TestPlayer_ApplyReplay: a replay entry moves the same model a Source entry
 // does, and an older entry cannot roll the picture back.
 func TestPlayer_ApplyReplay(t *testing.T) {

@@ -63,6 +63,12 @@ func (s *ReplaySource) Seek(until int64, follow bool) {
 	s.until, s.follow = until, follow
 }
 
+// Follow changes whether live-tail entries reach the Player without reopening
+// the Source. History uses it when a forward replay reaches the live edge.
+func (s *ReplaySource) Follow(follow bool) {
+	s.follow = follow
+}
+
 // Open starts after from, replays to the cursor set by Seek, and then opens the
 // live notifier. A replaced open's reads and callbacks are ignored.
 func (s *ReplaySource) Open(ctx app.Context, from int64, events Events) {

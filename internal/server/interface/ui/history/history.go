@@ -39,6 +39,7 @@ const (
 type replaySource interface {
 	player.Source
 	Seek(until int64, follow bool)
+	Follow(follow bool)
 }
 
 // History shows one Project's operational past. Root chooses the Project in the
@@ -58,6 +59,7 @@ type History struct {
 	newSource func(*apiclient.ProjectClient, func(recordv0.Entry), func(error)) replaySource
 
 	player *player.Player
+	source replaySource
 	// entries is the loaded Journal window, strictly ordered by position. The
 	// live tail and older pages merge into it; the server's global positions may
 	// have gaps, so order is by Seq rather than by slice index.
@@ -257,11 +259,14 @@ func (h *History) startAt(position int64, follow bool) {
 func (h *History) startPlayer(snapshot apiv0.OperationStateResponse, until int64, follow bool) {
 	source := h.newSource(h.content, h.recordEntry, h.sourceError)
 	source.Seek(until, follow)
-	h.player = player.New(h.compoCtx, h.content, source).WithOnChange(func() {
-		if h.mounted {
-			h.compoCtx.Update()
-		}
-	})
+	h.source = source
+	h.player = player.New(h.compoCtx, h.content, source).
+		WithOnChange(func() {
+			if h.mounted {
+				h.compoCtx.Update()
+			}
+		}).
+		WithReconnect(func() { h.startAt(h.cursor, h.cursor == h.live) })
 	h.player.Start(snapshot)
 }
 
@@ -270,6 +275,7 @@ func (h *History) stopPlayer() {
 		h.player.Close()
 		h.player = nil
 	}
+	h.source = nil
 }
 
 // seekTo moves to an entry. Forward moves inside the loaded window reuse the
@@ -293,6 +299,9 @@ func (h *History) seekTo(position int64, pause bool) {
 		}
 		if h.player.Position() >= position {
 			h.setCursor(position)
+			if h.source != nil {
+				h.source.Follow(position == h.live)
+			}
 			return
 		}
 	}
