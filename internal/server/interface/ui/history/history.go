@@ -499,18 +499,22 @@ func (h *History) renderSceneArea(view player.View) app.UI {
 		)
 }
 
-func (h *History) renderDeploymentBar(deployment *apiv0.DeploymentResponse) app.UI {
-	if deployment == nil {
-		return app.Div()
-	}
-	text := fmt.Sprintf("Deployment #%d", deployment.Number)
-	if deployment.SavedStateNumber != nil {
-		text += fmt.Sprintf(" · Saved state #%d", *deployment.SavedStateNumber)
+func deploymentText(number int, savedStateNumber, rolledBackFrom *int) string {
+	text := fmt.Sprintf("Deployment #%d", number)
+	if savedStateNumber != nil {
+		text += fmt.Sprintf(" · Saved state #%d", *savedStateNumber)
 	} else {
 		text += " · Project file"
 	}
-	if deployment.RolledBackFrom != nil {
-		text += fmt.Sprintf(" · Rollback of #%d", *deployment.RolledBackFrom)
+	if rolledBackFrom != nil {
+		text += fmt.Sprintf(" · Rollback of #%d", *rolledBackFrom)
+	}
+	return text
+}
+
+func (h *History) renderDeploymentBar(deployment *apiv0.DeploymentResponse) app.UI {
+	if deployment == nil {
+		return app.Div()
 	}
 	return app.Div().
 		Attr("data-history-deployment", strconv.Itoa(deployment.Number)).
@@ -520,7 +524,7 @@ func (h *History) renderDeploymentBar(deployment *apiv0.DeploymentResponse) app.
 		Style("background", "var(--bg-elevated)").
 		Style("color", "var(--text-2)").
 		Style("font-size", "12px").
-		Text(text)
+		Text(deploymentText(deployment.Number, deployment.SavedStateNumber, deployment.RolledBackFrom))
 }
 
 func (h *History) renderSceneTabs(view player.View, selected uuid.UUID) app.UI {

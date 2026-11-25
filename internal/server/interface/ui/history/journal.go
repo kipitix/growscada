@@ -201,16 +201,7 @@ func deploymentSummary(entry recordv0.Entry) string {
 		return "Deployment"
 	}
 	d := entry.Deployment
-	text := fmt.Sprintf("Deployment #%d", d.Number)
-	if d.SavedStateNumber != nil {
-		text += fmt.Sprintf(" · Saved state #%d", *d.SavedStateNumber)
-	} else {
-		text += " · Project file"
-	}
-	if d.RolledBackFrom != nil {
-		text += fmt.Sprintf(" · Rollback of #%d", *d.RolledBackFrom)
-	}
-	return text
+	return deploymentText(d.Number, d.SavedStateNumber, d.RolledBackFrom)
 }
 
 func journalColor(entryType recordv0.EntryType) string {
