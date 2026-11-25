@@ -1,9 +1,8 @@
 package history
 
 import (
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
+	"context"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,7 +16,16 @@ import (
 	"github.com/kipitix/growscada/internal/apiclient"
 	"github.com/kipitix/growscada/internal/server/interface/ui/player"
 	"github.com/kipitix/growscada/internal/server/interface/ui/uitest"
+	"github.com/kipitix/growscada/internal/server/servertest"
 )
+
+var postgres servertest.Postgres
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	postgres.Close()
+	os.Exit(code)
+}
 
 type mountHistory struct{ *History }
 
@@ -44,7 +52,7 @@ func (s *historySource) emit(entry recordv0.Entry) {
 	if s.observe != nil {
 		s.observe(entry)
 	}
-	if s.events.Entry != nil {
+	if s.follow && s.events.Entry != nil {
 		s.events.Entry(entry)
 	}
 }
@@ -54,71 +62,72 @@ func historyEntry(seq int64, at time.Time) recordv0.Entry {
 		Header:    recordv0.Header{SchemaVersion: recordv0.SchemaVersion()},
 		Seq:       seq,
 		Timestamp: at.Format(time.RFC3339Nano),
-		ProjectID: historyProject,
+		ProjectID: servertest.MainProject,
 		Type:      recordv0.EntryTypeTagState,
 		TagState:  &recordv0.TagState{TagID: historyTag, Value: strconv.FormatInt(seq, 10), Quality: "good"},
 	}
 }
 
-var (
-	historyProject = uuid.NewSHA1(uuid.Nil, []byte("history-project"))
-	historyTag     = uuid.NewSHA1(uuid.Nil, []byte("history-tag"))
-)
+var historyTag = uuid.NewSHA1(uuid.Nil, []byte("history-tag"))
 
 type historyFixture struct {
 	history *History
 	source  *historySource
 	engine  *uitest.Engine
+	project *apiclient.ProjectClient
+	tagID   uuid.UUID
+	seqs    []int64
 }
 
+// mountHistoryFixture arranges a deployed Tag on the real API, writes three
+// values, and mounts History over that server. The Source is a test double only
+// for live notifications; starting states and Journal pages are the server's.
 func mountHistoryFixture(t *testing.T) *historyFixture {
 	t.Helper()
-	entries := []recordv0.Entry{
-		historyEntry(1, time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)),
-		historyEntry(2, time.Date(2026, 11, 25, 10, 1, 0, 0, time.UTC)),
-		historyEntry(3, time.Date(2026, 11, 25, 10, 2, 0, 0, time.UTC)),
+	srv, _ := servertest.StartAPI(t, postgres.DB(t))
+	api := apiclient.New(srv.URL, srv.Client())
+	project := api.Project(servertest.MainProject)
+	tag, err := project.CreateTag(context.Background(), apiv0.CreateTagRequest{Name: "speed", Type: "integer"})
+	if err != nil {
+		t.Fatalf("create tag: %v", err)
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.URL.Path == apiv0.PathPrefix+apiv0.ProjectPath(historyProject.String())+apiv0.OperationPath:
-			position := int64(3)
-			if raw := r.URL.Query().Get(apiv0.OperationQueryAt); raw != "" {
-				position, _ = strconv.ParseInt(raw, 10, 64)
-				if position > 1 {
-					position = 0 // a Checkpoint before the requested entry
-				}
-			}
-			_ = json.NewEncoder(w).Encode(apiv0.OperationStateResponse{
-				Position: position, TagStates: map[string]apiv0.TagStateResponse{},
-			})
-		case r.URL.Path == apiv0.PathPrefix+apiv0.ProjectPath(historyProject.String())+apiv0.JournalPath:
-			from, _ := strconv.ParseInt(r.URL.Query().Get(apiv0.JournalQueryFrom), 10, 64)
-			limit, _ := strconv.Atoi(r.URL.Query().Get(apiv0.JournalQueryLimit))
-			page := make([]recordv0.Entry, 0, limit)
-			for _, entry := range entries {
-				if entry.Seq > from {
-					page = append(page, entry)
-					if len(page) == limit {
-						break
-					}
-				}
-			}
-			_ = json.NewEncoder(w).Encode(apiv0.JournalResponse{Entries: page})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(server.Close)
+	if _, err := project.CreateScene(context.Background(), apiv0.CreateSceneRequest{Name: "Overview", Width: 800, Height: 600}); err != nil {
+		t.Fatalf("create scene: %v", err)
+	}
+	servertest.DeployProject(t, postgres.DB(t), servertest.MainProject)
+	f := &historyFixture{project: project, tagID: tag.ID}
+	f.write(t, "1")
+	f.write(t, "2")
+	f.write(t, "3")
+
 	source := &historySource{}
-	h := New(apiclient.New(server.URL, server.Client()))
+	h := New(api)
 	h.newSource = func(_ *apiclient.ProjectClient, observe func(recordv0.Entry), _ func(error)) replaySource {
 		source.observe = observe
 		return source
 	}
-	h.SetProject(historyProject)
+	h.SetProject(servertest.MainProject)
 	engine := uitest.Load(t, mountHistory{h})
-	return &historyFixture{history: h, source: source, engine: engine}
+	engine.ConsumeAll()
+	f.history, f.source, f.engine = h, source, engine
+	return f
+}
+
+func (f *historyFixture) write(t *testing.T, value string) recordv0.Entry {
+	t.Helper()
+	written, err := f.project.SetTagValue(context.Background(), f.tagID, value, "good")
+	if err != nil {
+		t.Fatalf("set tag value: %v", err)
+	}
+	entries, err := f.project.Journal(context.Background(), written-1, 1)
+	if err != nil {
+		t.Fatalf("read written entry: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Seq != written {
+		t.Fatalf("written entries = %+v, want position %d", entries, written)
+	}
+	f.seqs = append(f.seqs, written)
+	return entries[0]
 }
 
 func (f *historyFixture) run(callback func()) {
@@ -132,38 +141,39 @@ func (f *historyFixture) run(callback func()) {
 func TestHistory_LoadsPausesAndSeeks(t *testing.T) {
 	f := mountHistoryFixture(t)
 	h := f.history
-	if !h.loaded || h.cursor != 3 || h.live != 3 || len(h.entries) != 3 {
-		t.Fatalf("loaded=%v cursor=%d live=%d entries=%d err=%q toasts=%+v, want 3/3/3", h.loaded, h.cursor, h.live, len(h.entries), h.loadErr, f.engine.TakeToasts())
+	second, third := f.seqs[1], f.seqs[2]
+	if !h.loaded || h.cursor != third || h.live != third || len(h.entries) != 4 {
+		t.Fatalf("loaded=%v cursor=%d live=%d entries=%d err=%q toasts=%+v, want 3/3/3 and four entries", h.loaded, h.cursor, h.live, len(h.entries), h.loadErr, f.engine.TakeToasts())
 	}
-	if f.source.until != 3 || !f.source.follow {
-		t.Fatalf("source target = %d follow=%v, want 3/true", f.source.until, f.source.follow)
-	}
-
-	f.run(func() { h.seekTo(2, true) })
-	if h.cursor != 2 || h.live != 3 || f.source.until != 2 || f.source.follow {
-		t.Fatalf("paused cursor=%d live=%d target=%d follow=%v, want 2/3/2/false", h.cursor, h.live, f.source.until, f.source.follow)
+	if f.source.until != third || !f.source.follow {
+		t.Fatalf("source target = %d follow=%v, want %d/true", f.source.until, f.source.follow, third)
 	}
 
-	entry := historyEntry(4, time.Date(2026, 11, 25, 10, 3, 0, 0, time.UTC))
-	f.run(func() { h.recordEntry(entry) })
-	if h.cursor != 2 || h.live != 4 {
+	f.run(func() { h.seekTo(second, true) })
+	if h.cursor != second || h.live != third || f.source.until != second || f.source.follow {
+		t.Fatalf("paused cursor=%d live=%d target=%d follow=%v, want %d/%d/%d/false", h.cursor, h.live, f.source.until, f.source.follow, second, third, second)
+	}
+
+	entry := f.write(t, "4")
+	f.run(func() { f.source.emit(entry) })
+	if h.cursor != second || h.live != entry.Seq {
 		t.Fatalf("live tail moved paused cursor: cursor=%d live=%d", h.cursor, h.live)
 	}
 
-	f.run(func() { h.seekTo(4, true) })
-	if h.cursor != 4 || h.player.Position() != 4 || !f.source.follow {
-		t.Fatalf("forward replay cursor=%d player=%d follow=%v, want 4/4/true", h.cursor, h.player.Position(), f.source.follow)
+	f.run(func() { h.seekTo(entry.Seq, true) })
+	if h.cursor != entry.Seq || h.player.Position() != entry.Seq || !f.source.follow {
+		t.Fatalf("forward replay cursor=%d player=%d follow=%v, want %d/%d/true", h.cursor, h.player.Position(), f.source.follow, entry.Seq, entry.Seq)
 	}
 
-	live := historyEntry(5, time.Date(2026, 11, 25, 10, 4, 0, 0, time.UTC))
+	live := f.write(t, "5")
 	f.run(func() { f.source.emit(live) })
-	if h.cursor != 5 || h.live != 5 || h.player.Position() != 5 {
-		t.Fatalf("live follow cursor=%d live=%d player=%d, want 5/5/5", h.cursor, h.live, h.player.Position())
+	if h.cursor != live.Seq || h.live != live.Seq || h.player.Position() != live.Seq {
+		t.Fatalf("live follow cursor=%d live=%d player=%d, want %d/%d/%d", h.cursor, h.live, h.player.Position(), live.Seq, live.Seq, live.Seq)
 	}
 
 	f.run(func() { h.step(-1) })
-	if h.cursor != 4 || f.source.until != 4 || f.source.follow {
-		t.Fatalf("backward step cursor=%d target=%d follow=%v, want 4/4/false", h.cursor, f.source.until, f.source.follow)
+	if h.cursor != entry.Seq || f.source.until != entry.Seq || f.source.follow {
+		t.Fatalf("backward step cursor=%d target=%d follow=%v, want %d/%d/false", h.cursor, f.source.until, f.source.follow, entry.Seq, entry.Seq)
 	}
 }
 
@@ -172,7 +182,8 @@ func TestHistory_LoadsPausesAndSeeks(t *testing.T) {
 func TestHistory_EntriesPlayback(t *testing.T) {
 	f := mountHistoryFixture(t)
 	h := f.history
-	f.run(func() { h.seekTo(1, true) })
+	first, second, third := f.seqs[0], f.seqs[1], f.seqs[2]
+	f.run(func() { h.seekTo(first, true) })
 	var scheduled []func()
 	h.after = func(_ time.Duration, callback func()) { scheduled = append(scheduled, callback) }
 	f.run(func() {
@@ -184,16 +195,16 @@ func TestHistory_EntriesPlayback(t *testing.T) {
 	}
 	f.engine.ConsumeAll()
 	scheduled[0]()
-	if h.cursor != 2 || !h.playing {
-		t.Fatalf("first tick cursor=%d playing=%v, want 2/true", h.cursor, h.playing)
+	if h.cursor != second || !h.playing {
+		t.Fatalf("first tick cursor=%d playing=%v, want %d/true", h.cursor, h.playing, second)
 	}
 	scheduled[1]()
-	if h.cursor != 3 || !h.playing {
-		t.Fatalf("second tick cursor=%d playing=%v, want 3/true", h.cursor, h.playing)
+	if h.cursor != third || !h.playing {
+		t.Fatalf("second tick cursor=%d playing=%v, want %d/true", h.cursor, h.playing, third)
 	}
 	scheduled[2]()
-	if h.cursor != 3 || h.playing {
-		t.Fatalf("live edge cursor=%d playing=%v, want 3/false", h.cursor, h.playing)
+	if h.cursor != third || h.playing {
+		t.Fatalf("live edge cursor=%d playing=%v, want %d/false", h.cursor, h.playing, third)
 	}
 }
 
@@ -202,8 +213,13 @@ func TestHistory_EntriesPlayback(t *testing.T) {
 func TestHistory_TimePlayback(t *testing.T) {
 	f := mountHistoryFixture(t)
 	h := f.history
-	f.run(func() { h.seekTo(1, true) })
-	now := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	first, third := f.seqs[0], f.seqs[2]
+	base := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	for i := range h.entries {
+		h.entries[i].Timestamp = base.Add(time.Duration(i) * 5 * time.Minute).Format(time.RFC3339Nano)
+	}
+	f.run(func() { h.seekTo(first, true) })
+	now := h.positionTime(first)
 	h.now = func() time.Time { return now }
 	var scheduled []func()
 	h.after = func(_ time.Duration, callback func()) { scheduled = append(scheduled, callback) }
@@ -213,8 +229,8 @@ func TestHistory_TimePlayback(t *testing.T) {
 	})
 	now = now.Add(time.Second)
 	scheduled[0]()
-	if h.cursor != 3 || h.playing {
-		t.Fatalf("time playback cursor=%d playing=%v, want 3/false", h.cursor, h.playing)
+	if h.cursor != third || h.playing {
+		t.Fatalf("time playback cursor=%d playing=%v, want %d/false", h.cursor, h.playing, third)
 	}
 }
 
