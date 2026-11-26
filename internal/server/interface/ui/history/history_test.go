@@ -241,6 +241,47 @@ func TestHistory_TimePlayback(t *testing.T) {
 	}
 }
 
+// TestScrubMoment_ScalesALongHistory: the right part of a scale longer than a
+// season is still a moment inside the window instead of a wrapped one.
+func TestScrubMoment_ScalesALongHistory(t *testing.T) {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(200 * 24 * time.Hour)
+	if got := scrubMoment(start, end, 0); !got.Equal(start) {
+		t.Errorf("left edge = %s, want %s", got, start)
+	}
+	if got := scrubMoment(start, end, timelineSteps); !got.Equal(end) {
+		t.Errorf("right edge = %s, want %s", got, end)
+	}
+	mid := scrubMoment(start, end, timelineSteps/2)
+	want := start.Add(100 * 24 * time.Hour)
+	if diff := mid.Sub(want); diff < -time.Second || diff > time.Second {
+		t.Errorf("middle = %s, want %s", mid, want)
+	}
+	nearEnd := scrubMoment(start, end, timelineSteps-1)
+	if nearEnd.Before(start) || end.Sub(nearEnd) > 6*time.Hour {
+		t.Errorf("value %d = %s, want within six hours of %s", timelineSteps-1, nearEnd, end)
+	}
+}
+
+// TestPositionTime_ScalesALongGap: interpolating between two entries a year and
+// a long run of global positions apart stays inside the gap instead of wrapping.
+func TestPositionTime_ScalesALongGap(t *testing.T) {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(365 * 24 * time.Hour)
+	h := &History{entries: []recordv0.Entry{
+		historyEntry(1, start),
+		historyEntry(100001, end),
+	}}
+	mid := h.positionTime(50001)
+	want := start.Add(182*24*time.Hour + 12*time.Hour)
+	if diff := mid.Sub(want); diff < -time.Second || diff > time.Second {
+		t.Errorf("position 50001 = %s, want %s", mid, want)
+	}
+	if mid.Before(start) || mid.After(end) {
+		t.Errorf("position 50001 = %s, outside %s..%s", mid, start, end)
+	}
+}
+
 func TestJournalSummary_NamesSavedStateAndTag(t *testing.T) {
 	saved := 7
 	rolledFrom := 3

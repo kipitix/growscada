@@ -117,7 +117,7 @@ func (h *History) commitScrub(ctx app.Context) {
 		return
 	}
 	start, end := h.timelineDomain()
-	at := start.Add(end.Sub(start) * time.Duration(value) / timelineSteps)
+	at := scrubMoment(start, end, value)
 	position := h.entryAtOrBefore(at)
 	if position == 0 && at.Before(entryTime(h.entries[0])) {
 		h.loadEarlier(func() {
@@ -128,6 +128,20 @@ func (h *History) commitScrub(ctx app.Context) {
 		return
 	}
 	h.seekTo(position, true)
+}
+
+// scrubMoment maps a 0..timelineSteps scrubber value onto the scale. The span
+// is scaled in floating point: a history of a few months overflows a
+// time.Duration when multiplied by the steps in integers, and the right part
+// of the scale then lands on a wrapped, wrong moment.
+func scrubMoment(start, end time.Time, value int) time.Time {
+	if !end.After(start) || value <= 0 {
+		return start
+	}
+	if value >= timelineSteps {
+		return end
+	}
+	return start.Add(time.Duration(float64(end.Sub(start)) * float64(value) / float64(timelineSteps)))
 }
 
 func (h *History) timelineDomain() (time.Time, time.Time) {

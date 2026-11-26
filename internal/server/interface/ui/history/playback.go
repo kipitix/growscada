@@ -149,7 +149,10 @@ func (h *History) positionTime(position int64) time.Time {
 	if !end.After(start) || after.Seq <= before.Seq {
 		return start
 	}
-	return start.Add(end.Sub(start) * time.Duration(position-before.Seq) / time.Duration(after.Seq-before.Seq))
+	// The share is scaled in floating point: a long gap between two entries
+	// overflows a time.Duration in the integer product.
+	share := float64(position-before.Seq) / float64(after.Seq-before.Seq)
+	return start.Add(time.Duration(float64(end.Sub(start)) * share))
 }
 
 // entryAtOrBefore snaps a wall-clock moment to the greatest loaded position at
