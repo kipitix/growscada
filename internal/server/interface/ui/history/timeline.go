@@ -56,7 +56,7 @@ func (h *History) renderTimeline() app.UI {
 			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }).
 			Attr("data-history-deployment-marker", fmt.Sprint(entry.Deployment.Number)).
 			Style("position", "absolute").
-			Style("left", fmt.Sprintf("%.2f%%", float64(ratio)*100)).
+			Style("left", fmt.Sprintf("%.2f%%", timelinePercent(ratio))).
 			Style("top", "0").
 			Style("transform", "translateX(-50%)"))
 	}
@@ -166,6 +166,10 @@ func (h *History) timelineRatio(at, start, end time.Time) int {
 		return timelineSteps
 	}
 	return int(float64(at.Sub(start)) / float64(end.Sub(start)) * timelineSteps)
+}
+
+func timelinePercent(step int) float64 {
+	return float64(step) / timelineSteps * 100
 }
 
 func (h *History) visibleEntries(start, end time.Time) []recordv0.Entry {

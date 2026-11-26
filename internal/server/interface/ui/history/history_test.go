@@ -315,6 +315,34 @@ func TestHistory_ZoomAllLoadsWholeHistory(t *testing.T) {
 	}
 }
 
+func TestHistory_DeploymentMarkerPosition(t *testing.T) {
+	start := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	entry := func(seq int64, at time.Time) recordv0.Entry {
+		entry := historyEntry(seq, at)
+		entry.Type = recordv0.EntryTypeDeployment
+		entry.TagState = nil
+		entry.Deployment = &recordv0.Deployment{Number: int(seq), Cause: recordv0.DeploymentCauseDeploy}
+		return entry
+	}
+	h := &History{
+		entries: []recordv0.Entry{
+			entry(1, start),
+			entry(2, start.Add(30*time.Minute)),
+			entry(3, start.Add(time.Hour)),
+		},
+		cursor: 3, live: 3, scrub: -1,
+	}
+	html := app.HTMLString(h.renderTimeline())
+	for _, want := range []string{"left:0.00%", "left:50.00%", "left:100.00%"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("timeline lacks marker position %q: %s", want, html)
+		}
+	}
+	if strings.Contains(html, "left:50000.00%") {
+		t.Errorf("timeline keeps the 0-1000 ratio as a percentage: %s", html)
+	}
+}
+
 func TestEntryAtOrBefore_SnapsByWallClock(t *testing.T) {
 	h := &History{entries: []recordv0.Entry{
 		historyEntry(2, time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)),
