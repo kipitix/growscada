@@ -390,6 +390,45 @@ func TestHistory_RedrawsOnceForABurst(t *testing.T) {
 	}
 }
 
+// TestHistory_PastPositionShowsTheDeploymentOfThatTime: seeking before a second
+// Deploy shows the Scenes of the Deployment that ran then, and the present shows
+// the running one again.
+func TestHistory_PastPositionShowsTheDeploymentOfThatTime(t *testing.T) {
+	f := mountHistoryFixture(t)
+	h := f.history
+	before := f.seqs[1]
+	if _, err := f.project.CreateScene(context.Background(), apiv0.CreateSceneRequest{Name: "Workshop", Width: 800, Height: 600}); err != nil {
+		t.Fatalf("create scene: %v", err)
+	}
+	servertest.DeployProject(t, postgres.DB(t), servertest.MainProject)
+
+	f.run(func() { h.seekTo(before, true) })
+	view := h.player.View()
+	if view.Deployment == nil || view.Deployment.Number != 1 {
+		t.Fatalf("past deployment = %+v, want #1", view.Deployment)
+	}
+	for _, scene := range view.Scenes {
+		if scene.Name == "Workshop" {
+			t.Fatalf("the past picture shows a Scene of the running Deployment: %+v", view.Scenes)
+		}
+	}
+
+	f.run(func() { h.openCurrent() })
+	view = h.player.View()
+	if view.Deployment == nil || view.Deployment.Number != 2 {
+		t.Fatalf("present deployment = %+v, want #2", view.Deployment)
+	}
+	found := false
+	for _, scene := range view.Scenes {
+		if scene.Name == "Workshop" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the present picture lacks the new Scene: %+v", view.Scenes)
+	}
+}
+
 func TestJournalSummary_NamesSavedStateAndTag(t *testing.T) {
 	saved := 7
 	rolledFrom := 3
