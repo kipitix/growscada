@@ -89,7 +89,10 @@ func (h *History) playbackTick() {
 	} else {
 		now := h.now()
 		target := h.playAnchor.Add(now.Sub(h.playLast) * time.Duration(h.speed))
-		h.playLast = now
+		// The target is the anchor of the next tick: keeping the starting one
+		// would measure every tick from the same moment and lose the elapsed
+		// time, freezing the cursor after the first tick.
+		h.playAnchor, h.playLast = target, now
 		if position := h.entryAtOrBefore(target); position > h.cursor {
 			h.seekTo(position, false)
 		}

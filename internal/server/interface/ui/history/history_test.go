@@ -208,18 +208,20 @@ func TestHistory_EntriesPlayback(t *testing.T) {
 	}
 }
 
-// TestHistory_TimePlayback: wall-clock playback at ×600 crosses a ten-minute
-// gap in one second and stops at the live edge.
+// TestHistory_TimePlayback: wall-clock playback at ×600 accumulates the
+// elapsed time across ticks, so the second tick crosses the next ten-minute
+// gap too and stops at the live edge. A target measured from the first tick
+// alone would stall after the first one.
 func TestHistory_TimePlayback(t *testing.T) {
 	f := mountHistoryFixture(t)
 	h := f.history
-	first, third := f.seqs[0], f.seqs[2]
+	start, second, third := h.entries[0].Seq, h.entries[2].Seq, h.entries[3].Seq
 	base := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
 	for i := range h.entries {
 		h.entries[i].Timestamp = base.Add(time.Duration(i) * 5 * time.Minute).Format(time.RFC3339Nano)
 	}
-	f.run(func() { h.seekTo(first, true) })
-	now := h.positionTime(first)
+	f.run(func() { h.seekTo(start, true) })
+	now := h.positionTime(start)
 	h.now = func() time.Time { return now }
 	var scheduled []func()
 	h.after = func(_ time.Duration, callback func()) { scheduled = append(scheduled, callback) }
@@ -229,8 +231,13 @@ func TestHistory_TimePlayback(t *testing.T) {
 	})
 	now = now.Add(time.Second)
 	scheduled[0]()
+	if h.cursor != second || !h.playing {
+		t.Fatalf("first tick cursor=%d playing=%v, want %d/true", h.cursor, h.playing, second)
+	}
+	now = now.Add(time.Second)
+	scheduled[1]()
 	if h.cursor != third || h.playing {
-		t.Fatalf("time playback cursor=%d playing=%v, want %d/false", h.cursor, h.playing, third)
+		t.Fatalf("second tick cursor=%d playing=%v, want %d/false", h.cursor, h.playing, third)
 	}
 }
 
