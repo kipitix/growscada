@@ -212,8 +212,8 @@ func (h *History) renderZoomControls() app.UI {
 		Style("align-items", "center").
 		Style("gap", "4px").
 		Body(
-			uiutil.Button("−", "", current > minZoom, "Zoom in", uiutil.ButtonBar,
-				func(app.Context, app.Event) { h.zoomIn() }),
+			uiutil.Button("−", "", h.zoom > 0, "Zoom out", uiutil.ButtonBar,
+				func(app.Context, app.Event) { h.zoomOut() }),
 			app.Span().
 				Attr("data-history-zoom", "true").
 				Style("min-width", "84px").
@@ -221,8 +221,8 @@ func (h *History) renderZoomControls() app.UI {
 				Style("font-size", "11px").
 				Style("color", "var(--text-3)").
 				Text(h.zoomLabel()),
-			uiutil.Button("+", "", h.zoom > 0, "Zoom out", uiutil.ButtonBar,
-				func(app.Context, app.Event) { h.zoomOut() }),
+			uiutil.Button("+", "", current > minZoom, "Zoom in", uiutil.ButtonBar,
+				func(app.Context, app.Event) { h.zoomIn() }),
 			uiutil.Button("All", "", len(h.entries) > 0 && !h.allLoaded && !h.loadingAll && !h.loadingEarlier,
 				"Show the whole History", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.zoomAll() }),

@@ -318,7 +318,9 @@ func (h *History) step(delta int) {
 	if delta < 0 {
 		if index > 0 {
 			h.seekTo(h.entries[index-1].Seq, true)
+			return
 		}
+		h.stepBack()
 		return
 	}
 	if index < len(h.entries) && h.entries[index].Seq == h.cursor {
@@ -329,10 +331,32 @@ func (h *History) step(delta int) {
 	}
 }
 
-func (h *History) home() {
-	if len(h.entries) > 0 {
-		h.seekTo(h.entries[0].Seq, true)
+// stepBack loads the page before the oldest entry and steps to it: the arrow
+// walks the Project's Journal, not only the window loaded so far.
+func (h *History) stepBack() {
+	if h.allLoaded || h.loadingEarlier || len(h.entries) == 0 || h.entries[0].Seq <= 0 {
+		return
 	}
+	oldest := h.entries[0].Seq
+	h.loadEarlier(func() {
+		if len(h.entries) > 0 && h.entries[0].Seq < oldest {
+			h.step(-1)
+		}
+	})
+}
+
+// home goes to the first entry of the Project's retained history, loading the
+// pages before the loaded window when the scale is not whole yet.
+func (h *History) home() {
+	if len(h.entries) == 0 {
+		return
+	}
+	h.stopPlayback()
+	h.loadAllEarlier(func() {
+		if len(h.entries) > 0 {
+			h.seekTo(h.entries[0].Seq, true)
+		}
+	})
 }
 
 func (h *History) setCursor(position int64) {
@@ -395,6 +419,16 @@ func (h *History) readFailed(ctx app.Context, err error) {
 	ctx.Update()
 }
 
+// retry rereads what failed: the cursor shown, never the present, so a paused
+// past is not lost to a transient failure.
+func (h *History) retry() {
+	if h.live > 0 {
+		h.startAt(h.cursor, h.cursor == h.live)
+		return
+	}
+	h.openCurrent()
+}
+
 func (h *History) selectScene(ctx app.Context, sceneID uuid.UUID) {
 	if sceneID == h.selectedSceneID {
 		return
@@ -440,7 +474,7 @@ func (h *History) renderNotice() app.UI {
 		Body(
 			app.Span().Style("flex", "1").Text(h.loadErr),
 			uiutil.Button("Retry", "", true, "Read History again", uiutil.ButtonBar,
-				func(app.Context, app.Event) { h.openCurrent() }),
+				func(app.Context, app.Event) { h.retry() }),
 		)
 }
 

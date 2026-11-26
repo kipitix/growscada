@@ -198,7 +198,7 @@ func (h *History) renderControls() app.UI {
 				func(app.Context, app.Event) { h.togglePlayback() }),
 			uiutil.Button("→", "", h.hasNext(), "Next Journal entry", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.step(1) }),
-			uiutil.Button("Home", "", len(h.entries) > 0, "First loaded Journal entry", uiutil.ButtonBar,
+			uiutil.Button("Home", "", len(h.entries) > 0, "First Journal entry", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.home() }),
 			uiutil.Button("Now", "accent", h.live > 0 && h.cursor != h.live, "Jump to the live edge", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.openCurrent() }),
@@ -247,7 +247,12 @@ func playTitle(playing bool) string {
 
 func (h *History) hasPrevious() bool {
 	index := sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq >= h.cursor })
-	return index > 0
+	if index > 0 {
+		return true
+	}
+	// The window loaded so far may not start at the Project's first entry: the
+	// arrow loads the page before it.
+	return !h.allLoaded && len(h.entries) > 0 && h.entries[0].Seq > 0
 }
 
 func (h *History) hasNext() bool {

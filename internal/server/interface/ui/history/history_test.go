@@ -316,6 +316,66 @@ func TestJournalSummary_TruncatesByRunes(t *testing.T) {
 	}
 }
 
+// TestHistoryKey_LeavesNativeControlsAlone: a select keeps its arrows and a
+// button only keeps Space, so the arrows still step after a click on a button.
+func TestHistoryKey_LeavesNativeControlsAlone(t *testing.T) {
+	for _, c := range []struct {
+		tag, key string
+		want     bool
+	}{
+		{"BUTTON", " ", true},
+		{"BUTTON", "ArrowLeft", false},
+		{"BUTTON", "ArrowRight", false},
+		{"BUTTON", "Home", false},
+		{"SELECT", "ArrowLeft", true},
+		{"SELECT", " ", true},
+		{"DIV", " ", false},
+		{"", "ArrowLeft", false},
+	} {
+		if got := historyKeyIgnored(c.tag, c.key); got != c.want {
+			t.Errorf("historyKeyIgnored(%q, %q) = %v, want %v", c.tag, c.key, got, c.want)
+		}
+	}
+}
+
+func TestHistory_RetryKeepsTheCursor(t *testing.T) {
+	f := mountHistoryFixture(t)
+	h := f.history
+	second := f.seqs[1]
+	f.run(func() { h.seekTo(second, true) })
+	f.source.until, f.source.follow = 0, true
+	f.run(func() { h.retry() })
+	if h.cursor != second || f.source.until != second || f.source.follow {
+		t.Fatalf("retry cursor=%d target=%d follow=%v, want %d/%d/false",
+			h.cursor, f.source.until, f.source.follow, second, second)
+	}
+}
+
+func TestHistory_HomeGoesToTheFirstEntry(t *testing.T) {
+	f := mountHistoryFixture(t)
+	h := f.history
+	first := h.entries[0].Seq
+	f.run(func() { h.seekTo(f.seqs[2], true) })
+	f.run(func() { h.home() })
+	if h.cursor != first {
+		t.Fatalf("Home cursor=%d, want %d", h.cursor, first)
+	}
+	if h.hasPrevious() {
+		t.Error("Home left a previous entry to step to")
+	}
+}
+
+func TestHistory_HasPreviousOffersOlderPages(t *testing.T) {
+	h := &History{entries: []recordv0.Entry{{Seq: 5}}, cursor: 5}
+	if !h.hasPrevious() {
+		t.Error("a window that does not start at zero offered no previous entry")
+	}
+	h.allLoaded = true
+	if h.hasPrevious() {
+		t.Error("a whole history offered a previous entry at its first one")
+	}
+}
+
 func TestJournalSummary_NamesSavedStateAndTag(t *testing.T) {
 	saved := 7
 	rolledFrom := 3

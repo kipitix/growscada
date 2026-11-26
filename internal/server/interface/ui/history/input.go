@@ -74,11 +74,12 @@ func (h *History) handleKey(event app.Value) {
 	if keyComesFromField(event) {
 		return
 	}
-	switch strings.ToUpper(event.Get("target").Get("tagName").String()) {
-	case "BUTTON", "SELECT":
+	tagName := strings.ToUpper(event.Get("target").Get("tagName").String())
+	key := event.Get("key").String()
+	if historyKeyIgnored(tagName, key) {
 		return
 	}
-	switch event.Get("key").String() {
+	switch key {
 	case "ArrowLeft":
 		event.Call("preventDefault")
 		h.compoCtx.Dispatch(func(app.Context) { h.step(-1) })
@@ -95,6 +96,20 @@ func (h *History) handleKey(event app.Value) {
 		event.Call("preventDefault")
 		h.compoCtx.Dispatch(func(app.Context) { h.openCurrent() })
 	}
+}
+
+// historyKeyIgnored reports whether a keydown on tagName belongs to a native
+// control: a select keeps its arrows and a button keeps Space. A button owns
+// nothing else, so the arrows still step after a click on one (a Journal row,
+// Play), which the mode's single key listener would otherwise lose.
+func historyKeyIgnored(tagName, key string) bool {
+	switch tagName {
+	case "SELECT":
+		return true
+	case "BUTTON":
+		return key == " "
+	}
+	return false
 }
 
 // keyComesFromField leaves typing and native controls alone. A synthetic event
