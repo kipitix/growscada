@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -279,6 +280,39 @@ func TestPositionTime_ScalesALongGap(t *testing.T) {
 	}
 	if mid.Before(start) || mid.After(end) {
 		t.Errorf("position 50001 = %s, outside %s..%s", mid, start, end)
+	}
+}
+
+func TestTruncateRunes_KeepsTheTextWhole(t *testing.T) {
+	for _, value := range []string{
+		strings.Repeat("я", 61),
+		strings.Repeat("🙂", 61),
+	} {
+		got := truncateRunes(value, 60)
+		if !utf8.ValidString(got) {
+			t.Fatalf("truncated %q is not valid UTF-8: %q", value, got)
+		}
+		if runes := []rune(got); len(runes) != 60 {
+			t.Errorf("truncated length = %d runes, want 60", len(runes))
+		}
+		if !strings.HasSuffix(got, "…") {
+			t.Errorf("truncated %q does not end in an ellipsis", got)
+		}
+	}
+	if got := truncateRunes("short", 60); got != "short" {
+		t.Errorf("a short value changed to %q", got)
+	}
+}
+
+func TestJournalSummary_TruncatesByRunes(t *testing.T) {
+	entry := historyEntry(1, time.Now())
+	entry.TagState.Value = strings.Repeat("я", 80)
+	got := journalSummary(entry, player.View{})
+	if !utf8.ValidString(got) {
+		t.Fatalf("summary is not valid UTF-8: %q", got)
+	}
+	if !strings.Contains(got, "…") {
+		t.Errorf("a long value is not shortened: %q", got)
 	}
 }
 

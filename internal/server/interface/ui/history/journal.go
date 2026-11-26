@@ -186,9 +186,7 @@ func journalSummary(entry recordv0.Entry, view player.View) string {
 			name = "Tag " + shortID(entry.TagState.TagID)
 		}
 		value := oneLine(entry.TagState.Value)
-		if len(value) > 60 {
-			value = value[:57] + "…"
-		}
+		value = truncateRunes(value, 60)
 		return fmt.Sprintf("%s = %s · %s", name, value, entry.TagState.Quality)
 	default:
 		return string(entry.Type)
@@ -206,12 +204,25 @@ func deploymentSummary(entry recordv0.Entry) string {
 func journalColor(entryType recordv0.EntryType) string {
 	switch entryType {
 	case recordv0.EntryTypeDeployment:
+		// Blue is the way forward (ADR 0027): a Deployment entry moves the
+		// Project on.
 		return "var(--accent)"
 	case recordv0.EntryTypeTagState:
-		return "var(--ok)"
+		return "var(--text-2)"
 	default:
 		return "var(--text-muted)"
 	}
+}
+
+// truncateRunes cuts text to at most limit runes, marking the cut with an
+// ellipsis. A byte slice would split a multi-byte rune and put U+FFFD in the
+// row.
+func truncateRunes(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit || limit < 1 {
+		return text
+	}
+	return string(runes[:limit-1]) + "…"
 }
 
 func shortID(id uuid.UUID) string {
