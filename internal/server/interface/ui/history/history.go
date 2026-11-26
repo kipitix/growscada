@@ -206,6 +206,7 @@ func (h *History) loadRecentPage(ctx app.Context, gen uint64, from int64) {
 		if gen != h.generation {
 			return
 		}
+		h.loadErr = ""
 		h.mergeEntries(entries)
 		if len(entries) < journalPageSize && from > 0 {
 			h.loadRecentPage(ctx, gen, max64(0, from-journalPageSize))
@@ -348,6 +349,9 @@ func (h *History) recordEntry(entry recordv0.Entry) {
 	if entry.ProjectID != uuid.Nil && entry.ProjectID != h.projectID {
 		return
 	}
+	// An entry that arrives proves the Journal answers again: the notice of a
+	// read that failed earlier is stale.
+	h.loadErr = ""
 	following := h.cursor == h.live
 	h.mergeEntries([]recordv0.Entry{entry})
 	if entry.Seq > h.live {

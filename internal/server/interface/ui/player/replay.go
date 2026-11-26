@@ -44,6 +44,9 @@ type ReplaySource struct {
 	known   int64
 	pending int64
 	reading bool
+	// failing is set by a read that failed and cleared by the next one that
+	// succeeds, which reports Alive to the Player.
+	failing bool
 }
 
 // NewReplaySource creates the replayed Journal source of one Project. observe
@@ -183,7 +186,10 @@ func (s *ReplaySource) readLivePage(gen uint64) {
 			}
 			advanced = true
 		}
-		if advanced && s.known < s.pending && len(entries) == replayPageSize {
+		if advanced && s.known < s.pending {
+			// A short page can still miss a notified position that committed
+			// after this read started: keep reading until it is reached, not
+			// only while a full page suggests more rows.
 			s.reading = true
 			s.readLivePage(gen)
 		}
@@ -196,9 +202,16 @@ func (s *ReplaySource) readJournalPage(gen uint64, from int64, onPage func([]rec
 	uiutil.Call(s.ctx, func(c context.Context) ([]recordv0.Entry, error) {
 		return s.project.Journal(c, from, replayPageSize)
 	}, func(_ app.Context, entries []recordv0.Entry) {
-		if gen == s.generation {
-			onPage(entries)
+		if gen != s.generation {
+			return
 		}
+		if s.failing {
+			s.failing = false
+			if s.events.Alive != nil {
+				s.events.Alive()
+			}
+		}
+		onPage(entries)
 	}, func(_ app.Context, err error) {
 		if gen == s.generation {
 			s.failed(err)
@@ -215,11 +228,14 @@ func (s *ReplaySource) deliver(entry recordv0.Entry, toPlayer bool) {
 	}
 }
 
-// failed reports a read failure and marks the Player disconnected without a
-// full resync: a resync would move a paused History cursor to the present. The
-// next stream notification retries the read.
+// failed reports a read failure and marks the Player disconnected. Before the
+// live notifier opens there is nothing that would retry the replay, and only
+// the owner's reconnect can reread the cursor: that is an exhausted loss. With
+// the notifier open the next notification retries, and the first read that
+// succeeds reports Alive.
 func (s *ReplaySource) failed(err error) {
 	s.reading = false
+	s.failing = true
 	if errors.Is(err, apiclient.ErrNotFound) {
 		s.ctx.NewActionWithValue(uiutil.ActionProjectGone, s.project.ID())
 	}
@@ -227,6 +243,6 @@ func (s *ReplaySource) failed(err error) {
 		s.onError(err)
 	}
 	if s.events.Lost != nil {
-		s.events.Lost(false)
+		s.events.Lost(s.live == nil)
 	}
 }

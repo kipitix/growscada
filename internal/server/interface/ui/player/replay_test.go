@@ -2,6 +2,7 @@ package player
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"strings"
@@ -243,6 +244,111 @@ func TestReplaySource_CloseDropsAnInFlightRead(t *testing.T) {
 	}
 	if live.from != 0 {
 		t.Errorf("a stale read opened the notifier at %d", live.from)
+	}
+}
+
+// failingJournalTransport fails the first n Journal reads and passes the rest
+// to the real API.
+type failingJournalTransport struct {
+	base     http.RoundTripper
+	failures int
+}
+
+func (t *failingJournalTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if t.failures > 0 && strings.HasSuffix(req.URL.Path, apiv0.JournalPath) {
+		t.failures--
+		return nil, errors.New("journal read failed")
+	}
+	return t.base.RoundTrip(req)
+}
+
+// TestReplaySource_ReplayFailureAsksForReconnect: a read that fails before the
+// live notifier opens leaves nothing that would retry it, so the loss is
+// reported as exhausted and the owner rereads its own cursor.
+func TestReplaySource_ReplayFailureAsksForReconnect(t *testing.T) {
+	data := startReplayAPI(t, "1")
+	transport := &failingJournalTransport{base: http.DefaultTransport, failures: 1}
+	client := apiclient.New(data.url, &http.Client{Transport: transport})
+	live := &replayLive{}
+	var losses []bool
+	source := NewReplaySource(client.Project(servertest.MainProject), func(recordv0.Entry) {}, func(error) {})
+	source.newLive = func(*apiclient.ProjectClient) Source { return live }
+	source.Seek(data.seqs[0], false)
+	host := &replayHost{
+		source:      source,
+		from:        data.deploymentSeq,
+		openOnMount: true,
+		events: Events{
+			Entry: func(recordv0.Entry) {},
+			Lost:  func(exhausted bool) { losses = append(losses, exhausted) },
+		},
+	}
+	engine := uitest.Load(t, host)
+	engine.ConsumeAll()
+	if len(losses) != 1 || !losses[0] {
+		t.Fatalf("losses = %v, want one exhausted loss", losses)
+	}
+	if live.from != 0 {
+		t.Errorf("a failed replay opened the notifier at %d", live.from)
+	}
+}
+
+// TestReplaySource_LiveFailureHeals: a read that fails with the notifier open
+// is retryable, and the next read that answers reports Alive instead of leaving
+// the Player disconnected for good.
+func TestReplaySource_LiveFailureHeals(t *testing.T) {
+	data := startReplayAPI(t, "1")
+	transport := &failingJournalTransport{base: http.DefaultTransport, failures: 1}
+	client := apiclient.New(data.url, &http.Client{Transport: transport})
+	live := &replayLive{}
+	var observed, played []int64
+	var losses []bool
+	alive := 0
+	source := NewReplaySource(client.Project(servertest.MainProject),
+		func(entry recordv0.Entry) {
+			if entry.Type == recordv0.EntryTypeTagState {
+				observed = append(observed, entry.Seq)
+			}
+		},
+		func(error) {})
+	source.newLive = func(*apiclient.ProjectClient) Source { return live }
+	source.Seek(data.deploymentSeq, true)
+	host := &replayHost{
+		source:      source,
+		from:        data.deploymentSeq,
+		openOnMount: true,
+		events: Events{
+			Entry: func(entry recordv0.Entry) {
+				if entry.Type == recordv0.EntryTypeTagState {
+					played = append(played, entry.Seq)
+				}
+			},
+			Lost:  func(exhausted bool) { losses = append(losses, exhausted) },
+			Alive: func() { alive++ },
+		},
+	}
+	engine := uitest.Load(t, host)
+	engine.ConsumeAll()
+
+	host.ctx.Dispatch(func(app.Context) { live.notify(data.seqs[0]) })
+	engine.ConsumeAll()
+	if len(observed) != 0 {
+		t.Fatalf("a failed read observed %v", observed)
+	}
+	if len(losses) != 1 || losses[0] {
+		t.Fatalf("losses = %v, want one retryable loss", losses)
+	}
+
+	host.ctx.Dispatch(func(app.Context) { live.notify(data.seqs[0]) })
+	engine.ConsumeAll()
+	if alive == 0 {
+		t.Error("a read that answered after a failure did not report alive")
+	}
+	if !equalSeq(observed, data.seqs) {
+		t.Errorf("observed = %v, want %v", observed, data.seqs)
+	}
+	if !equalSeq(played, data.seqs) {
+		t.Errorf("played = %v, want %v", played, data.seqs)
 	}
 }
 

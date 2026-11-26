@@ -69,6 +69,23 @@ func TestPlayer_ReopensWhenTheStartingStateMoved(t *testing.T) {
 	}
 }
 
+// TestPlayer_AliveAfterAFailedRead: the stream never dropped, so a table read
+// that answers again only marks the Player connected, without a resync.
+func TestPlayer_AliveAfterAFailedRead(t *testing.T) {
+	source := &recordingSource{}
+	p, _ := newTestPlayer(source)
+	p.open()
+
+	source.events.Lost(false)
+	if p.Connected() {
+		t.Fatal("a failed read left the Player connected")
+	}
+	source.events.Alive()
+	if !p.Connected() {
+		t.Error("a read that answered again did not mark the Player connected")
+	}
+}
+
 // TestPlayer_LostConnection: a stream the browser retries only marks the
 // Player disconnected; one it gave up on also schedules a full resync.
 func TestPlayer_LostConnection(t *testing.T) {

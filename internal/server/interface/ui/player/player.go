@@ -30,6 +30,9 @@ type Events struct {
 	Entry func(recordv0.Entry)
 	// Opened reports that the stream is up: a native retry succeeded.
 	Opened func()
+	// Alive reports that the table answers again after a read that failed:
+	// the stream itself never dropped, so the Player only marks it connected.
+	Alive func()
 	// Lost reports that the stream is down. exhausted is true when the
 	// browser will not retry: the Player then resyncs from a new starting
 	// state after a backoff, since the entries published while disconnected
@@ -242,6 +245,12 @@ func (p *Player) open() {
 			}
 			p.streamOpened()
 		},
+		Alive: func() {
+			if p.closed || open != p.openSeq {
+				return
+			}
+			p.alive()
+		},
 		Lost: func(exhausted bool) {
 			if p.closed || open != p.openSeq {
 				return
@@ -320,6 +329,14 @@ func (p *Player) streamLost(exhausted bool) {
 	}
 	if exhausted {
 		p.scheduleResync()
+	}
+}
+
+// alive marks the connection up after a Journal read that failed answered
+// again. The stream never dropped, so it is not reopened.
+func (p *Player) alive() {
+	if p.model.SetConnected(true) {
+		p.updater.Request()
 	}
 }
 

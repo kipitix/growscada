@@ -372,6 +372,7 @@ func (h *History) loadEarlierPage(from int64, done func()) {
 			return
 		}
 		oldest := h.entries[0].Seq
+		h.loadErr = ""
 		older := make([]recordv0.Entry, 0, len(entries))
 		for _, entry := range entries {
 			if entry.Seq < oldest {
