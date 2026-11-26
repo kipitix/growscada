@@ -30,6 +30,9 @@ const (
 	defaultJournalWidth = 320
 	minJournalWidth     = 220
 	maxJournalWidth     = 640
+	// redrawInterval batches the redraws a burst of live entries asks for, as
+	// the Player batches its own (ADR 0020).
+	redrawInterval = 50 * time.Millisecond
 )
 
 // replaySource is the Player source with the cursor target History sets before
@@ -95,6 +98,7 @@ type History struct {
 	scrub         int
 	zoom          time.Duration
 	generation    uint64
+	redrawPending bool
 }
 
 func New(client *apiclient.Client) *History {
@@ -385,13 +389,31 @@ func (h *History) recordEntry(entry recordv0.Entry) {
 		h.cursor = entry.Seq
 		h.autoScrollSeq = entry.Seq
 	}
-	if h.mounted {
-		h.compoCtx.Update()
+	h.scheduleRedraw()
+}
+
+// scheduleRedraw asks for one redraw per burst of entries, not one per entry:
+// a busy live tail must not repaint the scale and the Journal for each write.
+func (h *History) scheduleRedraw() {
+	if !h.mounted || h.redrawPending {
+		return
 	}
+	h.redrawPending = true
+	h.after(redrawInterval, func() {
+		h.redrawPending = false
+		if h.mounted {
+			h.compoCtx.Update()
+		}
+	})
 }
 
 func (h *History) mergeEntries(entries []recordv0.Entry) {
 	for _, entry := range entries {
+		size := len(h.entries)
+		if size == 0 || entry.Seq > h.entries[size-1].Seq {
+			h.entries = append(h.entries, entry)
+			continue
+		}
 		index := sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq >= entry.Seq })
 		if index < len(h.entries) && h.entries[index].Seq == entry.Seq {
 			continue

@@ -376,6 +376,20 @@ func TestHistory_HasPreviousOffersOlderPages(t *testing.T) {
 	}
 }
 
+func TestHistory_RedrawsOnceForABurst(t *testing.T) {
+	h := &History{mounted: true, projectID: servertest.MainProject}
+	var scheduled []func()
+	h.after = func(_ time.Duration, callback func()) { scheduled = append(scheduled, callback) }
+	h.recordEntry(historyEntry(1, time.Now()))
+	h.recordEntry(historyEntry(2, time.Now()))
+	if len(scheduled) != 1 {
+		t.Fatalf("a burst scheduled %d redraws, want 1", len(scheduled))
+	}
+	if len(h.entries) != 2 || h.entries[0].Seq != 1 || h.entries[1].Seq != 2 {
+		t.Fatalf("entries = %+v, want two in order", h.entries)
+	}
+}
+
 func TestJournalSummary_NamesSavedStateAndTag(t *testing.T) {
 	saved := 7
 	rolledFrom := 3
