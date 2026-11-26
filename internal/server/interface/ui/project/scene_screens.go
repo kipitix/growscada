@@ -200,10 +200,10 @@ func (p *Project) watchWidth() {
 	if p.onResize != nil {
 		return
 	}
-	p.compact = compactScreen()
+	p.compact = uiutil.CompactScreen()
 	p.onResize = app.FuncOf(func(this app.Value, args []app.Value) any {
 		if p.mounted {
-			compact := compactScreen()
+			compact := uiutil.CompactScreen()
 			p.compoCtx.Dispatch(func(ctx app.Context) { p.setCompact(ctx, compact) })
 		}
 		return nil
@@ -219,20 +219,6 @@ func (p *Project) noResize() {
 	app.Window().Call("removeEventListener", "resize", p.onResize)
 	p.onResize.Release()
 	p.onResize = nil
-}
-
-// compactScreen reports whether the screen is a phone's, at the breakpoint the
-// styles use (styles.go). A build without a browser is a desktop screen.
-func compactScreen() bool {
-	w := app.Window()
-	if !w.Truthy() {
-		return false
-	}
-	mm := w.Call("matchMedia", "(max-width: 720px)")
-	if !mm.Truthy() {
-		return false
-	}
-	return mm.Get("matches").Bool()
 }
 
 // closeSceneScreen is the panel's arrow inside a Scene (task 101): a page goes

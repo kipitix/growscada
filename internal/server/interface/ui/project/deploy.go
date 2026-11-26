@@ -854,7 +854,7 @@ func (p *Project) renderDeploymentRow(deployment apiv0.DeploymentSummaryResponse
 			Attr("data-deployment-cause", number).
 			Style("font-size", "13px").
 			Text(fmt.Sprintf("#%d · %s", deployment.Number,
-				deploymentCauseText(deployment.Cause, deployment.RolledBackFrom))),
+				uiutil.DeploymentCauseText(deployment.Cause, deployment.RolledBackFrom))),
 	}
 	if deployment.SavedStateNumber != nil {
 		details = append(details, app.Span().
@@ -928,7 +928,7 @@ func (p *Project) renderDeploymentSummary() app.UI {
 		widgets += len(scene.Widgets)
 	}
 	cause := fmt.Sprintf("Deployment %d · %s · %s",
-		detail.Number, formatDeployedAt(detail.DeployedAt), deploymentCauseText(detail.Cause, detail.RolledBackFrom))
+		detail.Number, formatDeployedAt(detail.DeployedAt), uiutil.DeploymentCauseText(detail.Cause, detail.RolledBackFrom))
 	if detail.SavedStateNumber != nil {
 		cause += fmt.Sprintf(" · Saved state #%d", *detail.SavedStateNumber)
 	}
@@ -948,25 +948,6 @@ func (p *Project) renderDeploymentSummary() app.UI {
 					len(detail.Content.Scenes), widgets, len(detail.Content.Tags),
 					len(detail.Content.Devices), len(detail.Content.Environments))),
 		)
-}
-
-// deploymentCauseText renders why a Deployment exists: a Deploy, or a Rollback
-// naming the Deployment it copied. A cause this build does not know is shown as
-// it came rather than passed off as a Deploy.
-func deploymentCauseText(cause apiv0.DeploymentCause, rolledBackFrom *int) string {
-	switch cause {
-	case apiv0.DeploymentCauseDeploy:
-		return "Deployed"
-	case apiv0.DeploymentCauseRollback:
-		if rolledBackFrom != nil {
-			return fmt.Sprintf("Rolled back from #%d", *rolledBackFrom)
-		}
-		return "Rolled back"
-	case apiv0.DeploymentCauseFile:
-		return "Deployed from file"
-	default:
-		return string(cause)
-	}
 }
 
 // formatDeployedAt renders the deployment time of the contract (RFC 3339) for

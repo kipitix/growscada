@@ -48,14 +48,17 @@ func ShortcutKey(key, code string, ctrl, meta, shift, typing bool) KeyAction {
 
 // KeyEventTyping reports whether a keydown event ev comes from a field the
 // user types in: an input, a textarea, a select or editable content. The
-// shortcuts leave those alone, so the browser's own undo works in them.
+// shortcuts leave those alone, so the browser's own undo works in them. A
+// synthetic event may target window rather than an Element, where
+// isContentEditable is absent; reading it as text keeps that case from
+// panicking in WASM.
 func KeyEventTyping(ev app.Value) bool {
 	target := ev.Get("target")
 	switch strings.ToUpper(target.Get("tagName").String()) {
 	case "INPUT", "TEXTAREA", "SELECT":
 		return true
 	}
-	return target.Get("isContentEditable").Bool()
+	return target.Get("isContentEditable").String() == "true"
 }
 
 // KeyEventAction returns the command the keyboard event ev asks for: its key,

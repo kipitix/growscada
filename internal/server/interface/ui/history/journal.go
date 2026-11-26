@@ -2,12 +2,13 @@ package history
 
 import (
 	"fmt"
-	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
+	apiv0 "github.com/kipitix/growscada/contract/api/v0"
 	recordv0 "github.com/kipitix/growscada/contract/record/v0"
 	"github.com/kipitix/growscada/internal/server/interface/ui/player"
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
@@ -115,7 +116,7 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 			Style("color", "var(--text-muted)").
 			Text("No Journal entries loaded.")}
 	}
-	index := sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq >= h.cursor })
+	index := indexAtOrAfter(h.entries, h.cursor)
 	start := index - journalWindow/2
 	if start < 0 {
 		start = 0
@@ -163,7 +164,7 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }).
 			Attr("data-journal-seq", fmt.Sprint(entry.Seq)).
 			Attr("id", fmt.Sprintf("gs-journal-%d", entry.Seq)).
-			Attr("aria-current", boolText(active)).
+			Attr("aria-current", strconv.FormatBool(active)).
 			Style("display", "flex").
 			Style("width", "100%").
 			Style("text-align", "left"))
@@ -198,7 +199,7 @@ func deploymentSummary(entry recordv0.Entry) string {
 		return "Deployment"
 	}
 	d := entry.Deployment
-	return deploymentText(d.Number, d.SavedStateNumber, d.RolledBackFrom)
+	return deploymentText(d.Number, apiv0.DeploymentCause(d.Cause), d.RolledBackFrom, d.SavedStateNumber)
 }
 
 func journalColor(entryType recordv0.EntryType) string {
@@ -235,13 +236,6 @@ func shortID(id uuid.UUID) string {
 
 func oneLine(text string) string {
 	return strings.Join(strings.Fields(text), " ")
-}
-
-func boolText(value bool) string {
-	if value {
-		return "true"
-	}
-	return "false"
 }
 
 // OnUpdate keeps the selected Journal row in view as playback moves. The window

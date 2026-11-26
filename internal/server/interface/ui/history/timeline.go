@@ -360,7 +360,7 @@ func (h *History) loadEarlier(done func()) {
 		return
 	}
 	h.loadingEarlier = true
-	h.loadEarlierPage(max64(0, h.entries[0].Seq-journalPageSize), done)
+	h.loadEarlierPage(max(0, h.entries[0].Seq-journalPageSize), done)
 }
 
 func (h *History) loadEarlierPage(from int64, done func()) {
@@ -381,7 +381,7 @@ func (h *History) loadEarlierPage(from int64, done func()) {
 		}
 		h.mergeEntries(older)
 		if len(older) == 0 && from > 0 {
-			h.loadEarlierPage(max64(0, from-journalPageSize), done)
+			h.loadEarlierPage(max(0, from-journalPageSize), done)
 			return
 		}
 		if from == 0 {

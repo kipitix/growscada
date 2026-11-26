@@ -2,7 +2,6 @@ package history
 
 import (
 	"fmt"
-	"sort"
 	"strconv"
 	"time"
 
@@ -77,7 +76,7 @@ func (h *History) playbackTick() {
 	}
 	if h.playback == playbackEntries {
 		next := int64(0)
-		index := sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq > h.cursor })
+		index := indexAfter(h.entries, h.cursor)
 		if index < len(h.entries) {
 			next = h.entries[index].Seq
 		}
@@ -134,7 +133,7 @@ func (h *History) positionTime(position int64) time.Time {
 	if len(h.entries) == 0 {
 		return time.Time{}
 	}
-	index := sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq >= position })
+	index := indexAtOrAfter(h.entries, position)
 	if index < len(h.entries) && h.entries[index].Seq == position {
 		return entryTime(h.entries[index])
 	}
@@ -246,7 +245,7 @@ func playTitle(playing bool) string {
 }
 
 func (h *History) hasPrevious() bool {
-	index := sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq >= h.cursor })
+	index := indexAtOrAfter(h.entries, h.cursor)
 	if index > 0 {
 		return true
 	}
@@ -256,7 +255,7 @@ func (h *History) hasPrevious() bool {
 }
 
 func (h *History) hasNext() bool {
-	index := sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq > h.cursor })
+	index := indexAfter(h.entries, h.cursor)
 	return index < len(h.entries)
 }
 

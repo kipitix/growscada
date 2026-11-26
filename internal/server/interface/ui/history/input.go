@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
+
+	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 )
 
 // watchWidth switches the Journal from a right pane to a lower pane at the
@@ -12,13 +14,13 @@ func (h *History) watchWidth() {
 	if h.onResize != nil {
 		return
 	}
-	h.compact = compactScreen()
+	h.compact = uiutil.CompactScreen()
 	h.onResize = app.FuncOf(func(app.Value, []app.Value) any {
 		if !h.mounted {
 			return nil
 		}
 		h.compoCtx.Dispatch(func(ctx app.Context) {
-			h.compact = compactScreen()
+			h.compact = uiutil.CompactScreen()
 			ctx.Update()
 		})
 		return nil
@@ -35,18 +37,9 @@ func (h *History) noResize() {
 	h.onResize = nil
 }
 
-func compactScreen() bool {
-	window := app.Window()
-	if !window.Truthy() {
-		return false
-	}
-	media := window.Call("matchMedia", "(max-width: 720px)")
-	return media.Truthy() && media.Get("matches").Bool()
-}
-
 // listenKeys gives the shown History mode the playback keyboard: arrows step
-// by entry, Space plays or pauses, End jumps to now and Home to the first loaded
-// entry. Fields and native buttons keep their own keyboard.
+// by entry, Space plays or pauses, End jumps to now and Home to the first
+// entry. Fields and native controls keep their own keyboard.
 func (h *History) listenKeys() {
 	if h.onKeyDown != nil {
 		return
@@ -71,7 +64,7 @@ func (h *History) noKeys() {
 }
 
 func (h *History) handleKey(event app.Value) {
-	if keyComesFromField(event) {
+	if uiutil.KeyEventTyping(event) {
 		return
 	}
 	tagName := strings.ToUpper(event.Get("target").Get("tagName").String())
@@ -110,18 +103,4 @@ func historyKeyIgnored(tagName, key string) bool {
 		return key == " "
 	}
 	return false
-}
-
-// keyComesFromField leaves typing and native controls alone. A synthetic event
-// may target window rather than an Element, where isContentEditable is absent;
-// reading it as text keeps that case from panicking in WASM.
-func keyComesFromField(event app.Value) bool {
-	target := event.Get("target")
-	switch strings.ToUpper(target.Get("tagName").String()) {
-	case "INPUT", "TEXTAREA", "SELECT":
-		return true
-	case "":
-		return false
-	}
-	return target.Get("isContentEditable").String() == "true"
 }

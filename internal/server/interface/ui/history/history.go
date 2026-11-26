@@ -190,7 +190,7 @@ func (h *History) openCurrent() {
 		}
 		h.cursor, h.live = snapshot.Position, snapshot.Position
 		h.startPlayer(snapshot, snapshot.Position, true)
-		h.loadRecentPage(ctx, gen, max64(0, snapshot.Position-journalPageSize))
+		h.loadRecentPage(ctx, gen, max(0, snapshot.Position-journalPageSize))
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
 			return
@@ -213,7 +213,7 @@ func (h *History) loadRecentPage(ctx app.Context, gen uint64, from int64) {
 		h.loadErr = ""
 		h.mergeEntries(entries)
 		if len(entries) < journalPageSize && from > 0 {
-			h.loadRecentPage(ctx, gen, max64(0, from-journalPageSize))
+			h.loadRecentPage(ctx, gen, max(0, from-journalPageSize))
 			return
 		}
 		h.loading, h.loaded = false, true
@@ -318,7 +318,7 @@ func (h *History) step(delta int) {
 	if len(h.entries) == 0 {
 		return
 	}
-	index := sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq >= h.cursor })
+	index := indexAtOrAfter(h.entries, h.cursor)
 	if delta < 0 {
 		if index > 0 {
 			h.seekTo(h.entries[index-1].Seq, true)
@@ -407,6 +407,16 @@ func (h *History) scheduleRedraw() {
 	})
 }
 
+// indexAtOrAfter returns the first entry at or after position.
+func indexAtOrAfter(entries []recordv0.Entry, position int64) int {
+	return sort.Search(len(entries), func(i int) bool { return entries[i].Seq >= position })
+}
+
+// indexAfter returns the first entry after position.
+func indexAfter(entries []recordv0.Entry, position int64) int {
+	return sort.Search(len(entries), func(i int) bool { return entries[i].Seq > position })
+}
+
 func (h *History) mergeEntries(entries []recordv0.Entry) {
 	for _, entry := range entries {
 		size := len(h.entries)
@@ -414,7 +424,7 @@ func (h *History) mergeEntries(entries []recordv0.Entry) {
 			h.entries = append(h.entries, entry)
 			continue
 		}
-		index := sort.Search(len(h.entries), func(i int) bool { return h.entries[i].Seq >= entry.Seq })
+		index := indexAtOrAfter(h.entries, entry.Seq)
 		if index < len(h.entries) && h.entries[index].Seq == entry.Seq {
 			continue
 		}
@@ -451,7 +461,7 @@ func (h *History) retry() {
 	h.openCurrent()
 }
 
-func (h *History) selectScene(ctx app.Context, sceneID uuid.UUID) {
+func (h *History) chooseScene(ctx app.Context, sceneID uuid.UUID) {
 	if sceneID == h.selectedSceneID {
 		return
 	}
@@ -540,7 +550,7 @@ func (h *History) renderSceneArea(view player.View) app.UI {
 	if !view.Deployed() {
 		return h.renderNotDeployed()
 	}
-	selected := selectScene(view.Scenes, h.selectedSceneID)
+	selected := resolveScene(view.Scenes, h.selectedSceneID)
 	return app.Div().
 		Style("display", "flex").
 		Style("flex-direction", "column").
@@ -554,15 +564,10 @@ func (h *History) renderSceneArea(view player.View) app.UI {
 		)
 }
 
-func deploymentText(number int, savedStateNumber, rolledBackFrom *int) string {
-	text := fmt.Sprintf("Deployment #%d", number)
+func deploymentText(number int, cause apiv0.DeploymentCause, rolledBackFrom, savedStateNumber *int) string {
+	text := fmt.Sprintf("Deployment #%d · %s", number, uiutil.DeploymentCauseText(cause, rolledBackFrom))
 	if savedStateNumber != nil {
 		text += fmt.Sprintf(" · Saved state #%d", *savedStateNumber)
-	} else {
-		text += " · Project file"
-	}
-	if rolledBackFrom != nil {
-		text += fmt.Sprintf(" · Rollback of #%d", *rolledBackFrom)
 	}
 	return text
 }
@@ -579,7 +584,7 @@ func (h *History) renderDeploymentBar(deployment *apiv0.DeploymentResponse) app.
 		Style("background", "var(--bg-elevated)").
 		Style("color", "var(--text-2)").
 		Style("font-size", "12px").
-		Text(deploymentText(deployment.Number, deployment.SavedStateNumber, deployment.RolledBackFrom))
+		Text(deploymentText(deployment.Number, deployment.Cause, deployment.RolledBackFrom, deployment.SavedStateNumber))
 }
 
 func (h *History) renderSceneTabs(view player.View, selected uuid.UUID) app.UI {
@@ -604,7 +609,7 @@ func (h *History) renderSceneTabs(view player.View, selected uuid.UUID) app.UI {
 			Style("font-weight", weight).
 			Style("white-space", "nowrap").
 			Text(scene.Name).
-			OnClick(func(ctx app.Context, _ app.Event) { h.selectScene(ctx, scene.ID) },
+			OnClick(func(ctx app.Context, _ app.Event) { h.chooseScene(ctx, scene.ID) },
 				app.EventScope(scene.ID.String())))
 	}
 	return app.Div().
@@ -661,7 +666,7 @@ func (h *History) renderNotDeployed() app.UI {
 		)
 }
 
-func selectScene(scenes []apiv0.SceneResponse, selected uuid.UUID) uuid.UUID {
+func resolveScene(scenes []apiv0.SceneResponse, selected uuid.UUID) uuid.UUID {
 	if _, ok := uiutil.FindByID(scenes, selected, uiutil.SceneID); ok {
 		return selected
 	}
@@ -669,13 +674,6 @@ func selectScene(scenes []apiv0.SceneResponse, selected uuid.UUID) uuid.UUID {
 		return scenes[0].ID
 	}
 	return uuid.Nil
-}
-
-func max64(a, b int64) int64 {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 // entryTime parses the Journal's RFC 3339 timestamp. A malformed stored value

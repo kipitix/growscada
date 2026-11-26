@@ -400,7 +400,7 @@ func TestJournalSummary_NamesSavedStateAndTag(t *testing.T) {
 			SavedStateNumber: &saved, RolledBackFrom: &rolledFrom,
 		},
 	}
-	if got, want := journalSummary(entry, player.View{}), "Deployment #4 · Saved state #7 · Rollback of #3"; got != want {
+	if got, want := journalSummary(entry, player.View{}), "Deployment #4 · Rolled back from #3 · Saved state #7"; got != want {
 		t.Fatalf("deployment summary = %q, want %q", got, want)
 	}
 	entry = historyEntry(9, time.Now())
