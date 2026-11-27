@@ -312,6 +312,7 @@ func TestReplaySource_LiveFailureHeals(t *testing.T) {
 		},
 		func(error) {})
 	source.newLive = func(*apiclient.ProjectClient) Source { return live }
+	source.after = func(time.Duration, func()) {}
 	source.Seek(data.deploymentSeq, true)
 	host := &replayHost{
 		source:      source,
@@ -349,6 +350,59 @@ func TestReplaySource_LiveFailureHeals(t *testing.T) {
 	}
 	if !equalSeq(played, data.seqs) {
 		t.Errorf("played = %v, want %v", played, data.seqs)
+	}
+}
+
+// TestReplaySource_LiveFailureRetriesTheRead: with the notifier open a failed
+// tail read is retried by the source itself, so a quiet Project heals without
+// waiting for another entry.
+func TestReplaySource_LiveFailureRetriesTheRead(t *testing.T) {
+	data := startReplayAPI(t, "1")
+	transport := &failingJournalTransport{base: http.DefaultTransport, failures: 1}
+	client := apiclient.New(data.url, &http.Client{Transport: transport})
+	live := &replayLive{}
+	var observed []int64
+	alive := 0
+	source := NewReplaySource(client.Project(servertest.MainProject),
+		func(entry recordv0.Entry) {
+			if entry.Type == recordv0.EntryTypeTagState {
+				observed = append(observed, entry.Seq)
+			}
+		},
+		func(error) {})
+	source.newLive = func(*apiclient.ProjectClient) Source { return live }
+	var retry func()
+	source.after = func(_ time.Duration, callback func()) { retry = callback }
+	source.Seek(data.deploymentSeq, true)
+	host := &replayHost{
+		source:      source,
+		from:        data.deploymentSeq,
+		openOnMount: true,
+		events: Events{
+			Entry: func(recordv0.Entry) {},
+			Lost:  func(bool) {},
+			Alive: func() { alive++ },
+		},
+	}
+	engine := uitest.Load(t, host)
+	engine.ConsumeAll()
+
+	host.ctx.Dispatch(func(app.Context) { live.notify(data.seqs[0]) })
+	engine.ConsumeAll()
+	if retry == nil {
+		t.Fatal("a failed tail read scheduled no retry")
+	}
+	if alive != 0 {
+		t.Fatalf("alive before the retry: %d", alive)
+	}
+
+	retry()
+	engine.ConsumeAll()
+	if !equalSeq(observed, data.seqs) {
+		t.Errorf("observed = %v, want %v", observed, data.seqs)
+	}
+	if alive == 0 {
+		t.Error("the retried read did not report alive")
 	}
 }
 

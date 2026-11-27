@@ -3,6 +3,7 @@ package player
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
@@ -47,6 +48,12 @@ type ReplaySource struct {
 	// failing is set by a read that failed and cleared by the next one that
 	// succeeds, which reports Alive to the Player.
 	failing bool
+	// after schedules a retry of a failed tail read on the UI goroutine;
+	// ctx.After by default, replaceable by a test. retryDelay is its backoff,
+	// reset by a read that succeeds.
+	after          func(time.Duration, func())
+	retryDelay     time.Duration
+	retryScheduled bool
 }
 
 // NewReplaySource creates the replayed Journal source of one Project. observe
@@ -80,6 +87,11 @@ func (s *ReplaySource) Open(ctx app.Context, from int64, events Events) {
 	s.generation++
 	gen := s.generation
 	s.ctx, s.events = ctx, events
+	if s.after == nil {
+		s.after = func(delay time.Duration, callback func()) {
+			ctx.After(delay, func(app.Context) { callback() })
+		}
+	}
 	s.known, s.pending, s.reading = from, from, false
 	if s.until > from {
 		s.readReplayPage(gen, from, s.until)
@@ -211,6 +223,7 @@ func (s *ReplaySource) readJournalPage(gen uint64, from int64, onPage func([]rec
 				s.events.Alive()
 			}
 		}
+		s.retryDelay = 0
 		onPage(entries)
 	}, func(_ app.Context, err error) {
 		if gen == s.generation {
@@ -231,9 +244,10 @@ func (s *ReplaySource) deliver(entry recordv0.Entry, toPlayer bool) {
 // failed reports a read failure and marks the Player disconnected. Before the
 // live notifier opens there is nothing that would retry the replay, and only
 // the owner's reconnect can reread the cursor: that is an exhausted loss. With
-// the notifier open the next notification retries, and the first read that
-// succeeds reports Alive.
+// the notifier open the loss is retryable, so the source rereads the tail
+// itself after a backoff; the first read that answers reports Alive.
 func (s *ReplaySource) failed(err error) {
+	gen := s.generation
 	s.reading = false
 	s.failing = true
 	if errors.Is(err, apiclient.ErrNotFound) {
@@ -245,4 +259,35 @@ func (s *ReplaySource) failed(err error) {
 	if s.events.Lost != nil {
 		s.events.Lost(s.live == nil)
 	}
+	if s.live != nil {
+		s.scheduleTailRetry(gen)
+	}
+}
+
+// scheduleTailRetry rereads the tail after a backoff. A quiet Project has no
+// next entry to notify the source, so without this the Player would stay
+// disconnected for good.
+func (s *ReplaySource) scheduleTailRetry(gen uint64) {
+	if s.retryScheduled || s.after == nil || s.pending <= s.known {
+		return
+	}
+	s.retryScheduled = true
+	if s.retryDelay < initialRetryDelay {
+		s.retryDelay = initialRetryDelay
+	}
+	delay := s.retryDelay
+	if s.retryDelay < maxRetryDelay {
+		s.retryDelay *= 2
+		if s.retryDelay > maxRetryDelay {
+			s.retryDelay = maxRetryDelay
+		}
+	}
+	s.after(delay, func() {
+		s.retryScheduled = false
+		if gen != s.generation || s.reading || s.pending <= s.known {
+			return
+		}
+		s.reading = true
+		s.readLivePage(gen)
+	})
 }
