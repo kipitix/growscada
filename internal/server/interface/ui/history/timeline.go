@@ -92,7 +92,7 @@ func (h *History) renderTimeline() app.UI {
 		entry := entry
 		ratio := domain.ratio(entryTime(entry))
 		markers = append(markers, uiutil.IconButton(app.Text("◆"), "accent", true,
-			deploymentSummary(entry), uiutil.ButtonBar,
+			uiutil.RecordDeploymentText(entry.Deployment), uiutil.ButtonBar,
 			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }).
 			Attr("data-history-deployment-marker", fmt.Sprint(entry.Deployment.Number)).
 			Style("position", "absolute").

@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
-	apiv0 "github.com/kipitix/growscada/contract/api/v0"
 	recordv0 "github.com/kipitix/growscada/contract/record/v0"
 	"github.com/kipitix/growscada/internal/server/interface/ui/player"
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
@@ -189,7 +188,7 @@ func journalRowOpacity(played bool) string {
 func journalSummary(entry recordv0.Entry, view player.View) string {
 	switch entry.Type {
 	case recordv0.EntryTypeDeployment:
-		return deploymentSummary(entry)
+		return uiutil.RecordDeploymentText(entry.Deployment)
 	case recordv0.EntryTypeTagState:
 		if entry.TagState == nil {
 			return "Tag state"
@@ -206,14 +205,6 @@ func journalSummary(entry recordv0.Entry, view player.View) string {
 	default:
 		return string(entry.Type)
 	}
-}
-
-func deploymentSummary(entry recordv0.Entry) string {
-	if entry.Deployment == nil {
-		return "Deployment"
-	}
-	d := entry.Deployment
-	return deploymentText(d.Number, apiv0.DeploymentCause(d.Cause), d.RolledBackFrom, d.SavedStateNumber)
 }
 
 func journalColor(entryType recordv0.EntryType) string {

@@ -590,14 +590,6 @@ func (h *History) renderSceneArea(view player.View) app.UI {
 		)
 }
 
-func deploymentText(number int, cause apiv0.DeploymentCause, rolledBackFrom, savedStateNumber *int) string {
-	text := fmt.Sprintf("Deployment #%d · %s", number, uiutil.DeploymentCauseText(cause, rolledBackFrom))
-	if savedStateNumber != nil {
-		text += fmt.Sprintf(" · Saved state #%d", *savedStateNumber)
-	}
-	return text
-}
-
 func (h *History) renderDeploymentBar(deployment *apiv0.DeploymentResponse) app.UI {
 	if deployment == nil {
 		return app.Div()
@@ -610,7 +602,7 @@ func (h *History) renderDeploymentBar(deployment *apiv0.DeploymentResponse) app.
 		Style("background", "var(--bg-elevated)").
 		Style("color", "var(--text-2)").
 		Style("font-size", "12px").
-		Text(deploymentText(deployment.Number, deployment.Cause, deployment.RolledBackFrom, deployment.SavedStateNumber))
+		Text(uiutil.DeploymentText(deployment.Number, deployment.Cause, deployment.RolledBackFrom, deployment.SavedStateNumber))
 }
 
 func (h *History) renderSceneTabs(view player.View, selected uuid.UUID) app.UI {
