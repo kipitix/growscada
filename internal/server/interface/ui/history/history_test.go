@@ -108,7 +108,7 @@ func mountHistoryFixture(t *testing.T) *historyFixture {
 		source.observe = observe
 		return source
 	}
-	h.scrollJournalRow = func(seq int64) { f.scrolls = append(f.scrolls, seq) }
+	h.scrollJournalRow = func(position int64) { f.scrolls = append(f.scrolls, position) }
 	h.SetProject(servertest.MainProject)
 	engine := uitest.Load(t, mountHistory{h})
 	engine.ConsumeAll()
@@ -224,7 +224,7 @@ func TestHistory_EntriesPlayback(t *testing.T) {
 	var scheduled []func()
 	h.after = func(_ time.Duration, callback func()) { scheduled = append(scheduled, callback) }
 	f.run(func() {
-		h.setPlayback(h.compoCtx, playbackEntries)
+		h.setPlayMode(h.compoCtx, playEntries)
 		h.togglePlayback()
 	})
 	if !h.playing || len(scheduled) != 1 {
@@ -245,7 +245,7 @@ func TestHistory_EntriesPlayback(t *testing.T) {
 	}
 }
 
-// TestHistory_TimePlayback: wall-clock playback at ×600 accumulates the
+// TestHistory_TimePlayback: wall-clock playing at ×600 accumulates the
 // elapsed time across ticks, so the second tick crosses the next ten-minute
 // gap too and stops at the live edge. A target measured from the first tick
 // alone would stall after the first one.
@@ -352,24 +352,21 @@ func TestJournalSummary_TruncatesByRunes(t *testing.T) {
 	}
 }
 
-// TestHistoryKey_LeavesNativeControlsAlone: a select keeps its arrows and a
-// button only keeps Space, so the arrows still step after a click on a button.
-func TestHistoryKey_LeavesNativeControlsAlone(t *testing.T) {
+// TestHistoryKey_LeavesASelectAlone: a select keeps its arrows and Space,
+// while a focused button hands Space back to the mode so playing still toggles
+// after a click on a Journal row.
+func TestHistoryKey_LeavesASelectAlone(t *testing.T) {
 	for _, c := range []struct {
-		tag, key string
-		want     bool
+		tag  string
+		want bool
 	}{
-		{"BUTTON", " ", true},
-		{"BUTTON", "ArrowLeft", false},
-		{"BUTTON", "ArrowRight", false},
-		{"BUTTON", "Home", false},
-		{"SELECT", "ArrowLeft", true},
-		{"SELECT", " ", true},
-		{"DIV", " ", false},
-		{"", "ArrowLeft", false},
+		{"BUTTON", false},
+		{"SELECT", true},
+		{"DIV", false},
+		{"", false},
 	} {
-		if got := historyKeyIgnored(c.tag, c.key); got != c.want {
-			t.Errorf("historyKeyIgnored(%q, %q) = %v, want %v", c.tag, c.key, got, c.want)
+		if got := historyKeyIgnored(c.tag); got != c.want {
+			t.Errorf("historyKeyIgnored(%q) = %v, want %v", c.tag, got, c.want)
 		}
 	}
 }
@@ -398,6 +395,15 @@ func TestHistory_HomeGoesToTheFirstEntry(t *testing.T) {
 	}
 	if h.hasPrevious() {
 		t.Error("Home left a previous entry to step to")
+	}
+}
+
+func TestHistory_SetProjectResetsTheScaleState(t *testing.T) {
+	h := &History{projectID: uuid.New(), zoom: time.Hour, scrubbing: true, scrubValue: 42}
+	h.SetProject(uuid.Nil)
+	if h.zoom != 0 || h.scrubbing || h.scrubValue != 0 {
+		t.Fatalf("scale state after a Project switch: zoom=%s scrubbing=%v scrub=%d",
+			h.zoom, h.scrubbing, h.scrubValue)
 	}
 }
 

@@ -37,7 +37,7 @@ func (h *History) noResize() {
 	h.onResize = nil
 }
 
-// listenKeys gives the shown History mode the playback keyboard: arrows step
+// listenKeys gives the shown History mode the playing keys: arrows step
 // by entry, Space plays or pauses, End jumps to now and Home to the first
 // entry. Fields and native controls keep their own keyboard.
 func (h *History) listenKeys() {
@@ -45,7 +45,7 @@ func (h *History) listenKeys() {
 		return
 	}
 	h.onKeyDown = app.FuncOf(func(_ app.Value, args []app.Value) any {
-		if len(args) == 0 || !h.Shown {
+		if len(args) == 0 || !h.shown {
 			return nil
 		}
 		h.handleKey(args[0])
@@ -69,7 +69,7 @@ func (h *History) handleKey(event app.Value) {
 	}
 	tagName := strings.ToUpper(event.Get("target").Get("tagName").String())
 	key := event.Get("key").String()
-	if historyKeyIgnored(tagName, key) {
+	if historyKeyIgnored(tagName) {
 		return
 	}
 	switch key {
@@ -92,15 +92,9 @@ func (h *History) handleKey(event app.Value) {
 }
 
 // historyKeyIgnored reports whether a keydown on tagName belongs to a native
-// control: a select keeps its arrows and a button keeps Space. A button owns
-// nothing else, so the arrows still step after a click on one (a Journal row,
-// Play), which the mode's single key listener would otherwise lose.
-func historyKeyIgnored(tagName, key string) bool {
-	switch tagName {
-	case "SELECT":
-		return true
-	case "BUTTON":
-		return key == " "
-	}
-	return false
+// control: a select keeps its arrows, Home and End. A focused button keeps the
+// browser's Enter but not Space, so Space still plays or pauses after a click
+// on a Journal row or a control.
+func historyKeyIgnored(tagName string) bool {
+	return tagName == "SELECT"
 }

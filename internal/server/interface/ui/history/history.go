@@ -24,7 +24,7 @@ import (
 
 const (
 	sceneStorageKey = "history:sceneID"
-	playbackKey     = "history:playback"
+	playModeKey     = "history:playMode"
 
 	journalPageSize     = 1000
 	defaultJournalWidth = 320
@@ -51,7 +51,7 @@ type History struct {
 
 	compoCtx  app.Context
 	mounted   bool
-	Shown     bool // Root sets it before rendering; only the shown mode takes keys.
+	shown     bool // Root sets it before rendering; only the shown mode takes keys.
 	ThemeMode string
 	client    *apiclient.Client
 	projectID uuid.UUID
@@ -62,7 +62,7 @@ type History struct {
 	// scrollJournalRow brings the Journal row of a position into view after the
 	// redraw that paints it. The call needs the browser's DOM, so tests replace
 	// it to observe the auto-scroll.
-	scrollJournalRow func(seq int64)
+	scrollJournalRow func(position int64)
 
 	player *player.Player
 	source replaySource
@@ -77,7 +77,7 @@ type History struct {
 	loadErr string
 
 	selectedSceneID uuid.UUID
-	playback        playbackMode
+	playMode        playMode
 	speed           int
 	playing         bool
 	playAnchor      time.Time
@@ -96,10 +96,10 @@ type History struct {
 	resizeStartX     float64
 	resizeStartWidth int
 
-	compact       bool
-	onResize      app.Func
-	onKeyDown     app.Func
-	autoScrollSeq int64
+	compact            bool
+	onResize           app.Func
+	onKeyDown          app.Func
+	autoScrollPosition int64
 	// scrubbing says the person is dragging the scale's scrubber and scrubValue
 	// is where it stands; the scale follows the drag instead of the cursor
 	// until the change commits it.
@@ -113,12 +113,12 @@ type History struct {
 func New(client *apiclient.Client) *History {
 	return &History{
 		client:       client,
-		playback:     playbackTime,
+		playMode:     playTime,
 		speed:        1,
 		journalWidth: defaultJournalWidth,
 		now:          time.Now,
-		scrollJournalRow: func(seq int64) {
-			row := app.Window().Get("document").Call("getElementById", fmt.Sprintf("gs-journal-%d", seq))
+		scrollJournalRow: func(position int64) {
+			row := app.Window().Get("document").Call("getElementById", fmt.Sprintf("gs-journal-%d", position))
 			if row.Truthy() {
 				row.Call("scrollIntoView", map[string]any{"block": "nearest"})
 			}
@@ -129,6 +129,10 @@ func New(client *apiclient.Client) *History {
 	}
 }
 
+// SetShown says whether the mode is the one on screen; only that one takes the
+// keyboard. Root sets it before rendering.
+func (h *History) SetShown(shown bool) { h.shown = shown }
+
 func (h *History) OnMount(ctx app.Context) {
 	h.compoCtx, h.mounted = ctx, true
 	ctx.ObserveState("theme", &h.ThemeMode)
@@ -137,9 +141,9 @@ func (h *History) OnMount(ctx app.Context) {
 	}
 	h.selectedSceneID = uiutil.LoadID(ctx, h.sceneKey())
 	var stored string
-	_ = ctx.LocalStorage().Get(playbackKey, &stored)
-	if playbackMode(stored).valid() {
-		h.playback = playbackMode(stored)
+	_ = ctx.LocalStorage().Get(playModeKey, &stored)
+	if playMode(stored).valid() {
+		h.playMode = playMode(stored)
 	}
 	h.watchWidth()
 	h.listenKeys()
@@ -157,9 +161,9 @@ func (h *History) OnDismount() {
 	h.noKeys()
 }
 
-// update redraws the mode. A pending autoScrollSeq rides the redraw: once the
+// update redraws the mode. A pending autoScrollPosition rides the redraw: once the
 // frame has painted the Journal window, the row of the cursor is scrolled into
-// view, so the tape follows the cursor through seeks, playback and the live
+// view, so the tape follows the cursor through seeks, playing and the live
 // tail. go-app calls a component's OnUpdate only when an exported field
 // changes, which the mode's own updates never do — so the redraw owns the
 // scroll rather than a lifecycle hook that never runs. Defer is what runs after
@@ -169,11 +173,11 @@ func (h *History) update() {
 	if !h.mounted {
 		return
 	}
-	seq := h.autoScrollSeq
-	h.autoScrollSeq = 0
+	position := h.autoScrollPosition
+	h.autoScrollPosition = 0
 	h.compoCtx.Update()
-	if seq != 0 && !h.journalCollapsed {
-		h.compoCtx.Defer(func(app.Context) { h.scrollJournalRow(seq) })
+	if position != 0 && !h.journalCollapsed {
+		h.compoCtx.Defer(func(app.Context) { h.scrollJournalRow(position) })
 	}
 }
 
@@ -193,6 +197,8 @@ func (h *History) SetProject(id uuid.UUID) {
 	h.entries, h.cursor, h.live = nil, 0, 0
 	h.loaded, h.loading, h.loadErr = false, false, ""
 	h.loadingEarlier, h.loadingAll, h.allLoaded = false, false, false
+	h.zoom, h.scrubbing, h.scrubValue = 0, false, 0
+	h.autoScrollPosition = 0
 	h.selectedSceneID = uuid.Nil
 	if !h.mounted {
 		return
@@ -216,7 +222,7 @@ func (h *History) openCurrent() {
 	h.generation++
 	gen := h.generation
 	h.loading, h.loaded, h.loadErr = true, false, ""
-	h.loadingEarlier, h.loadingAll, h.allLoaded = false, false, false
+	h.loadingEarlier, h.loadingAll = false, false
 	h.update()
 	uiutil.Call(h.compoCtx, h.content.Operation, func(ctx app.Context, snapshot apiv0.OperationStateResponse) {
 		if gen != h.generation {
@@ -224,7 +230,7 @@ func (h *History) openCurrent() {
 		}
 		h.cursor, h.live = snapshot.Position, snapshot.Position
 		h.startPlayer(snapshot, snapshot.Position, true)
-		h.loadRecentPage(ctx, gen, max(0, snapshot.Position-journalPageSize))
+		h.loadRecentPage(gen, max(0, snapshot.Position-journalPageSize))
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
 			return
@@ -234,10 +240,13 @@ func (h *History) openCurrent() {
 	})
 }
 
-// loadRecentPage walks backwards by global-position windows until it has a
-// full page of this Project's entries or reaches position zero. Sparse Journals
-// therefore still fill the loaded window instead of silently showing nothing.
-func (h *History) loadRecentPage(ctx app.Context, gen uint64, from int64) {
+// loadRecentPage reads the page of entries at the live edge: the Journal has no
+// "before" query, so the read starts one window back and returns every entry
+// after it. A short page means there is nothing newer, not that the Project has
+// no older history; the ← button and Home load that on demand. Walking further
+// back to fill a page would cost one request per 1000 global positions — the
+// sequence is shared by every Project (ADR 0019) — on each mount and Now.
+func (h *History) loadRecentPage(gen uint64, from int64) {
 	uiutil.Call(h.compoCtx, func(c context.Context) ([]recordv0.Entry, error) {
 		return h.content.Journal(c, from, journalPageSize)
 	}, func(ctx app.Context, entries []recordv0.Entry) {
@@ -246,16 +255,14 @@ func (h *History) loadRecentPage(ctx app.Context, gen uint64, from int64) {
 		}
 		h.loadErr = ""
 		h.mergeEntries(entries)
-		if len(entries) < journalPageSize && from > 0 {
-			h.loadRecentPage(ctx, gen, max(0, from-journalPageSize))
-			return
-		}
 		h.loading, h.loaded = false, true
-		h.allLoaded = from == 0
+		// A window read that already covered the Project's first position is
+		// the whole history; a fully loaded window stays whole across Now/End.
+		h.allLoaded = h.allLoaded || from == 0
 		// The first read starts at the live edge, where the window ends at the
 		// cursor: without a scroll the cursor's row is the last one, out of
 		// view at the bottom of the pane.
-		h.autoScrollSeq = h.cursor
+		h.autoScrollPosition = h.cursor
 		h.update()
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
@@ -289,7 +296,7 @@ func (h *History) startAt(position int64, follow bool) {
 		h.cursor = position
 		h.startPlayer(snapshot, position, follow)
 		h.loading = false
-		h.autoScrollSeq = position
+		h.autoScrollPosition = position
 		h.update()
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
@@ -319,7 +326,7 @@ func (h *History) stopPlayer() {
 }
 
 // seekTo moves to an entry. Forward moves inside the loaded window reuse the
-// Player; backward moves and gaps read a Checkpoint. A user seek pauses playback.
+// Player; backward moves and gaps read a Checkpoint. A user seek pauses playing.
 func (h *History) seekTo(position int64, pause bool) {
 	if position == h.cursor && h.player != nil {
 		if pause {
@@ -399,7 +406,7 @@ func (h *History) home() {
 
 func (h *History) setCursor(position int64) {
 	h.cursor = position
-	h.autoScrollSeq = position
+	h.autoScrollPosition = position
 	h.update()
 }
 
@@ -419,7 +426,7 @@ func (h *History) recordEntry(entry recordv0.Entry) {
 	}
 	if following && entry.Seq > h.cursor {
 		h.cursor = entry.Seq
-		h.autoScrollSeq = entry.Seq
+		h.autoScrollPosition = entry.Seq
 	}
 	h.scheduleRedraw()
 }
@@ -482,8 +489,13 @@ func (h *History) readFailed(ctx app.Context, err error) {
 }
 
 // retry rereads what failed: the cursor shown, never the present, so a paused
-// past is not lost to a transient failure.
+// past is not lost to a transient failure. A failure of the first read left the
+// Journal window unloaded, so that one starts over from the present instead.
 func (h *History) retry() {
+	if !h.loaded {
+		h.openCurrent()
+		return
+	}
 	if h.live > 0 {
 		h.startAt(h.cursor, h.cursor == h.live)
 		return

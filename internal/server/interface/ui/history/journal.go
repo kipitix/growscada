@@ -132,7 +132,7 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 		active := entry.Seq == h.cursor
 		// A row at or before the cursor has already been played: its entry is
 		// applied to the picture shown. The rows past the cursor are still ahead
-		// of the playhead, so they are dimmed until playback or a seek reaches
+		// of the playhead, so they are dimmed until playing or a seek reaches
 		// them.
 		played := entry.Seq <= h.cursor
 		kind := ""
@@ -164,7 +164,7 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 		rows = append(rows, uiutil.ButtonWithContent(content, kind, true,
 			fmt.Sprintf("Jump to Journal entry #%d", entry.Seq), uiutil.ButtonRow,
 			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }).
-			Attr("data-journal-seq", fmt.Sprint(entry.Seq)).
+			Attr("data-journal-position", fmt.Sprint(entry.Seq)).
 			Attr("data-journal-played", strconv.FormatBool(played)).
 			Attr("id", fmt.Sprintf("gs-journal-%d", entry.Seq)).
 			Attr("aria-current", strconv.FormatBool(active)).

@@ -851,7 +851,7 @@ button[data-gs-icon] {
 
 func (r *Root) Render() app.UI {
 	r.misc.SetShown(r.currentMode == ModeMisc)
-	r.history.Shown = r.currentMode == ModeHistory
+	r.history.SetShown(r.currentMode == ModeHistory)
 	return app.Div().
 		Style("display", "flex").
 		Style("flex-direction", "column").

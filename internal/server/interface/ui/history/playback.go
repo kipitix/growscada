@@ -10,17 +10,21 @@ import (
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
 )
 
-type playbackMode string
+type playMode string
 
 const (
-	playbackTime    playbackMode = "time"
-	playbackEntries playbackMode = "entries"
+	playTime    playMode = "time"
+	playEntries playMode = "entries"
 
 	timeTick    = 100 * time.Millisecond
 	entriesTick = 500 * time.Millisecond
 )
 
-func (m playbackMode) valid() bool { return m == playbackTime || m == playbackEntries }
+// playSpeeds are the wall-clock multipliers of the playing controls, in the
+// order the selector shows them.
+var playSpeeds = []int{1, 10, 60, 600}
+
+func (m playMode) valid() bool { return m == playTime || m == playEntries }
 
 func (h *History) canPlay() bool {
 	return h.player != nil && h.loaded && h.cursor < h.live
@@ -53,7 +57,7 @@ func (h *History) schedulePlayback() {
 	h.playScheduled = true
 	token := h.playToken
 	delay := timeTick
-	if h.playback == playbackEntries {
+	if h.playMode == playEntries {
 		delay = entriesTick
 	}
 	h.after(delay, func() {
@@ -61,18 +65,18 @@ func (h *History) schedulePlayback() {
 			return
 		}
 		h.playScheduled = false
-		h.playbackTick()
+		h.playTick()
 	})
 }
 
-// playbackTick advances by wall-clock time or by one entry. Time playback keeps
+// playTick advances by wall-clock time or by one entry. Playing by time keeps
 // a continuous target between ticks, so snapping to a sparse entry does not
 // make it lose the elapsed time.
-func (h *History) playbackTick() {
+func (h *History) playTick() {
 	if !h.playing || h.player == nil {
 		return
 	}
-	if h.playback == playbackEntries {
+	if h.playMode == playEntries {
 		next := int64(0)
 		index := indexAfter(h.entries, h.cursor)
 		if index < len(h.entries) {
@@ -103,21 +107,28 @@ func (h *History) playbackTick() {
 	}
 }
 
-func (h *History) setPlayback(ctx app.Context, mode playbackMode) {
-	if !mode.valid() || mode == h.playback {
+func (h *History) setPlayMode(ctx app.Context, mode playMode) {
+	if !mode.valid() || mode == h.playMode {
 		return
 	}
 	h.stopPlayback()
-	h.playback = mode
-	ctx.LocalStorage().Set(playbackKey, string(mode))
+	h.playMode = mode
+	ctx.LocalStorage().Set(playModeKey, string(mode))
 	h.update()
 }
 
 func (h *History) setSpeed(ctx app.Context, speed int) {
-	if speed != 1 && speed != 10 && speed != 60 && speed != 600 {
+	valid := false
+	for _, candidate := range playSpeeds {
+		if speed == candidate {
+			valid = true
+			break
+		}
+	}
+	if !valid {
 		return
 	}
-	if h.playing && h.playback == playbackTime {
+	if h.playing && h.playMode == playTime {
 		h.playAnchor = h.positionTime(h.cursor)
 		h.playLast = h.now()
 	}
@@ -181,13 +192,15 @@ func (h *History) renderControls() app.UI {
 	if h.playing {
 		playText, playKind = "Pause", ""
 	}
-	speedOptions := make([]app.UI, 0, 4)
-	for _, speed := range []int{1, 10, 60, 600} {
+	speedOptions := make([]app.UI, 0, len(playSpeeds))
+	for _, speed := range playSpeeds {
 		speedOptions = append(speedOptions, app.Option().Value(strconv.Itoa(speed)).
-			Selected(h.playback == playbackTime && h.speed == speed).Text(fmt.Sprintf("×%d", speed)))
+			Selected(h.playMode == playTime && h.speed == speed).Text(fmt.Sprintf("×%d", speed)))
 	}
-	if h.playback == playbackEntries {
-		speedOptions = []app.UI{app.Option().Value("2").Selected(true).Text("2 entries/s")}
+	if h.playMode == playEntries {
+		perSecond := int(time.Second / entriesTick)
+		speedOptions = []app.UI{app.Option().Value(strconv.Itoa(perSecond)).Selected(true).
+			Text(fmt.Sprintf("%d entries/s", perSecond))}
 	}
 	return app.Div().
 		Attr("data-history-controls", "true").
@@ -210,17 +223,17 @@ func (h *History) renderControls() app.UI {
 			uiutil.Button("Now", "accent", h.live > 0 && h.cursor != h.live, "Jump to the live edge", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.openCurrent() }),
 			historySelect().
-				Attr("data-history-playback", "true").
+				Attr("data-history-play-mode", "true").
 				Body(
-					app.Option().Value(string(playbackTime)).Selected(h.playback == playbackTime).Text("Time"),
-					app.Option().Value(string(playbackEntries)).Selected(h.playback == playbackEntries).Text("Entries"),
+					app.Option().Value(string(playTime)).Selected(h.playMode == playTime).Text("Time"),
+					app.Option().Value(string(playEntries)).Selected(h.playMode == playEntries).Text("Entries"),
 				).
 				OnChange(func(ctx app.Context, _ app.Event) {
-					h.setPlayback(ctx, playbackMode(ctx.JSSrc().Get("value").String()))
+					h.setPlayMode(ctx, playMode(ctx.JSSrc().Get("value").String()))
 				}),
 			historySelect().
 				Attr("data-history-speed", "true").
-				Disabled(h.playback == playbackEntries).
+				Disabled(h.playMode == playEntries).
 				Body(speedOptions...).
 				OnChange(func(ctx app.Context, _ app.Event) {
 					speed, _ := strconv.Atoi(ctx.JSSrc().Get("value").String())
@@ -239,9 +252,9 @@ func (h *History) renderControls() app.UI {
 
 func playTitle(playing bool) string {
 	if playing {
-		return "Pause playback"
+		return "Pause"
 	}
-	return "Play History"
+	return "Play"
 }
 
 func (h *History) hasPrevious() bool {
