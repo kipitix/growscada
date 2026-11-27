@@ -318,7 +318,10 @@ func (h *History) zoomAll() {
 }
 
 func (h *History) loadAllEarlier(done func()) {
-	if len(h.entries) == 0 || h.allLoaded || h.loadErr != "" {
+	// A page already in flight owns the continuation: its own callback returns
+	// here once the page is in. Calling loadEarlier now would get its done
+	// synchronously and re-enter this function with nothing changed.
+	if len(h.entries) == 0 || h.allLoaded || h.loadErr != "" || h.loadingEarlier {
 		done()
 		return
 	}
@@ -331,22 +334,9 @@ func (h *History) setZoom(zoom time.Duration) {
 	}
 	h.stopPlayback()
 	h.zoom = zoom
-	if zoom > 0 {
-		start := h.timelineDomain().start
-		h.ensureStartLoaded(start, func() { h.update() })
-	}
+	// The scale's left edge never goes before the loaded window: timelineDomain
+	// clamps it to the first loaded entry, so no page has to be read for a zoom.
 	h.update()
-}
-
-// ensureStartLoaded pages backwards until the scale's left edge is loaded or
-// the Project's first entry is reached. The Journal has no "before" query, so a
-// sparse global sequence may take more than one window to find older entries.
-func (h *History) ensureStartLoaded(start time.Time, done func()) {
-	if len(h.entries) == 0 || h.entries[0].Seq <= 0 || !entryTime(h.entries[0]).After(start) {
-		done()
-		return
-	}
-	h.loadEarlier(func() { h.ensureStartLoaded(start, done) })
 }
 
 func (h *History) loadEarlier(done func()) {
