@@ -17,14 +17,55 @@ const (
 	minZoom       = time.Minute
 )
 
+// scaleSpan is the wall-clock stretch the scale shows, from its first moment to
+// its last.
+type scaleSpan struct {
+	start, end time.Time
+}
+
+// atRatio maps a 0..1 share of the span onto a moment. The share is scaled in
+// floating point: a history of a few months overflows a time.Duration when
+// multiplied by the steps in integers, and the right part of the scale then
+// lands on a wrapped, wrong moment.
+func (s scaleSpan) atRatio(ratio float64) time.Time {
+	if !s.end.After(s.start) || ratio <= 0 {
+		return s.start
+	}
+	if ratio >= 1 {
+		return s.end
+	}
+	return s.start.Add(time.Duration(float64(s.end.Sub(s.start)) * ratio))
+}
+
+// moment maps a 0..timelineSteps scrubber value onto the span.
+func (s scaleSpan) moment(value int) time.Time {
+	return s.atRatio(float64(value) / float64(timelineSteps))
+}
+
+// ratio maps a moment onto the 0..timelineSteps scrubber value it sits at.
+func (s scaleSpan) ratio(at time.Time) int {
+	if !s.end.After(s.start) || !at.After(s.start) {
+		return 0
+	}
+	if !at.Before(s.end) {
+		return timelineSteps
+	}
+	return int(float64(at.Sub(s.start)) / float64(s.end.Sub(s.start)) * timelineSteps)
+}
+
+// timelinePercent is a scrubber value's place on the scale, in per cent.
+func timelinePercent(step int) float64 {
+	return float64(step) / timelineSteps * 100
+}
+
 // renderTimeline is the hybrid scale: its geometry is wall-clock time, while
 // every position it can stop at is a Journal entry. Dragging snaps to the
 // greatest entry at or before the selected moment.
 func (h *History) renderTimeline() app.UI {
-	start, end := h.timelineDomain()
-	value := h.scrub
-	if value < 0 {
-		value = h.timelineRatio(h.positionTime(h.cursor), start, end)
+	domain := h.timelineDomain()
+	value := h.scrubValue
+	if !h.scrubbing {
+		value = domain.ratio(h.positionTime(h.cursor))
 	}
 	tickCount := 5
 	if h.compact {
@@ -33,24 +74,23 @@ func (h *History) renderTimeline() app.UI {
 	ticks := make([]app.UI, tickCount)
 	for i := range ticks {
 		ratio := float64(i) / float64(len(ticks)-1)
-		at := start.Add(time.Duration(ratio * float64(end.Sub(start))))
 		ticks[i] = app.Div().
 			Style("position", "absolute").
-			Style("left", fmt.Sprintf("%.2f%%", float64(ratio)*100)).
+			Style("left", fmt.Sprintf("%.2f%%", ratio*100)).
 			Style("transform", "translateX(-50%)").
 			Style("font-size", "10px").
 			Style("font-variant-numeric", "tabular-nums").
 			Style("color", "var(--text-3)").
 			Style("white-space", "nowrap").
-			Text(formatTick(at))
+			Text(formatTick(domain.atRatio(ratio)))
 	}
 	markers := make([]app.UI, 0)
-	for _, entry := range h.visibleEntries(start, end) {
+	for _, entry := range h.visibleEntries(domain) {
 		if entry.Type != recordv0.EntryTypeDeployment || entry.Deployment == nil {
 			continue
 		}
 		entry := entry
-		ratio := h.timelineRatio(entryTime(entry), start, end)
+		ratio := domain.ratio(entryTime(entry))
 		markers = append(markers, uiutil.IconButton(app.Text("◆"), "accent", true,
 			deploymentSummary(entry), uiutil.ButtonBar,
 			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }).
@@ -99,7 +139,7 @@ func (h *History) renderTimeline() app.UI {
 						Style("margin", "0").
 						Style("accent-color", "var(--accent)").
 						OnInput(func(ctx app.Context, _ app.Event) {
-							h.scrub = parseScrub(ctx.JSSrc().Get("value").String())
+							h.scrubbing, h.scrubValue = true, parseScrub(ctx.JSSrc().Get("value").String())
 							h.update()
 						}).
 						OnChange(func(ctx app.Context, _ app.Event) { h.commitScrub(ctx) }),
@@ -110,14 +150,14 @@ func (h *History) renderTimeline() app.UI {
 }
 
 func (h *History) commitScrub(ctx app.Context) {
-	value := h.scrub
-	h.scrub = -1
-	if value < 0 || len(h.entries) == 0 {
+	if !h.scrubbing || len(h.entries) == 0 {
+		h.scrubbing = false
 		h.update()
 		return
 	}
-	start, end := h.timelineDomain()
-	at := scrubMoment(start, end, value)
+	value := h.scrubValue
+	h.scrubbing = false
+	at := h.timelineDomain().moment(value)
 	position := h.entryAtOrBefore(at)
 	if position == 0 && at.Before(entryTime(h.entries[0])) {
 		h.loadEarlier(func() {
@@ -130,23 +170,9 @@ func (h *History) commitScrub(ctx app.Context) {
 	h.seekTo(position, true)
 }
 
-// scrubMoment maps a 0..timelineSteps scrubber value onto the scale. The span
-// is scaled in floating point: a history of a few months overflows a
-// time.Duration when multiplied by the steps in integers, and the right part
-// of the scale then lands on a wrapped, wrong moment.
-func scrubMoment(start, end time.Time, value int) time.Time {
-	if !end.After(start) || value <= 0 {
-		return start
-	}
-	if value >= timelineSteps {
-		return end
-	}
-	return start.Add(time.Duration(float64(end.Sub(start)) * float64(value) / float64(timelineSteps)))
-}
-
-func (h *History) timelineDomain() (time.Time, time.Time) {
+func (h *History) timelineDomain() scaleSpan {
 	if len(h.entries) == 0 {
-		return time.Time{}, time.Time{}
+		return scaleSpan{}
 	}
 	first := entryTime(h.entries[0])
 	last := h.positionTime(h.live)
@@ -154,7 +180,7 @@ func (h *History) timelineDomain() (time.Time, time.Time) {
 		last = first
 	}
 	if h.zoom <= 0 || !last.After(first) {
-		return first, last
+		return scaleSpan{start: first, end: last}
 	}
 	start := h.positionTime(h.cursor).Add(-h.zoom / 2)
 	if start.Before(first) {
@@ -166,34 +192,17 @@ func (h *History) timelineDomain() (time.Time, time.Time) {
 	if start.Before(first) {
 		start = first
 	}
-	return start, start.Add(h.zoom)
+	return scaleSpan{start: start, end: start.Add(h.zoom)}
 }
 
-func (h *History) timelineRatio(at, start, end time.Time) int {
-	if !end.After(start) {
-		return 0
-	}
-	if !at.After(start) {
-		return 0
-	}
-	if !at.Before(end) {
-		return timelineSteps
-	}
-	return int(float64(at.Sub(start)) / float64(end.Sub(start)) * timelineSteps)
-}
-
-func timelinePercent(step int) float64 {
-	return float64(step) / timelineSteps * 100
-}
-
-func (h *History) visibleEntries(start, end time.Time) []recordv0.Entry {
+func (h *History) visibleEntries(s scaleSpan) []recordv0.Entry {
 	visible := make([]recordv0.Entry, 0, len(h.entries))
 	for _, entry := range h.entries {
 		at := entryTime(entry)
-		if at.Before(start) {
+		if at.Before(s.start) {
 			continue
 		}
-		if at.After(end) {
+		if at.After(s.end) {
 			break
 		}
 		visible = append(visible, entry)
@@ -321,7 +330,7 @@ func (h *History) setZoom(zoom time.Duration) {
 	h.stopPlayback()
 	h.zoom = zoom
 	if zoom > 0 {
-		start, _ := h.timelineDomain()
+		start := h.timelineDomain().start
 		h.ensureStartLoaded(start, func() { h.update() })
 	}
 	h.update()

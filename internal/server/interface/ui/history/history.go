@@ -100,7 +100,11 @@ type History struct {
 	onResize      app.Func
 	onKeyDown     app.Func
 	autoScrollSeq int64
-	scrub         int
+	// scrubbing says the person is dragging the scale's scrubber and scrubValue
+	// is where it stands; the scale follows the drag instead of the cursor
+	// until the change commits it.
+	scrubbing     bool
+	scrubValue    int
 	zoom          time.Duration
 	generation    uint64
 	redrawPending bool
@@ -112,7 +116,6 @@ func New(client *apiclient.Client) *History {
 		playback:     playbackTime,
 		speed:        1,
 		journalWidth: defaultJournalWidth,
-		scrub:        -1,
 		now:          time.Now,
 		scrollJournalRow: func(seq int64) {
 			row := app.Window().Get("document").Call("getElementById", fmt.Sprintf("gs-journal-%d", seq))

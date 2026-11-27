@@ -278,25 +278,25 @@ func TestHistory_TimePlayback(t *testing.T) {
 	}
 }
 
-// TestScrubMoment_ScalesALongHistory: the right part of a scale longer than a
-// season is still a moment inside the window instead of a wrapped one.
-func TestScrubMoment_ScalesALongHistory(t *testing.T) {
+// TestScaleSpan_MomentScalesALongHistory: the right part of a scale longer than
+// a season is still a moment inside the window instead of a wrapped one.
+func TestScaleSpan_MomentScalesALongHistory(t *testing.T) {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	end := start.Add(200 * 24 * time.Hour)
-	if got := scrubMoment(start, end, 0); !got.Equal(start) {
+	s := scaleSpan{start: start, end: start.Add(200 * 24 * time.Hour)}
+	if got := s.moment(0); !got.Equal(start) {
 		t.Errorf("left edge = %s, want %s", got, start)
 	}
-	if got := scrubMoment(start, end, timelineSteps); !got.Equal(end) {
-		t.Errorf("right edge = %s, want %s", got, end)
+	if got := s.moment(timelineSteps); !got.Equal(s.end) {
+		t.Errorf("right edge = %s, want %s", got, s.end)
 	}
-	mid := scrubMoment(start, end, timelineSteps/2)
+	mid := s.moment(timelineSteps / 2)
 	want := start.Add(100 * 24 * time.Hour)
 	if diff := mid.Sub(want); diff < -time.Second || diff > time.Second {
 		t.Errorf("middle = %s, want %s", mid, want)
 	}
-	nearEnd := scrubMoment(start, end, timelineSteps-1)
-	if nearEnd.Before(start) || end.Sub(nearEnd) > 6*time.Hour {
-		t.Errorf("value %d = %s, want within six hours of %s", timelineSteps-1, nearEnd, end)
+	nearEnd := s.moment(timelineSteps - 1)
+	if nearEnd.Before(start) || s.end.Sub(nearEnd) > 6*time.Hour {
+		t.Errorf("value %d = %s, want within six hours of %s", timelineSteps-1, nearEnd, s.end)
 	}
 }
 
@@ -561,7 +561,7 @@ func TestHistory_DeploymentMarkerPosition(t *testing.T) {
 			entry(2, start.Add(30*time.Minute)),
 			entry(3, start.Add(time.Hour)),
 		},
-		cursor: 3, live: 3, scrub: -1,
+		cursor: 3, live: 3,
 	}
 	html := app.HTMLString(h.renderTimeline())
 	for _, want := range []string{"left:0.00%", "left:50.00%", "left:100.00%"} {
@@ -596,7 +596,7 @@ func TestHistory_JournalRowsSeparatePlayedFromUnplayed(t *testing.T) {
 		historyEntry(1, start),
 		historyEntry(2, start.Add(time.Second)),
 		historyEntry(3, start.Add(2*time.Second)),
-	}, cursor: 2, live: 3, scrub: -1}
+	}, cursor: 2, live: 3}
 
 	rows := h.renderJournalRows(player.View{})
 	if len(rows) != 3 {
@@ -622,7 +622,7 @@ func TestHistory_ActionsUseSharedButtonMetric(t *testing.T) {
 	entry.Type = recordv0.EntryTypeDeployment
 	entry.TagState = nil
 	entry.Deployment = &recordv0.Deployment{Number: 1, Cause: recordv0.DeploymentCauseDeploy}
-	h := &History{entries: []recordv0.Entry{entry}, cursor: 1, live: 1, scrub: -1}
+	h := &History{entries: []recordv0.Entry{entry}, cursor: 1, live: 1}
 
 	for name, html := range map[string]string{
 		"journal row":       app.HTMLString(h.renderJournalRows(player.View{})[0]),
