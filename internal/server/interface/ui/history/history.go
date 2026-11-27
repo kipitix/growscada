@@ -440,9 +440,11 @@ func indexAtOrAfter(entries []recordv0.Entry, position int64) int {
 	return sort.Search(len(entries), func(i int) bool { return entries[i].Seq >= position })
 }
 
-// indexAfter returns the first entry after position.
+// indexAfter returns the first entry after position. Journal positions are
+// integers, so the entry after position is the entry at or after position+1 —
+// one search, not a second predicate of its own.
 func indexAfter(entries []recordv0.Entry, position int64) int {
-	return sort.Search(len(entries), func(i int) bool { return entries[i].Seq > position })
+	return indexAtOrAfter(entries, position+1)
 }
 
 func (h *History) mergeEntries(entries []recordv0.Entry) {
