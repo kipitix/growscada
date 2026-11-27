@@ -13,4 +13,5 @@ import (
 func TestHistory_HomeWhileAPageLoadsDoesNotRecurse(t *testing.T) {
 	h := &History{entries: []recordv0.Entry{{Seq: 5}}, loadingEarlier: true}
 	h.home()
+	h.loadAllEarlier(func() {})
 }

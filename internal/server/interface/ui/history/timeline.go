@@ -309,6 +309,9 @@ func (h *History) zoomAll() {
 	if h.loadingAll {
 		return
 	}
+	if h.loadingEarlier {
+		return
+	}
 	h.loadingAll = true
 	h.loadAllEarlier(func() {
 		h.loadingAll = false

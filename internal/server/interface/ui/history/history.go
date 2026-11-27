@@ -405,7 +405,9 @@ func (h *History) stepBack() {
 // home goes to the first entry of the Project's retained history, loading the
 // pages before the loaded window when the scale is not whole yet.
 func (h *History) home() {
-	if len(h.entries) == 0 {
+	// A page in flight owns the continuation and will reach the first entry
+	// itself; seeking now would bump the generation and drop that load.
+	if len(h.entries) == 0 || h.loadingEarlier {
 		return
 	}
 	h.stopPlayback()
