@@ -42,3 +42,8 @@ The `deployment` payload gains `release_number` (nullable, MINOR): the number of
 ## Amendment 2026-11-14: the deployment entry names a Commit (task 85)
 
 `release_number` becomes `commit_number` in the `deployment` payload: the saved state the Deployment made, or nothing for a file deploy. Task 85 removes Release and rewrites the stored rows: for each `deployment` entry the migration resolves the old Release to its Commit through `engineering.project_releases`, writes `commit_number`, drops `release_number` and raises the row's `schema_version` to the current record contract. A file-origin Release has no Commit, so its entries keep no number. `record/v0` rises a MINOR; the payload shape is otherwise unchanged.
+
+## Amendment 2026-11-27: History follows the stream as a position notifier (task 45)
+
+History's Player replays the table from the nearest Checkpoint to its cursor and then follows the live stream **as a notification of positions only**: an entry on the stream makes it read `GET …/journal` after the last position it holds, so an at-most-once delivery leaves no hole and a paused cursor still extends the scale while its picture stays put. The live payload is never the record; the table remains the truth. A failed tail read is retried from the table with a backoff, and a quiet Project therefore heals without waiting for the next entry.
+

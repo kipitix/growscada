@@ -42,8 +42,8 @@ type Events struct {
 }
 
 // Source is where a Player's entries come from. It does not say whether they
-// are live or replayed: Operation's is the live Journal stream, History's
-// (task 45) will be a playback (ADR 0020). A Source reports on the UI
+// are live or replayed: Operation's is the live Journal stream, History's is
+// the replayed one (ADR 0020). A Source reports on the UI
 // goroutine through the callbacks it is opened with, and is done with when
 // Close is called.
 type Source interface {
@@ -56,7 +56,7 @@ type Source interface {
 }
 
 // Player is one Project's operational model over a Source: Operation's is
-// live, History's (task 45) replayed. It reads the starting state
+// live, History's replayed. It reads the starting state
 // (GET …/operation), applies the entries that follow and asks its owner for a
 // redraw in batches. Every method must be called on the UI goroutine, and so
 // do the Source's callbacks.
@@ -196,9 +196,9 @@ func (p *Player) Resync() {
 }
 
 // Start applies a starting state and opens the stream after its position. It
-// is what Resync does once the state is read, and what a playback begins
-// with (task 45). A starting state is current until the stream says
-// otherwise, so the picture stops showing disconnected at once.
+// is what Resync does once the state is read, and what a start at a past
+// position begins with (task 45). A starting state is current until the stream
+// says otherwise, so the picture stops showing disconnected at once.
 func (p *Player) Start(snapshot apiv0.OperationStateResponse) {
 	if p.closed {
 		return

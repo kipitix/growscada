@@ -2,7 +2,8 @@
 // the states of its Tags and the position of its Journal, fed by a starting
 // state and the Journal entries that follow. A Player does not know whether
 // its entries are live or replayed (ADR 0020): Operation instantiates it over
-// the live stream, History (task 45) will instantiate it over a playback.
+// the live stream; History instantiates it over a Checkpoint and the Journal
+// entries that follow.
 //
 // The package is the UI layer's alone: it maps the Deployment's ProjectFile to
 // the shapes livescene renders and imports no server domain.
@@ -92,8 +93,8 @@ func (m *Model) TagState(id uuid.UUID) (TagState, bool) {
 // reading only. It holds Tags outside the running configuration too.
 func (m *Model) States() map[uuid.UUID]TagState { return m.states }
 
-// MergeSnapshot applies a starting state (GET …/operation, or a checkpoint of
-// a playback): the position moves forward, a Deployment with a greater number
+// MergeSnapshot applies a starting state (GET …/operation, or a Checkpoint at a
+// past position): the position moves forward, a Deployment with a greater number
 // wins, and for every Tag the state with the greater Seq wins. Entries that
 // arrived while the starting state was being read are therefore never rolled
 // back by it (ADR 0020).
