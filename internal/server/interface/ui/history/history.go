@@ -157,12 +157,14 @@ func (h *History) OnDismount() {
 	h.noKeys()
 }
 
-// update redraws the mode. A pending autoScrollSeq rides the redraw: once it
-// has painted the Journal window, the row of the cursor is scrolled into view,
-// so the tape follows the cursor through seeks, playback and the live tail.
-// go-app calls a component's OnUpdate only when an exported field changes,
-// which the mode's own updates never do — so the redraw owns the scroll rather
-// than a lifecycle hook that never runs.
+// update redraws the mode. A pending autoScrollSeq rides the redraw: once the
+// frame has painted the Journal window, the row of the cursor is scrolled into
+// view, so the tape follows the cursor through seeks, playback and the live
+// tail. go-app calls a component's OnUpdate only when an exported field
+// changes, which the mode's own updates never do — so the redraw owns the
+// scroll rather than a lifecycle hook that never runs. Defer is what runs after
+// the frame: After schedules a goroutine whose dispatch overtakes the very
+// paint the scroll waits for, and the row is then not in the document yet.
 func (h *History) update() {
 	if !h.mounted {
 		return
@@ -171,7 +173,7 @@ func (h *History) update() {
 	h.autoScrollSeq = 0
 	h.compoCtx.Update()
 	if seq != 0 && !h.journalCollapsed {
-		h.compoCtx.After(0, func(app.Context) { h.scrollJournalRow(seq) })
+		h.compoCtx.Defer(func(app.Context) { h.scrollJournalRow(seq) })
 	}
 }
 
