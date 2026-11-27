@@ -59,6 +59,11 @@ type History struct {
 
 	newSource func(*apiclient.ProjectClient, func(recordv0.Entry), func(error)) replaySource
 
+	// scrollJournalRow brings the Journal row of a position into view after the
+	// redraw that paints it. The call needs the browser's DOM, so tests replace
+	// it to observe the auto-scroll.
+	scrollJournalRow func(seq int64)
+
 	player *player.Player
 	source replaySource
 	// entries is the loaded Journal window, strictly ordered by position. The
@@ -109,6 +114,12 @@ func New(client *apiclient.Client) *History {
 		journalWidth: defaultJournalWidth,
 		scrub:        -1,
 		now:          time.Now,
+		scrollJournalRow: func(seq int64) {
+			row := app.Window().Get("document").Call("getElementById", fmt.Sprintf("gs-journal-%d", seq))
+			if row.Truthy() {
+				row.Call("scrollIntoView", map[string]any{"block": "nearest"})
+			}
+		},
 		newSource: func(project *apiclient.ProjectClient, observe func(recordv0.Entry), onError func(error)) replaySource {
 			return player.NewReplaySource(project, observe, onError)
 		},
@@ -141,6 +152,24 @@ func (h *History) OnDismount() {
 	h.stopPlayer()
 	h.noResize()
 	h.noKeys()
+}
+
+// update redraws the mode. A pending autoScrollSeq rides the redraw: once it
+// has painted the Journal window, the row of the cursor is scrolled into view,
+// so the tape follows the cursor through seeks, playback and the live tail.
+// go-app calls a component's OnUpdate only when an exported field changes,
+// which the mode's own updates never do — so the redraw owns the scroll rather
+// than a lifecycle hook that never runs.
+func (h *History) update() {
+	if !h.mounted {
+		return
+	}
+	seq := h.autoScrollSeq
+	h.autoScrollSeq = 0
+	h.compoCtx.Update()
+	if seq != 0 && !h.journalCollapsed {
+		h.compoCtx.After(0, func(app.Context) { h.scrollJournalRow(seq) })
+	}
 }
 
 // SetProject shows the Project id (uuid.Nil: none). A new Project starts at its
@@ -183,7 +212,7 @@ func (h *History) openCurrent() {
 	gen := h.generation
 	h.loading, h.loaded, h.loadErr = true, false, ""
 	h.loadingEarlier, h.loadingAll, h.allLoaded = false, false, false
-	h.compoCtx.Update()
+	h.update()
 	uiutil.Call(h.compoCtx, h.content.Operation, func(ctx app.Context, snapshot apiv0.OperationStateResponse) {
 		if gen != h.generation {
 			return
@@ -218,7 +247,11 @@ func (h *History) loadRecentPage(ctx app.Context, gen uint64, from int64) {
 		}
 		h.loading, h.loaded = false, true
 		h.allLoaded = from == 0
-		ctx.Update()
+		// The first read starts at the live edge, where the window ends at the
+		// cursor: without a scroll the cursor's row is the last one, out of
+		// view at the bottom of the pane.
+		h.autoScrollSeq = h.cursor
+		h.update()
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
 			return
@@ -241,7 +274,7 @@ func (h *History) startAt(position int64, follow bool) {
 	gen := h.generation
 	h.loading, h.loadErr = true, ""
 	h.loadingEarlier, h.loadingAll = false, false
-	h.compoCtx.Update()
+	h.update()
 	uiutil.Call(h.compoCtx, func(c context.Context) (apiv0.OperationStateResponse, error) {
 		return h.content.OperationAt(c, position)
 	}, func(ctx app.Context, snapshot apiv0.OperationStateResponse) {
@@ -252,7 +285,7 @@ func (h *History) startAt(position int64, follow bool) {
 		h.startPlayer(snapshot, position, follow)
 		h.loading = false
 		h.autoScrollSeq = position
-		ctx.Update()
+		h.update()
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
 			return
@@ -267,11 +300,7 @@ func (h *History) startPlayer(snapshot apiv0.OperationStateResponse, until int64
 	source.Seek(until, follow)
 	h.source = source
 	h.player = player.New(h.compoCtx, h.content, source).
-		WithOnChange(func() {
-			if h.mounted {
-				h.compoCtx.Update()
-			}
-		}).
+		WithOnChange(func() { h.update() }).
 		WithReconnect(func() { h.startAt(h.cursor, h.cursor == h.live) })
 	h.player.Start(snapshot)
 }
@@ -366,9 +395,7 @@ func (h *History) home() {
 func (h *History) setCursor(position int64) {
 	h.cursor = position
 	h.autoScrollSeq = position
-	if h.mounted {
-		h.compoCtx.Update()
-	}
+	h.update()
 }
 
 // recordEntry merges one entry into the loaded window. A cursor at the live
@@ -401,9 +428,7 @@ func (h *History) scheduleRedraw() {
 	h.redrawPending = true
 	h.after(redrawInterval, func() {
 		h.redrawPending = false
-		if h.mounted {
-			h.compoCtx.Update()
-		}
+		h.update()
 	})
 }
 
@@ -435,10 +460,8 @@ func (h *History) mergeEntries(entries []recordv0.Entry) {
 }
 
 func (h *History) sourceError(err error) {
-	if h.mounted {
-		h.loadErr = err.Error()
-		h.compoCtx.Update()
-	}
+	h.loadErr = err.Error()
+	h.update()
 }
 
 func (h *History) readFailed(ctx app.Context, err error) {
@@ -448,7 +471,7 @@ func (h *History) readFailed(ctx app.Context, err error) {
 	}
 	h.loadErr = err.Error()
 	uiutil.ShowError(ctx, err)
-	ctx.Update()
+	h.update()
 }
 
 // retry rereads what failed: the cursor shown, never the present, so a paused
@@ -467,7 +490,7 @@ func (h *History) chooseScene(ctx app.Context, sceneID uuid.UUID) {
 	}
 	h.selectedSceneID = sceneID
 	uiutil.StoreID(ctx, h.sceneKey(), sceneID)
-	ctx.Update()
+	h.update()
 }
 
 func (h *History) Render() app.UI {

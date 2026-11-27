@@ -78,6 +78,7 @@ type historyFixture struct {
 	project *apiclient.ProjectClient
 	tagID   uuid.UUID
 	seqs    []int64
+	scrolls []int64
 }
 
 // mountHistoryFixture arranges a deployed Tag on the real API, writes three
@@ -107,6 +108,7 @@ func mountHistoryFixture(t *testing.T) *historyFixture {
 		source.observe = observe
 		return source
 	}
+	h.scrollJournalRow = func(seq int64) { f.scrolls = append(f.scrolls, seq) }
 	h.SetProject(servertest.MainProject)
 	engine := uitest.Load(t, mountHistory{h})
 	engine.ConsumeAll()
@@ -175,6 +177,40 @@ func TestHistory_LoadsPausesAndSeeks(t *testing.T) {
 	f.run(func() { h.step(-1) })
 	if h.cursor != entry.Seq || f.source.until != entry.Seq || f.source.follow {
 		t.Fatalf("backward step cursor=%d target=%d follow=%v, want %d/%d/false", h.cursor, f.source.until, f.source.follow, entry.Seq, entry.Seq)
+	}
+}
+
+// TestHistory_ScrollsTheJournalWithTheCursor: the first read, a live entry and
+// a seek all scroll the Journal row of the cursor into view. go-app calls a
+// component's OnUpdate only when an exported field changes, which the mode's
+// own updates never do, so the redraw that paints the rows owns the scroll.
+func TestHistory_ScrollsTheJournalWithTheCursor(t *testing.T) {
+	f := mountHistoryFixture(t)
+	h := f.history
+	third := f.seqs[2]
+	if len(f.scrolls) != 1 || f.scrolls[0] != third {
+		t.Fatalf("the first window scrolled to %+v, want [%d]", f.scrolls, third)
+	}
+
+	live := f.write(t, "4")
+	f.run(func() { f.source.emit(live) })
+	if len(f.scrolls) != 2 || f.scrolls[1] != live.Seq {
+		t.Fatalf("a live entry scrolled to %+v, want [%d %d]", f.scrolls, third, live.Seq)
+	}
+
+	second := f.seqs[1]
+	f.run(func() { h.seekTo(second, true) })
+	if len(f.scrolls) != 3 || f.scrolls[2] != second {
+		t.Fatalf("a seek scrolled to %+v, want [%d %d %d]", f.scrolls, third, live.Seq, second)
+	}
+
+	f.run(func() { h.toggleJournal() })
+	f.run(func() { h.seekTo(third, true) })
+	if h.cursor != third {
+		t.Fatalf("a seek with the pane collapsed moved the cursor to %d, want %d", h.cursor, third)
+	}
+	if len(f.scrolls) != 3 {
+		t.Fatalf("a collapsed pane scrolled anyway: %+v", f.scrolls)
 	}
 }
 

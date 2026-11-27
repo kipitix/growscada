@@ -19,9 +19,9 @@ func (h *History) watchWidth() {
 		if !h.mounted {
 			return nil
 		}
-		h.compoCtx.Dispatch(func(ctx app.Context) {
+		h.compoCtx.Dispatch(func(app.Context) {
 			h.compact = uiutil.CompactScreen()
-			ctx.Update()
+			h.update()
 		})
 		return nil
 	})

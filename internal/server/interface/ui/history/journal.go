@@ -103,9 +103,7 @@ func (h *History) renderCollapsedJournal() app.UI {
 
 func (h *History) toggleJournal() {
 	h.journalCollapsed = !h.journalCollapsed
-	if h.mounted {
-		h.compoCtx.Update()
-	}
+	h.update()
 }
 
 func (h *History) renderJournalRows(view player.View) []app.UI {
@@ -254,22 +252,6 @@ func oneLine(text string) string {
 	return strings.Join(strings.Fields(text), " ")
 }
 
-// OnUpdate keeps the selected Journal row in view as playback moves. The window
-// is rendered around the cursor, so only that row needs scrolling into place.
-func (h *History) OnUpdate(ctx app.Context) {
-	if h.journalCollapsed || h.autoScrollSeq == 0 {
-		return
-	}
-	seq := h.autoScrollSeq
-	h.autoScrollSeq = 0
-	ctx.After(0, func(app.Context) {
-		row := app.Window().Get("document").Call("getElementById", fmt.Sprintf("gs-journal-%d", seq))
-		if row.Truthy() {
-			row.Call("scrollIntoView", map[string]any{"block": "nearest"})
-		}
-	})
-}
-
 func (h *History) startJournalResize(ctx app.Context, event app.Event) {
 	if h.compact || h.journalCollapsed {
 		return
@@ -293,7 +275,7 @@ func (h *History) workspaceMouseMove(ctx app.Context, event app.Event) {
 		width = maxJournalWidth
 	}
 	h.journalWidth = width
-	ctx.Update()
+	h.update()
 }
 
 func (h *History) workspaceMouseUp(_ app.Context, _ app.Event) {

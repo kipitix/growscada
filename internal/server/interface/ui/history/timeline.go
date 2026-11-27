@@ -100,7 +100,7 @@ func (h *History) renderTimeline() app.UI {
 						Style("accent-color", "var(--accent)").
 						OnInput(func(ctx app.Context, _ app.Event) {
 							h.scrub = parseScrub(ctx.JSSrc().Get("value").String())
-							ctx.Update()
+							h.update()
 						}).
 						OnChange(func(ctx app.Context, _ app.Event) { h.commitScrub(ctx) }),
 					app.Div().Style("position", "absolute").Style("left", "0").Style("right", "0").
@@ -113,7 +113,7 @@ func (h *History) commitScrub(ctx app.Context) {
 	value := h.scrub
 	h.scrub = -1
 	if value < 0 || len(h.entries) == 0 {
-		ctx.Update()
+		h.update()
 		return
 	}
 	start, end := h.timelineDomain()
@@ -292,7 +292,7 @@ func (h *History) zoomAll() {
 	h.zoom = 0
 	h.loadErr = ""
 	if len(h.entries) == 0 || h.allLoaded {
-		h.updateTimeline()
+		h.update()
 		return
 	}
 	if h.loadingAll {
@@ -301,9 +301,9 @@ func (h *History) zoomAll() {
 	h.loadingAll = true
 	h.loadAllEarlier(func() {
 		h.loadingAll = false
-		h.updateTimeline()
+		h.update()
 	})
-	h.updateTimeline()
+	h.update()
 }
 
 func (h *History) loadAllEarlier(done func()) {
@@ -314,12 +314,6 @@ func (h *History) loadAllEarlier(done func()) {
 	h.loadEarlier(func() { h.loadAllEarlier(done) })
 }
 
-func (h *History) updateTimeline() {
-	if h.mounted {
-		h.compoCtx.Update()
-	}
-}
-
 func (h *History) setZoom(zoom time.Duration) {
 	if zoom < minZoom {
 		zoom = 0 // the whole loaded window
@@ -328,15 +322,9 @@ func (h *History) setZoom(zoom time.Duration) {
 	h.zoom = zoom
 	if zoom > 0 {
 		start, _ := h.timelineDomain()
-		h.ensureStartLoaded(start, func() {
-			if h.mounted {
-				h.compoCtx.Update()
-			}
-		})
+		h.ensureStartLoaded(start, func() { h.update() })
 	}
-	if h.mounted {
-		h.compoCtx.Update()
-	}
+	h.update()
 }
 
 // ensureStartLoaded pages backwards until the scale's left edge is loaded or
@@ -389,7 +377,7 @@ func (h *History) loadEarlierPage(from int64, done func()) {
 		}
 		h.loadingEarlier = false
 		done()
-		ctx.Update()
+		h.update()
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
 			return

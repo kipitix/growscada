@@ -38,9 +38,7 @@ func (h *History) togglePlayback() {
 	h.playAnchor = h.positionTime(h.cursor)
 	h.playLast = h.now()
 	h.schedulePlayback()
-	if h.mounted {
-		h.compoCtx.Update()
-	}
+	h.update()
 }
 
 func (h *History) stopPlayback() {
@@ -112,7 +110,7 @@ func (h *History) setPlayback(ctx app.Context, mode playbackMode) {
 	h.stopPlayback()
 	h.playback = mode
 	ctx.LocalStorage().Set(playbackKey, string(mode))
-	ctx.Update()
+	h.update()
 }
 
 func (h *History) setSpeed(ctx app.Context, speed int) {
@@ -124,7 +122,7 @@ func (h *History) setSpeed(ctx app.Context, speed int) {
 		h.playLast = h.now()
 	}
 	h.speed = speed
-	ctx.Update()
+	h.update()
 }
 
 // positionTime maps a Journal position onto the scale. Positions are global
