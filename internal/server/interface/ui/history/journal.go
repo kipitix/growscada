@@ -133,6 +133,11 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 	for _, entry := range h.entries[start:end] {
 		entry := entry
 		active := entry.Seq == h.cursor
+		// A row at or before the cursor has already been played: its entry is
+		// applied to the picture shown. The rows past the cursor are still ahead
+		// of the playhead, so they are dimmed until playback or a seek reaches
+		// them.
+		played := entry.Seq <= h.cursor
 		kind := ""
 		if active {
 			kind = "accent"
@@ -163,13 +168,24 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 			fmt.Sprintf("Jump to Journal entry #%d", entry.Seq), uiutil.ButtonRow,
 			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }).
 			Attr("data-journal-seq", fmt.Sprint(entry.Seq)).
+			Attr("data-journal-played", strconv.FormatBool(played)).
 			Attr("id", fmt.Sprintf("gs-journal-%d", entry.Seq)).
 			Attr("aria-current", strconv.FormatBool(active)).
 			Style("display", "flex").
 			Style("width", "100%").
+			Style("opacity", journalRowOpacity(played)).
 			Style("text-align", "left"))
 	}
 	return rows
+}
+
+// journalRowOpacity dims a Journal row the playhead has not reached yet, so the
+// played and the unplayed rows of the loaded window read apart at a glance.
+func journalRowOpacity(played bool) string {
+	if played {
+		return "1"
+	}
+	return "0.5"
 }
 
 func journalSummary(entry recordv0.Entry, view player.View) string {

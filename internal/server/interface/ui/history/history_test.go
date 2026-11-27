@@ -554,6 +554,33 @@ func TestEntryAtOrBefore_SnapsByWallClock(t *testing.T) {
 	}
 }
 
+func TestHistory_JournalRowsSeparatePlayedFromUnplayed(t *testing.T) {
+	start := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	h := &History{entries: []recordv0.Entry{
+		historyEntry(1, start),
+		historyEntry(2, start.Add(time.Second)),
+		historyEntry(3, start.Add(2*time.Second)),
+	}, cursor: 2, live: 3, scrub: -1}
+
+	rows := h.renderJournalRows(player.View{})
+	if len(rows) != 3 {
+		t.Fatalf("rendered %d rows, want 3", len(rows))
+	}
+	for i, wantPlayed := range []bool{true, true, false} {
+		html := app.HTMLString(rows[i])
+		// go-app writes a true boolean attribute bare and a false one with its
+		// value, so a row is unplayed exactly when the attribute says "false".
+		gotPlayed := !strings.Contains(html, `data-journal-played="false"`)
+		if gotPlayed != wantPlayed {
+			t.Errorf("row %d played = %t, want %t: %s", i, gotPlayed, wantPlayed, html)
+		}
+		wantOpacity := "opacity:" + journalRowOpacity(wantPlayed)
+		if !strings.Contains(html, wantOpacity) {
+			t.Errorf("row %d lacks %q: %s", i, wantOpacity, html)
+		}
+	}
+}
+
 func TestHistory_ActionsUseSharedButtonMetric(t *testing.T) {
 	entry := historyEntry(1, time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC))
 	entry.Type = recordv0.EntryTypeDeployment
