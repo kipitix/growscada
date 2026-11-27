@@ -211,11 +211,7 @@ func (h *History) visibleEntries(s scaleSpan) []recordv0.Entry {
 }
 
 func (h *History) renderZoomControls() app.UI {
-	span := h.loadedSpan()
-	current := h.zoom
-	if current <= 0 {
-		current = span
-	}
+	current := h.zoomSpan()
 	return app.Div().
 		Style("display", "flex").
 		Style("align-items", "center").
@@ -259,12 +255,18 @@ func (h *History) zoomLabel() string {
 	return formatZoom(h.zoom)
 }
 
-func (h *History) zoomIn() {
-	current := h.zoom
-	if current <= 0 {
-		current = h.loadedSpan()
+// zoomSpan is the zoom in effect: a zero zoom means the whole loaded window,
+// so a control or a step that needs a duration reads it here instead of
+// re-deriving the fallback from the loaded entries.
+func (h *History) zoomSpan() time.Duration {
+	if h.zoom > 0 {
+		return h.zoom
 	}
-	next := current / 2
+	return h.loadedSpan()
+}
+
+func (h *History) zoomIn() {
+	next := h.zoomSpan() / 2
 	if next < minZoom {
 		next = minZoom
 	}

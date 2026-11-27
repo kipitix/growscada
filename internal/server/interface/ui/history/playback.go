@@ -165,6 +165,16 @@ func (h *History) entryAtOrBefore(at time.Time) int64 {
 	return position
 }
 
+// historySelect styles a native select of the controls row: the app's one
+// button metric for its closed face, the theme stating its colours.
+func historySelect() app.HTMLSelect {
+	return app.Select().
+		Style("min-height", "30px").
+		Style("font-size", "12px").
+		Style("background", "var(--input-bg)").
+		Style("color", "var(--text)")
+}
+
 func (h *History) renderControls() app.UI {
 	playText := "Play"
 	playKind := "accent"
@@ -199,12 +209,8 @@ func (h *History) renderControls() app.UI {
 				func(app.Context, app.Event) { h.home() }),
 			uiutil.Button("Now", "accent", h.live > 0 && h.cursor != h.live, "Jump to the live edge", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.openCurrent() }),
-			app.Select().
+			historySelect().
 				Attr("data-history-playback", "true").
-				Style("min-height", "30px").
-				Style("font-size", "12px").
-				Style("background", "var(--input-bg)").
-				Style("color", "var(--text)").
 				Body(
 					app.Option().Value(string(playbackTime)).Selected(h.playback == playbackTime).Text("Time"),
 					app.Option().Value(string(playbackEntries)).Selected(h.playback == playbackEntries).Text("Entries"),
@@ -212,12 +218,8 @@ func (h *History) renderControls() app.UI {
 				OnChange(func(ctx app.Context, _ app.Event) {
 					h.setPlayback(ctx, playbackMode(ctx.JSSrc().Get("value").String()))
 				}),
-			app.Select().
+			historySelect().
 				Attr("data-history-speed", "true").
-				Style("min-height", "30px").
-				Style("font-size", "12px").
-				Style("background", "var(--input-bg)").
-				Style("color", "var(--text)").
 				Disabled(h.playback == playbackEntries).
 				Body(speedOptions...).
 				OnChange(func(ctx app.Context, _ app.Event) {
