@@ -84,8 +84,11 @@ type History struct {
 	playLast        time.Time
 	playToken       uint64
 	playScheduled   bool
-	after           func(time.Duration, func())
-	now             func() time.Time
+	// retryDelay carries the Player's backoff across the new Player a reconnect
+	// creates; startPlayer consumes it and a successful open resets it.
+	retryDelay time.Duration
+	after      func(time.Duration, func())
+	now        func() time.Time
 
 	journalWidth     int
 	journalCollapsed bool
@@ -313,7 +316,16 @@ func (h *History) startPlayer(snapshot apiv0.OperationStateResponse, until int64
 	h.source = source
 	h.player = player.New(h.compoCtx, h.content, source).
 		WithOnChange(func() { h.update() }).
-		WithReconnect(func() { h.startAt(h.cursor, h.cursor == h.live) })
+		WithRetryDelay(h.retryDelay).
+		WithReconnect(func() {
+			// The Player already waited its delay and doubled it for the next
+			// one: carry that into the new Player instead of starting at 2 s.
+			if h.player != nil {
+				h.retryDelay = h.player.RetryDelay()
+			}
+			h.startAt(h.cursor, h.cursor == h.live)
+		})
+	h.retryDelay = 0
 	h.player.Start(snapshot)
 }
 

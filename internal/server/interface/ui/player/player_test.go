@@ -131,6 +131,23 @@ func TestPlayer_ExhaustedLossUsesOwnerReconnect(t *testing.T) {
 	}
 }
 
+// TestPlayer_CarriesTheRetryDelayAndResetsItOnOpen: a Player created after a
+// loss can continue the owner's backoff, and an open resets it for the next
+// outage.
+func TestPlayer_CarriesTheRetryDelayAndResetsItOnOpen(t *testing.T) {
+	source := &recordingSource{}
+	p, _ := newTestPlayer(source)
+	p.WithRetryDelay(8 * time.Second)
+	p.Start(apiv0.OperationStateResponse{})
+	if got := p.RetryDelay(); got != 8*time.Second {
+		t.Fatalf("seeded retry delay = %s, want 8s", got)
+	}
+	source.events.Opened()
+	if got := p.RetryDelay(); got != initialRetryDelay {
+		t.Fatalf("retry delay after an open = %s, want %s", got, initialRetryDelay)
+	}
+}
+
 // TestPlayer_ApplyReplay: a replay entry moves the same model a Source entry
 // does, and an older entry cannot roll the picture back.
 func TestPlayer_ApplyReplay(t *testing.T) {

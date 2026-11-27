@@ -131,6 +131,19 @@ func (p *Player) WithReconnect(reconnect func()) *Player {
 	return p
 }
 
+// WithRetryDelay seeds the backoff of the next exhaust. An owner that reopens
+// with a new Player after a loss carries the delay it already grew, so the
+// schedule keeps doubling instead of restarting at two seconds.
+func (p *Player) WithRetryDelay(delay time.Duration) *Player {
+	if delay > 0 {
+		p.retryDelay = delay
+	}
+	return p
+}
+
+// RetryDelay returns the delay the next scheduled resync will use.
+func (p *Player) RetryDelay() time.Duration { return p.retryDelay }
+
 // Close ends the stream and drops whatever a read in flight still delivers;
 // safe on nil and more than once.
 func (p *Player) Close() {
@@ -203,7 +216,6 @@ func (p *Player) Start(snapshot apiv0.OperationStateResponse) {
 	if p.closed {
 		return
 	}
-	p.retryDelay = initialRetryDelay
 	p.model.MergeSnapshot(snapshot)
 	p.model.SetConnected(true)
 	p.updater.Request()
