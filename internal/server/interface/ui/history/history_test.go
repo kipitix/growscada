@@ -46,9 +46,9 @@ func (s *historySource) Open(_ app.Context, from int64, events player.Events) {
 	s.from, s.events, s.closed = from, events, false
 }
 
-func (s *historySource) Seek(until int64, follow bool) { s.until, s.follow = until, follow }
-func (s *historySource) Follow(follow bool)            { s.follow = follow }
-func (s *historySource) Close()                        { s.closed = true }
+func (s *historySource) ReplayTo(until int64, follow bool) { s.until, s.follow = until, follow }
+func (s *historySource) Follow(follow bool)                { s.follow = follow }
+func (s *historySource) Close()                            { s.closed = true }
 
 func (s *historySource) emit(entry recordv0.Entry) {
 	if s.observe != nil {
@@ -356,19 +356,30 @@ func TestJournalSummary_TruncatesByRunes(t *testing.T) {
 // TestHistoryKey_LeavesASelectAlone: a select keeps its arrows and Space,
 // while a focused button hands Space back to the mode so playing still toggles
 // after a click on a Journal row.
-func TestHistoryKey_LeavesASelectAlone(t *testing.T) {
-	for _, c := range []struct {
-		tag  string
-		want bool
-	}{
-		{"BUTTON", false},
-		{"SELECT", true},
-		{"DIV", false},
-		{"", false},
-	} {
-		if got := historyKeyIgnored(c.tag); got != c.want {
-			t.Errorf("historyKeyIgnored(%q) = %v, want %v", c.tag, got, c.want)
-		}
+
+func TestHistory_ReadFailureIsNotANotDeployedProject(t *testing.T) {
+	h := &History{loadErr: "read failed"}
+	html := app.HTMLString(h.renderSceneArea(player.View{}))
+	if strings.Contains(html, "Project is not deployed") {
+		t.Errorf("a failed read rendered the not-deployed box: %s", html)
+	}
+}
+
+func TestHistory_AReadErrorOutlivesALiveEntry(t *testing.T) {
+	h := &History{mounted: true, projectID: servertest.MainProject,
+		after: func(time.Duration, func()) {}}
+	h.loadErr = "window read failed"
+	h.recordEntry(historyEntry(1, time.Now()))
+	if h.loadErr == "" {
+		t.Error("a live entry cleared a failed window read's notice")
+	}
+	if !h.loaded {
+		t.Error("an observed entry left the Journal window marked unloaded")
+	}
+	h.loadErr, h.loadErrSource = "tail read failed", true
+	h.recordEntry(historyEntry(2, time.Now()))
+	if h.loadErr != "" {
+		t.Errorf("the tail's recovery left its notice %q", h.loadErr)
 	}
 }
 

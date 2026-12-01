@@ -104,7 +104,8 @@ func (h *History) renderTimeline() app.UI {
 		ratio := domain.ratio(entryTime(entry))
 		markers = append(markers, uiutil.IconButton(app.Text("◆"), "accent", true,
 			uiutil.RecordDeploymentText(entry.Deployment), uiutil.ButtonBar,
-			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }).
+			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) },
+			app.EventScope(strconv.FormatInt(entry.Seq, 10))).
 			Attr("data-history-deployment-marker", fmt.Sprint(entry.Deployment.Number)).
 			Style("position", "absolute").
 			Style("left", fmt.Sprintf("%.2f%%", timelinePercent(ratio))).
@@ -338,7 +339,7 @@ func (h *History) loadAllEarlier(done func()) {
 	// A page already in flight owns the continuation: its own callback returns
 	// here once the page is in. Calling loadEarlier now would get its done
 	// synchronously and re-enter this function with nothing changed.
-	if len(h.entries) == 0 || h.allLoaded || h.loadErr != "" || h.loadingEarlier {
+	if len(h.entries) == 0 || h.allLoaded || h.loadErr != "" || h.loadingEarlier || h.entries[0].Seq <= 0 {
 		done()
 		return
 	}
@@ -386,6 +387,7 @@ func (h *History) loadEarlierPage(from int64, done func()) {
 			}
 		}
 		h.mergeEntries(older)
+		h.loaded = true
 		if len(older) == 0 && from > 0 {
 			h.loadEarlierPage(max(0, from-journalPageSize), done)
 			return

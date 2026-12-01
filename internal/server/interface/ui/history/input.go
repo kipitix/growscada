@@ -1,8 +1,6 @@
 package history
 
 import (
-	"strings"
-
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
@@ -67,12 +65,7 @@ func (h *History) handleKey(event app.Value) {
 	if uiutil.KeyEventTyping(event) {
 		return
 	}
-	tagName := strings.ToUpper(event.Get("target").Get("tagName").String())
-	key := event.Get("key").String()
-	if historyKeyIgnored(tagName) {
-		return
-	}
-	switch key {
+	switch event.Get("key").String() {
 	case "ArrowLeft":
 		event.Call("preventDefault")
 		h.compoCtx.Dispatch(func(app.Context) { h.step(-1) })
@@ -89,12 +82,4 @@ func (h *History) handleKey(event app.Value) {
 		event.Call("preventDefault")
 		h.compoCtx.Dispatch(func(app.Context) { h.openCurrent() })
 	}
-}
-
-// historyKeyIgnored reports whether a keydown on tagName belongs to a native
-// control: a select keeps its arrows, Home and End. A focused button keeps the
-// browser's Enter but not Space, so Space still plays or pauses after a click
-// on a Journal row or a control.
-func historyKeyIgnored(tagName string) bool {
-	return tagName == "SELECT"
 }

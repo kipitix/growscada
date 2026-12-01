@@ -102,7 +102,6 @@ func (h *History) renderCollapsedJournal() app.UI {
 		return app.Div().
 			Attr("data-history-journal", "collapsed").
 			Style("flex-shrink", "0").
-			Style("height", "34px").
 			Style("border-top", "1px solid var(--border)").
 			Style("padding", "2px 8px").
 			Body(button)
@@ -136,15 +135,11 @@ func (h *History) renderJournalFilter() app.UI {
 		Style("padding", "4px 8px").
 		Style("border-bottom", "1px solid var(--border)").
 		Body(
-			app.Select().
+			historySelect().
 				Attr("data-history-journal-filter-kind", "true").
 				Attr("id", "gs-journal-filter-kind").
 				Attr("name", "journal-filter-kind").
 				Attr("aria-label", "Filter the Journal by kind").
-				Style("min-height", "30px").
-				Style("font-size", "12px").
-				Style("background", "var(--input-bg)").
-				Style("color", "var(--text)").
 				Body(
 					app.Option().Value("").Selected(h.journalFilterKind == "").Text("All kinds"),
 					app.Option().Value(string(recordv0.EntryTypeDeployment)).
@@ -293,10 +288,11 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 			)
 		rows = append(rows, uiutil.ButtonWithContent(content, kind, true,
 			fmt.Sprintf("Jump to Journal entry #%d", entry.Seq), uiutil.ButtonRow,
-			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) }).
+			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) },
+			app.EventScope(strconv.FormatInt(entry.Seq, 10))).
 			Attr("data-journal-position", fmt.Sprint(entry.Seq)).
 			Attr("data-journal-played", strconv.FormatBool(played)).
-			Attr("id", fmt.Sprintf("gs-journal-%d", entry.Seq)).
+			Attr("id", journalRowID(entry.Seq)).
 			Attr("aria-current", strconv.FormatBool(active)).
 			Style("display", "flex").
 			Style("width", "100%").
@@ -304,6 +300,12 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 			Style("text-align", "left"))
 	}
 	return rows
+}
+
+// journalRowID is the DOM id of a Journal row: the auto-scroll finds the row of
+// a position by it, so the id is made in one place.
+func journalRowID(seq int64) string {
+	return fmt.Sprintf("gs-journal-%d", seq)
 }
 
 // journalRowOpacity dims a Journal row the playhead has not reached yet, so the
@@ -352,7 +354,7 @@ func journalSummary(entry recordv0.Entry, view player.View) string {
 		if entry.TagState == nil {
 			return "Tag state"
 		}
-		name := entry.TagState.TagID.String()
+		var name string
 		if tag, ok := view.Tags[entry.TagState.TagID]; ok && tag.Name != "" {
 			name = tag.Name
 		} else {
@@ -435,6 +437,11 @@ func (h *History) startJournalResize(ctx app.Context, event app.Event) {
 
 func (h *History) workspaceMouseMove(ctx app.Context, event app.Event) {
 	if !h.resizingJournal {
+		return
+	}
+	if event.Get("buttons").Int() == 0 {
+		// The mouseup landed outside the workspace: the drag is over.
+		h.resizingJournal = false
 		return
 	}
 	event.PreventDefault()

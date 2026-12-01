@@ -6,7 +6,6 @@ package history
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sort"
 	"strconv"
 	"time"
@@ -39,7 +38,7 @@ const (
 // each Start. The production implementation is player.ReplaySource.
 type replaySource interface {
 	player.Source
-	Seek(until int64, follow bool)
+	ReplayTo(until int64, follow bool)
 	Follow(follow bool)
 }
 
@@ -75,6 +74,10 @@ type History struct {
 	loaded  bool
 	loading bool
 	loadErr string
+	// loadErrSource says the notice came from the live tail's read, which the
+	// next observed entry proves recovered; a window or Checkpoint failure keeps
+	// its notice until that read is retried.
+	loadErrSource bool
 
 	selectedSceneID uuid.UUID
 	playMode        playMode
@@ -127,7 +130,7 @@ func New(client *apiclient.Client) *History {
 		journalWidth: defaultJournalWidth,
 		now:          time.Now,
 		scrollJournalRow: func(position int64) {
-			row := app.Window().Get("document").Call("getElementById", fmt.Sprintf("gs-journal-%d", position))
+			row := app.Window().Get("document").Call("getElementById", journalRowID(position))
 			if row.Truthy() {
 				row.Call("scrollIntoView", map[string]any{"block": "nearest", "inline": "nearest"})
 			}
@@ -214,7 +217,9 @@ func (h *History) SetProject(id uuid.UUID) {
 	}
 	h.selectedSceneID = uiutil.LoadID(h.compoCtx, h.sceneKey())
 	h.openCurrent()
-	// Root calls SetProject, so it owns the redraw.
+	// Root calls SetProject, so nothing marks this component for an update: a
+	// removed Project would otherwise leave its frozen picture on the screen.
+	h.compoCtx.Update()
 }
 
 func (h *History) sceneKey() string { return sceneStorageKey + ":" + h.projectID.String() }
@@ -233,13 +238,13 @@ func (h *History) openCurrent() {
 	h.loading, h.loaded, h.loadErr = true, false, ""
 	h.loadingEarlier, h.loadingAll = false, false
 	h.update()
-	uiutil.Call(h.compoCtx, h.content.Operation, func(ctx app.Context, snapshot apiv0.OperationStateResponse) {
+	uiutil.Call(h.compoCtx, h.content.Operation, func(ctx app.Context, starting apiv0.OperationStateResponse) {
 		if gen != h.generation {
 			return
 		}
-		h.cursor, h.live = snapshot.Position, snapshot.Position
-		h.startPlayer(snapshot, snapshot.Position, true)
-		h.loadRecentPage(gen, max(0, snapshot.Position-journalPageSize))
+		h.cursor, h.live = starting.Position, starting.Position
+		h.startPlayer(starting, starting.Position, true)
+		h.loadRecentPage(gen, max(0, starting.Position-journalPageSize))
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
 			return
@@ -298,12 +303,12 @@ func (h *History) startAt(position int64, follow bool) {
 	h.update()
 	uiutil.Call(h.compoCtx, func(c context.Context) (apiv0.OperationStateResponse, error) {
 		return h.content.OperationAt(c, position)
-	}, func(ctx app.Context, snapshot apiv0.OperationStateResponse) {
+	}, func(ctx app.Context, starting apiv0.OperationStateResponse) {
 		if gen != h.generation {
 			return
 		}
 		h.cursor = position
-		h.startPlayer(snapshot, position, follow)
+		h.startPlayer(starting, position, follow)
 		h.loading = false
 		h.autoScrollPosition = position
 		h.update()
@@ -316,9 +321,9 @@ func (h *History) startAt(position int64, follow bool) {
 	})
 }
 
-func (h *History) startPlayer(snapshot apiv0.OperationStateResponse, until int64, follow bool) {
+func (h *History) startPlayer(starting apiv0.OperationStateResponse, until int64, follow bool) {
 	source := h.newSource(h.content, h.recordEntry, h.sourceError)
-	source.Seek(until, follow)
+	source.ReplayTo(until, follow)
 	h.source = source
 	h.player = player.New(h.compoCtx, h.content, source).
 		WithOnChange(func() { h.update() }).
@@ -332,7 +337,7 @@ func (h *History) startPlayer(snapshot apiv0.OperationStateResponse, until int64
 			h.startAt(h.cursor, h.cursor == h.live)
 		})
 	h.retryDelay = 0
-	h.player.Start(snapshot)
+	h.player.Start(starting)
 }
 
 func (h *History) stopPlayer() {
@@ -436,11 +441,17 @@ func (h *History) recordEntry(entry recordv0.Entry) {
 	if entry.ProjectID != uuid.Nil && entry.ProjectID != h.projectID {
 		return
 	}
-	// An entry that arrives proves the Journal answers again: the notice of a
-	// read that failed earlier is stale.
-	h.loadErr = ""
+	// An entry that arrives proves the live tail's read answers again only when
+	// the tail asked: a failed window or Checkpoint read keeps its notice and
+	// Retry until that read itself succeeds.
+	if h.loadErrSource {
+		h.loadErr, h.loadErrSource = "", false
+	}
 	following := h.cursor == h.live
 	h.mergeEntries([]recordv0.Entry{entry})
+	// Observing an entry is a successful Journal read: the window has content
+	// even when its first page read failed, so Play is not locked out.
+	h.loaded = true
 	if entry.Seq > h.live {
 		h.live = entry.Seq
 	}
@@ -494,7 +505,7 @@ func (h *History) mergeEntries(entries []recordv0.Entry) {
 }
 
 func (h *History) sourceError(err error) {
-	h.loadErr = err.Error()
+	h.loadErr, h.loadErrSource = err.Error(), true
 	h.update()
 }
 
@@ -503,7 +514,7 @@ func (h *History) readFailed(ctx app.Context, err error) {
 		ctx.NewActionWithValue(uiutil.ActionProjectGone, h.projectID)
 		return
 	}
-	h.loadErr = err.Error()
+	h.loadErr, h.loadErrSource = err.Error(), false
 	uiutil.ShowError(ctx, err)
 	h.update()
 }
@@ -610,6 +621,11 @@ func (h *History) renderSceneArea(view player.View) app.UI {
 			Text("Loading history…")
 	}
 	if !view.Deployed() {
+		if h.loadErr != "" {
+			// The notice above already says the read failed; "not deployed"
+			// would name a state nobody observed.
+			return app.Div()
+		}
 		return h.renderNotDeployed()
 	}
 	selected := resolveScene(view.Scenes, h.selectedSceneID)
