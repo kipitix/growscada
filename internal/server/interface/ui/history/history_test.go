@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -620,6 +621,176 @@ func TestHistory_JournalRowsSeparatePlayedFromUnplayed(t *testing.T) {
 		if !strings.Contains(html, wantOpacity) {
 			t.Errorf("row %d lacks %q: %s", i, wantOpacity, html)
 		}
+	}
+}
+
+func TestHistory_JournalRowsShowTypeIcons(t *testing.T) {
+	start := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	deployment := historyEntry(1, start)
+	deployment.Type = recordv0.EntryTypeDeployment
+	deployment.TagState = nil
+	deployment.Deployment = &recordv0.Deployment{Number: 1, Cause: recordv0.DeploymentCauseDeploy}
+	h := &History{entries: []recordv0.Entry{deployment, historyEntry(2, start.Add(time.Second))},
+		cursor: 2, live: 2}
+
+	rows := h.renderJournalRows(player.View{})
+	for i, want := range []struct{ kind, icon string }{
+		{"deployment", "deploy"},
+		{"tag_state", "tag-state"},
+	} {
+		html := app.HTMLString(rows[i])
+		for _, attr := range []string{
+			fmt.Sprintf(`data-journal-type="%s"`, want.kind),
+			fmt.Sprintf(`data-icon="%s"`, want.icon),
+			`role="img"`,
+			fmt.Sprintf(`aria-label="%s"`, want.kind),
+			fmt.Sprintf(`title="%s"`, want.kind),
+		} {
+			if !strings.Contains(html, attr) {
+				t.Errorf("row %d lacks %q: %s", i, attr, html)
+			}
+		}
+	}
+}
+
+// TestHistory_JournalPaneCanShrinkToItsWidth guards the pane's width: a row's
+// summary is nowrap, so without a zero minimum the widest summary widened the
+// pane and pushed the whole screen past the viewport at the start of playback.
+func TestHistory_JournalPaneCanShrinkToItsWidth(t *testing.T) {
+	h := &History{entries: []recordv0.Entry{historyEntry(12, time.Date(2026, 11, 25, 6, 1, 31, 0, time.UTC))},
+		cursor: 12, live: 12}
+	html := app.HTMLString(h.renderJournal(player.View{}))
+	for _, want := range []string{`data-history-journal-list`, "min-width:0", "overflow-x:hidden"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("Journal pane lacks %q: %s", want, html)
+		}
+	}
+}
+
+func TestHistory_ControlsUseIcons(t *testing.T) {
+	h := &History{playMode: playTime, speed: 1,
+		entries: []recordv0.Entry{historyEntry(1, time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC))},
+		cursor:  1, live: 1}
+	for name, html := range map[string]string{
+		"controls": app.HTMLString(h.renderControls()),
+		"zoom":     app.HTMLString(h.renderZoomControls()),
+	} {
+		for _, icon := range map[string][]string{
+			"controls": {"play", "home", "live"},
+			"zoom":     {"fit-all"},
+		}[name] {
+			if !strings.Contains(html, fmt.Sprintf(`data-icon="%s"`, icon)) {
+				t.Errorf("%s lack the %q icon: %s", name, icon, html)
+			}
+		}
+		for _, want := range []string{"data-gs-icon", "aria-label"} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s lacks %q: %s", name, want, html)
+			}
+		}
+	}
+}
+
+// TestHistory_CompactJournalShrinksToTheWorkspace guards a short screen: the
+// Journal took a fixed minimum of the workspace and spilled over the time
+// scale, which the layout then painted over its rows.
+func TestHistory_CompactJournalShrinksToTheWorkspace(t *testing.T) {
+	h := &History{compact: true,
+		entries: []recordv0.Entry{historyEntry(1, time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC))},
+		cursor:  1, live: 1}
+	html := app.HTMLString(h.renderJournal(player.View{}))
+	for _, want := range []string{"height:40%", "flex-shrink:1", "min-height:0"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("compact Journal lacks %q: %s", want, html)
+		}
+	}
+}
+
+// TestHistory_TimelineTicksStayInsideTheScale guards the foot of the scale: its
+// labels once hung below the pane, over what stands under it, and the first and
+// the last stuck out sideways.
+func TestHistory_TimelineTicksStayInsideTheScale(t *testing.T) {
+	start := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	h := &History{entries: []recordv0.Entry{
+		historyEntry(1, start),
+		historyEntry(2, start.Add(time.Hour)),
+	}, cursor: 2, live: 2}
+	html := app.HTMLString(h.renderTimeline())
+	if got, want := strings.Count(html, "translateX(-50%)"), 3; got != want {
+		t.Errorf("centred ticks = %d, want %d of five: %s", got, want, html)
+	}
+	for _, want := range []string{"height:12px", "line-height:1"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("timeline ticks lack %q: %s", want, html)
+		}
+	}
+}
+
+func TestHistory_JournalFilterNarrowsTheRows(t *testing.T) {
+	start := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	deployment := historyEntry(1, start)
+	deployment.Type = recordv0.EntryTypeDeployment
+	deployment.TagState = nil
+	deployment.Deployment = &recordv0.Deployment{Number: 1, Cause: recordv0.DeploymentCauseDeploy}
+	view := player.View{Tags: map[uuid.UUID]apiv0.TagResponse{historyTag: {Name: "speed"}}}
+	h := &History{entries: []recordv0.Entry{
+		deployment,
+		historyEntry(2, start.Add(time.Second)),
+		historyEntry(3, start.Add(2*time.Second)),
+	}, cursor: 3, live: 3}
+
+	h.journalFilterKind = recordv0.EntryTypeDeployment
+	rows := h.renderJournalRows(view)
+	if len(rows) != 1 || !strings.Contains(app.HTMLString(rows[0]), `data-journal-position="1"`) {
+		t.Fatalf("kind filter kept %d rows, want the deployment alone", len(rows))
+	}
+
+	h.journalFilterKind = ""
+	h.journalFilterText = "SPEED = 2"
+	rows = h.renderJournalRows(view)
+	if len(rows) != 1 || !strings.Contains(app.HTMLString(rows[0]), `data-journal-position="2"`) {
+		t.Fatalf("text filter kept %d rows, want entry #2 alone", len(rows))
+	}
+
+	h.journalFilterText = "nothing like this"
+	rows = h.renderJournalRows(view)
+	if len(rows) != 1 || !strings.Contains(app.HTMLString(rows[0]), "No Journal entries match the filter.") {
+		t.Fatalf("empty filter answered %d rows", len(rows))
+	}
+}
+
+func TestHistory_JournalFilterControls(t *testing.T) {
+	h := &History{journalFilterOpen: true,
+		entries: []recordv0.Entry{historyEntry(1, time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC))},
+		cursor:  1, live: 1}
+	html := app.HTMLString(h.renderJournal(player.View{}))
+	for _, want := range []string{
+		`data-history-journal-filter-toggle`,
+		`data-history-journal-filter `,
+		`data-history-journal-filter-kind`,
+		`data-history-journal-filter-text`,
+		`data-history-journal-filter-clear`,
+		"All kinds",
+		"Deployments",
+		"Tag states",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("Journal filter lacks %q: %s", want, html)
+		}
+	}
+}
+
+func TestHistory_JournalFilterOffersTheWholeHistory(t *testing.T) {
+	h := &History{entries: []recordv0.Entry{historyEntry(1, time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC))},
+		cursor: 1, live: 1, journalFilterKind: recordv0.EntryTypeDeployment}
+	html := app.HTMLString(h.renderJournal(player.View{}))
+	if !strings.Contains(html, "Search all history") {
+		t.Errorf("a filter with no match in the window offers no whole history: %s", html)
+	}
+	h.allLoaded = true
+	html = app.HTMLString(h.renderJournal(player.View{}))
+	if strings.Contains(html, "Search all history") {
+		t.Errorf("a filter over the whole history still offers to load it: %s", html)
 	}
 }
 

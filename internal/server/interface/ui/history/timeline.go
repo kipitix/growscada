@@ -74,15 +74,26 @@ func (h *History) renderTimeline() app.UI {
 	ticks := make([]app.UI, tickCount)
 	for i := range ticks {
 		ratio := float64(i) / float64(len(ticks)-1)
-		ticks[i] = app.Div().
+		tick := app.Div().
 			Style("position", "absolute").
-			Style("left", fmt.Sprintf("%.2f%%", ratio*100)).
-			Style("transform", "translateX(-50%)").
 			Style("font-size", "10px").
 			Style("font-variant-numeric", "tabular-nums").
 			Style("color", "var(--text-3)").
 			Style("white-space", "nowrap").
+			Style("line-height", "1").
 			Text(formatTick(domain.atRatio(ratio)))
+		// The first and the last label sit flush with the scale: a label centred
+		// on its moment would stick out of the pane at either end.
+		switch i {
+		case 0:
+			tick = tick.Style("left", "0")
+		case len(ticks) - 1:
+			tick = tick.Style("right", "0")
+		default:
+			tick = tick.Style("left", fmt.Sprintf("%.2f%%", ratio*100)).
+				Style("transform", "translateX(-50%)")
+		}
+		ticks[i] = tick
 	}
 	markers := make([]app.UI, 0)
 	for _, entry := range h.visibleEntries(domain) {
@@ -143,8 +154,11 @@ func (h *History) renderTimeline() app.UI {
 							h.update()
 						}).
 						OnChange(func(ctx app.Context, _ app.Event) { h.commitScrub(ctx) }),
+					// The labels sit in a row of their own at the foot of the
+					// scale: a zero-height row would let them spill out of the
+					// pane and over what stands below it.
 					app.Div().Style("position", "absolute").Style("left", "0").Style("right", "0").
-						Style("bottom", "0").Body(ticks...),
+						Style("bottom", "0").Style("height", "12px").Body(ticks...),
 				),
 		)
 }
@@ -228,7 +242,7 @@ func (h *History) renderZoomControls() app.UI {
 				Text(h.zoomLabel()),
 			uiutil.Button("+", "", current > minZoom, "Zoom in", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.zoomIn() }),
-			uiutil.Button("All", "", len(h.entries) > 0 && !h.allLoaded && !h.loadingAll && !h.loadingEarlier,
+			uiutil.IconButton(uiutil.IconFitAll(), "", len(h.entries) > 0 && !h.allLoaded && !h.loadingAll && !h.loadingEarlier,
 				"Show the whole History", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.zoomAll() }),
 		)

@@ -38,6 +38,17 @@ const (
 	iconCanvasSVG      = `<svg data-icon="canvas" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M4 9h16"/><path d="M9 4v16"/></svg>`
 	iconPaletteSVG     = `<svg data-icon="palette" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>`
 	iconScenePropsSVG  = `<svg data-icon="scene-properties" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8"/><circle cx="15" cy="6" r="2"/><path d="M18 6h2"/><path d="M4 12h2"/><circle cx="9" cy="12" r="2"/><path d="M12 12h8"/><path d="M4 18h12"/><circle cx="19" cy="18" r="2"/></svg>`
+
+	// The icons of History (task 45): the Play of the playback, the first and
+	// the live entry of the scale, the whole retained history, and the two
+	// kinds of a Journal entry.
+	iconPlaySVG     = `<svg data-icon="play" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l13 8-13 8V4z"/></svg>`
+	iconPauseSVG    = `<svg data-icon="pause" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5v14"/><path d="M16 5v14"/></svg>`
+	iconHomeSVG     = `<svg data-icon="home" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>`
+	iconLiveSVG     = `<svg data-icon="live" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l8 7-8 7V5z"/><path d="M19 5v14"/></svg>`
+	iconFitAllSVG   = `<svg data-icon="fit-all" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v14"/><path d="M20 5v14"/><path d="M8 12h8"/><path d="M11 9l-3 3 3 3"/><path d="M13 9l3 3-3 3"/></svg>`
+	iconTagStateSVG = `<svg data-icon="tag-state" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 3 10 2-5h7"/></svg>`
+	iconFilterSVG   = `<svg data-icon="filter" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5z"/></svg>`
 )
 
 // IconBack is the way back to a mode's selection page.
@@ -118,3 +129,14 @@ func IconInputData() app.UI { return app.Raw(iconInputDataSVG) }
 func IconCanvas() app.UI          { return app.Raw(iconCanvasSVG) }
 func IconPalette() app.UI         { return app.Raw(iconPaletteSVG) }
 func IconSceneProperties() app.UI { return app.Raw(iconScenePropsSVG) }
+
+// The icons of History (task 45): Play and Pause of the playback, the first
+// entry of the scale (Home) and its live edge (Now), the whole retained
+// history (All) and the two kinds of a Journal entry.
+func IconPlay() app.UI     { return app.Raw(iconPlaySVG) }
+func IconPause() app.UI    { return app.Raw(iconPauseSVG) }
+func IconHome() app.UI     { return app.Raw(iconHomeSVG) }
+func IconLive() app.UI     { return app.Raw(iconLiveSVG) }
+func IconFitAll() app.UI   { return app.Raw(iconFitAllSVG) }
+func IconTagState() app.UI { return app.Raw(iconTagStateSVG) }
+func IconFilter() app.UI   { return app.Raw(iconFilterSVG) }

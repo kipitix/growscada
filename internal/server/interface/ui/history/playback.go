@@ -187,10 +187,10 @@ func historySelect() app.HTMLSelect {
 }
 
 func (h *History) renderControls() app.UI {
-	playText := "Play"
+	playIcon := uiutil.IconPlay()
 	playKind := "accent"
 	if h.playing {
-		playText, playKind = "Pause", ""
+		playIcon, playKind = uiutil.IconPause(), ""
 	}
 	speedOptions := make([]app.UI, 0, len(playSpeeds))
 	for _, speed := range playSpeeds {
@@ -214,13 +214,13 @@ func (h *History) renderControls() app.UI {
 		Body(
 			uiutil.Button("←", "", h.hasPrevious(), "Previous Journal entry", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.step(-1) }),
-			uiutil.Button(playText, playKind, h.canPlay() || h.playing, playTitle(h.playing), uiutil.ButtonBar,
+			uiutil.IconButton(playIcon, playKind, h.canPlay() || h.playing, playTitle(h.playing), uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.togglePlayback() }),
 			uiutil.Button("→", "", h.hasNext(), "Next Journal entry", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.step(1) }),
-			uiutil.Button("Home", "", len(h.entries) > 0, "First Journal entry", uiutil.ButtonBar,
+			uiutil.IconButton(uiutil.IconHome(), "", len(h.entries) > 0, "First Journal entry", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.home() }),
-			uiutil.Button("Now", "accent", h.live > 0 && h.cursor != h.live, "Jump to the live edge", uiutil.ButtonBar,
+			uiutil.IconButton(uiutil.IconLive(), "accent", h.live > 0 && h.cursor != h.live, "Jump to the live edge", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.openCurrent() }),
 			historySelect().
 				Attr("data-history-play-mode", "true").
@@ -252,9 +252,9 @@ func (h *History) renderControls() app.UI {
 
 func playTitle(playing bool) string {
 	if playing {
-		return "Pause"
+		return "Pause History"
 	}
-	return "Play"
+	return "Play History"
 }
 
 func (h *History) hasPrevious() bool {

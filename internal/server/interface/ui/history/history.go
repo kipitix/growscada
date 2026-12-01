@@ -92,12 +92,18 @@ type History struct {
 
 	journalWidth     int
 	journalCollapsed bool
-	loadingEarlier   bool
-	loadingAll       bool
-	allLoaded        bool
-	resizingJournal  bool
-	resizeStartX     float64
-	resizeStartWidth int
+	// The Journal's filter narrows the loaded rows by kind and by the text of a
+	// row. It is local view state, like the pane's width and collapse (ADR
+	// 0024): it states no Version, is stored nowhere and touches no read.
+	journalFilterOpen bool
+	journalFilterText string
+	journalFilterKind recordv0.EntryType
+	loadingEarlier    bool
+	loadingAll        bool
+	allLoaded         bool
+	resizingJournal   bool
+	resizeStartX      float64
+	resizeStartWidth  int
 
 	compact            bool
 	onResize           app.Func
@@ -123,7 +129,7 @@ func New(client *apiclient.Client) *History {
 		scrollJournalRow: func(position int64) {
 			row := app.Window().Get("document").Call("getElementById", fmt.Sprintf("gs-journal-%d", position))
 			if row.Truthy() {
-				row.Call("scrollIntoView", map[string]any{"block": "nearest"})
+				row.Call("scrollIntoView", map[string]any{"block": "nearest", "inline": "nearest"})
 			}
 		},
 		newSource: func(project *apiclient.ProjectClient, observe func(recordv0.Entry), onError func(error)) replaySource {
