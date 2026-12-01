@@ -224,6 +224,9 @@ func (h *History) renderControls() app.UI {
 				func(app.Context, app.Event) { h.openCurrent() }),
 			historySelect().
 				Attr("data-history-play-mode", "true").
+				Attr("id", "gs-history-play-mode").
+				Attr("name", "history-play-mode").
+				Attr("aria-label", "Playback mode").
 				Body(
 					app.Option().Value(string(playTime)).Selected(h.playMode == playTime).Text("Time"),
 					app.Option().Value(string(playEntries)).Selected(h.playMode == playEntries).Text("Entries"),
@@ -233,6 +236,9 @@ func (h *History) renderControls() app.UI {
 				}),
 			historySelect().
 				Attr("data-history-speed", "true").
+				Attr("id", "gs-history-speed").
+				Attr("name", "history-speed").
+				Attr("aria-label", "Playback speed").
 				Disabled(h.playMode == playEntries).
 				Body(speedOptions...).
 				OnChange(func(ctx app.Context, _ app.Event) {
