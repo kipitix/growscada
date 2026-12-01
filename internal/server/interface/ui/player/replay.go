@@ -68,9 +68,9 @@ func NewReplaySource(project *apiclient.ProjectClient, observe func(recordv0.Ent
 	}
 }
 
-// Seek sets the cursor the next Open replays to and whether that cursor follows
-// the live edge. It is called before Player.Start opens the Source.
-func (s *ReplaySource) Seek(until int64, follow bool) {
+// ReplayTo sets the cursor the next Open replays to and whether that cursor
+// follows the live edge. It is called before Player.Start opens the Source.
+func (s *ReplaySource) ReplayTo(until int64, follow bool) {
 	s.until, s.follow = until, follow
 }
 

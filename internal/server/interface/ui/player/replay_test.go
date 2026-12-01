@@ -122,7 +122,7 @@ func replayFixture(t *testing.T, project *apiclient.ProjectClient, from, until i
 		},
 		func(error) {})
 	source.newLive = func(*apiclient.ProjectClient) Source { return live }
-	source.Seek(until, follow)
+	source.ReplayTo(until, follow)
 	host := &replayHost{
 		source: source,
 		from:   from,
@@ -159,7 +159,7 @@ func TestReplaySource_ReplaysToCursorAndKeepsTailPaused(t *testing.T) {
 		t.Errorf("live notifier starts at %d, want %d", live.from, second)
 	}
 
-	source.Seek(third, true)
+	source.ReplayTo(third, true)
 	host.ctx.Dispatch(func(app.Context) { source.Open(host.ctx, second, host.events) })
 	engine.ConsumeAll()
 	if got := *played; !equalSeq(got, []int64{first, second, third}) {
@@ -219,7 +219,7 @@ func TestReplaySource_CloseDropsAnInFlightRead(t *testing.T) {
 		},
 		func(error) {})
 	source.newLive = func(*apiclient.ProjectClient) Source { return live }
-	source.Seek(data.seqs[0], false)
+	source.ReplayTo(data.seqs[0], false)
 	host := &replayHost{
 		source: source,
 		events: Events{Entry: func(entry recordv0.Entry) {
@@ -273,7 +273,7 @@ func TestReplaySource_ReplayFailureAsksForReconnect(t *testing.T) {
 	var losses []bool
 	source := NewReplaySource(client.Project(servertest.MainProject), func(recordv0.Entry) {}, func(error) {})
 	source.newLive = func(*apiclient.ProjectClient) Source { return live }
-	source.Seek(data.seqs[0], false)
+	source.ReplayTo(data.seqs[0], false)
 	host := &replayHost{
 		source:      source,
 		from:        data.deploymentSeq,
@@ -313,7 +313,7 @@ func TestReplaySource_LiveFailureHeals(t *testing.T) {
 		func(error) {})
 	source.newLive = func(*apiclient.ProjectClient) Source { return live }
 	source.after = func(time.Duration, func()) {}
-	source.Seek(data.deploymentSeq, true)
+	source.ReplayTo(data.deploymentSeq, true)
 	host := &replayHost{
 		source:      source,
 		from:        data.deploymentSeq,
@@ -373,7 +373,7 @@ func TestReplaySource_LiveFailureRetriesTheRead(t *testing.T) {
 	source.newLive = func(*apiclient.ProjectClient) Source { return live }
 	var retry func()
 	source.after = func(_ time.Duration, callback func()) { retry = callback }
-	source.Seek(data.deploymentSeq, true)
+	source.ReplayTo(data.deploymentSeq, true)
 	host := &replayHost{
 		source:      source,
 		from:        data.deploymentSeq,
