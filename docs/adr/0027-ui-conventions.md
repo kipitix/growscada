@@ -100,7 +100,8 @@ The decision is dated 2026-11-17 (task 101).
   `Redo`, a divider, the saved states — its button carrying the yellow dot of
   unsaved changes —, a divider, then the screens the mode shows above its content — the five icon
   tabs of a WidgetType in the Library, the Project's `Imports`, `Scenes` and
-  `Tags` and, after a divider, the four tabs of its Scene (`Details`, `Canvas`,
+  `Tags` (`Devices` and `Environments` since the amendment of 2026-12-04) and,
+  after a divider, the four tabs of its Scene (`Details`, `Canvas`,
   `Widget Types`, `Properties`) — and then the mode's other actions. `Scenes` is not lit while a Scene is open: the Scene's tab is,
   and the button is the way back to the list. A button that shows a page or a
   screen is blue while it is shown, as a tab is; the saved states and the pages
@@ -143,3 +144,45 @@ The decision is dated 2026-11-17 (task 101).
   place shown, a panel that does not move, a preview beside the work.
 - The UI keeps no dark-only or light-only action: green and blue are chosen to
   be legible in both themes.
+
+## Amendment 2026-12-04: the Project's Devices and Environments are two pages, and a Device Token sits in its Device's details (task 66)
+
+The Project mode gained the pages that edit what supplies its Tags and where it
+stands. They follow the rules above rather than adding new ones; this records
+how the rules apply to them, because the shape was a choice.
+
+- **Devices and Environments are two pages, not one.** Each is a panel button
+  beside `Tags` and `Imports`, lit while it is shown, and each has the shape of
+  the Tags page: the list on the left, the details of the one chosen on the
+  right, one pane at a time on a phone. The navigation line names the page
+  (`Project · Main · Devices`). One page with two tabs and one page of three
+  sections were considered and rejected: a Device and an Environment are
+  different entities with a life of their own, as a Scene and a Tag are, and one
+  question — one page already gave each of those a page.
+- **The panel's order** is therefore: the way back, `Undo` and `Redo`, the
+  saved states, `Tags`, `Imports`, `Devices`, `Environments`, then `Scenes` or
+  the tabs of the Scene opened, and `Deployments` on the right.
+- **A Device Token belongs to its Device's details.** The details of a Device
+  carry the block that issues, rotates and revokes its token, and the secret is
+  shown once, in a modal window. A token whose Device the Draft no longer holds
+  is not hidden with the Device: those tokens stand in a group of their own at
+  the end of the Devices list, `Device not in the Draft`, where each is revoked.
+  Deleting a Device leaves its token where it is, and the window says so: the
+  Device is the Draft's and the token is the Runtime node's (ADR 0004, ADR
+  0011), one action is one write, and nothing cascades.
+- **The configuration of a Device names Tags and never changes their supplier.**
+  A row of the `simulation` configuration offers every Tag of the Project with
+  its supplier in its label, and a Tag supplied by another Device or by people
+  is a link to the Tags page, where the supplier is set. A box that would write
+  the Tag as well was rejected: it would make one action two writes of two
+  entities and two DraftChanges (ADR 0008).
+- **A refused deletion explains itself.** The window that deletes a Device lists
+  the Tags it supplies and names the rule — a Device that supplies a Tag or
+  stands in an Environment is not deleted — and shows the server's refusal when
+  it comes. The Environments it stands in are not listed: that would take one
+  request per Environment every time the page opens.
+- **The lists are ordered by name** and have no grip: a Device and an
+  Environment have no order of their own, unlike a Tag (ADR 0024).
+
+Like everything above, these are UI rules: they add no Version, no event and no
+DraftChange, and a Device Token states no Version because it is not content.

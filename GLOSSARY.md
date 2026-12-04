@@ -50,6 +50,10 @@ _Avoid_: connector, adapter, driver, agent
 The secret by which a Device Gateway acts for one Device: it writes that Device's Tags and nothing else. Issued on the Runtime node, never part of a Deployment; outlives Deploys and Rollbacks.
 _Avoid_: API key, password, credential (unqualified)
 
+**Orphaned Device Token**:
+A Device Token whose Device the Project's Draft does not hold — after a deletion, an Undo or a loaded saved state. It stays until it is explicitly revoked, and the running Deployment may still hold its Device.
+_Avoid_: stale token, lost token, revoked token (a revoked token no longer exists)
+
 **Draft Tag state**:
 A Tag's value and Quality as set in the Draft — state, not configuration, living apart from the Tag definition. Never carried into a Deployment, which gives the Tag its ordinary initial state instead.
 _Avoid_: initial value, default value, sample value
