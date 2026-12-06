@@ -159,6 +159,56 @@ func TestDeviceToken_DeleteByProject_RemovesOnlyItsTokens(t *testing.T) {
 	}
 }
 
+func TestDeviceToken_ListByProject_OfTheProjectAlone(t *testing.T) {
+	projectID := newTokenProject(t)
+	otherProjectID, _ := newProject(t)
+	repo := runtimepg.NewDeviceTokenRepositoryPostgres(postgres.DB(t))
+	ctx := context.Background()
+	// The tokens are issued in this order. The first Device stands in the
+	// Draft; the second has no row there at all — the list reads only the
+	// Runtime node's table, so the token of a Device the Draft does not hold
+	// is in it (task 66).
+	first, firstHash := newToken(t, projectID)
+	first.IssuedAt = time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+	orphan, orphanHash := newToken(t, projectID)
+	orphan.IssuedAt = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
+	kept, keptHash := newToken(t, otherProjectID)
+	if _, err := postgres.DB(t).ExecContext(ctx,
+		`INSERT INTO engineering.devices (id, project_id, name, protocol) VALUES ($1, $2, 'sim', 'simulation')`,
+		first.DeviceID.UUID(), projectID.UUID()); err != nil {
+		t.Fatalf("seed the device of the draft: %v", err)
+	}
+	for _, token := range []struct {
+		t    devicetoken.Token
+		hash string
+	}{{first, firstHash}, {orphan, orphanHash}, {kept, keptHash}} {
+		if err := repo.Insert(ctx, token.t, token.hash); err != nil {
+			t.Fatalf("Insert: %v", err)
+		}
+	}
+
+	list, err := repo.ListByProject(ctx, projectID)
+	if err != nil {
+		t.Fatalf("ListByProject: %v", err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("ListByProject = %+v, want the two tokens of the project", list)
+	}
+	if list[0].DeviceID != first.DeviceID || list[1].DeviceID != orphan.DeviceID {
+		t.Errorf("ListByProject = %+v, want the tokens oldest first", list)
+	}
+	for _, token := range list {
+		if token.ProjectID != projectID || token.Fingerprint == "" || token.IssuedAt.IsZero() {
+			t.Errorf("token %+v: want the project's, with its fingerprint and issue time", token)
+		}
+	}
+
+	none, err := repo.ListByProject(ctx, id.NewID[project.Project]())
+	if err != nil || none == nil || len(none) != 0 {
+		t.Errorf("ListByProject of a project without tokens = %+v, %v; want an empty list", none, err)
+	}
+}
+
 func TestDeviceToken_GoesWithItsProject(t *testing.T) {
 	projectID := newTokenProject(t)
 	repo := runtimepg.NewDeviceTokenRepositoryPostgres(postgres.DB(t))

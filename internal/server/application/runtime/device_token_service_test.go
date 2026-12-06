@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -76,6 +77,21 @@ func (m *memoryTokens) FindByDevice(_ context.Context, deviceID id.ID[device.Dev
 		return devicetoken.Token{}, devicetoken.ErrTokenNotFound
 	}
 	return m.byHash[hash], nil
+}
+
+func (m *memoryTokens) ListByProject(_ context.Context, projectID id.ID[project.Project]) ([]devicetoken.Token, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	list := []devicetoken.Token{}
+	for _, t := range m.byHash {
+		if t.ProjectID == projectID {
+			list = append(list, t)
+		}
+	}
+	slices.SortFunc(list, func(a, b devicetoken.Token) int {
+		return a.IssuedAt.Compare(b.IssuedAt)
+	})
+	return list, nil
 }
 
 func (m *memoryTokens) Delete(_ context.Context, deviceID id.ID[device.Device], projectID id.ID[project.Project]) error {
@@ -257,6 +273,59 @@ func TestDeviceTokenService_RevokeAndFindToken(t *testing.T) {
 	}
 	if _, err := service.Revoke(ctx, projectID, deviceID); !errors.Is(err, devicetoken.ErrTokenNotFound) {
 		t.Errorf("second Revoke error = %v, want ErrTokenNotFound", err)
+	}
+}
+
+// TestDeviceTokenService_ListTokens_OfTheProjectAlone: the list is the
+// Project's tokens alone, and a Project without tokens has an empty list. No
+// Device is checked, so a token of a Device the Draft no longer holds is in
+// it, and a revoked one is not.
+func TestDeviceTokenService_ListTokens_OfTheProjectAlone(t *testing.T) {
+	service, _, projectID, deviceID := newTokenService()
+	ctx := context.Background()
+	otherProjectID, otherDeviceID := uuid.New(), uuid.New()
+	orphanDeviceID := uuid.New()
+	issued, err := service.Issue(ctx, projectID, deviceID)
+	if err != nil {
+		t.Fatalf("Issue: %v", err)
+	}
+	orphan, err := service.Issue(ctx, projectID, orphanDeviceID)
+	if err != nil {
+		t.Fatalf("Issue of the second device: %v", err)
+	}
+	if _, err := service.Issue(ctx, otherProjectID, otherDeviceID); err != nil {
+		t.Fatalf("Issue of the other project: %v", err)
+	}
+
+	list, err := service.ListTokens(ctx, projectID)
+	if err != nil {
+		t.Fatalf("ListTokens: %v", err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("ListTokens = %+v, want the two tokens of the project", list)
+	}
+	fingerprints := map[uuid.UUID]string{deviceID: issued.Token.Fingerprint, orphanDeviceID: orphan.Token.Fingerprint}
+	for _, token := range list {
+		if token.ProjectID != projectID || token.Fingerprint != fingerprints[token.DeviceID] {
+			t.Errorf("token %+v: want one of %v of project %s", token, fingerprints, projectID)
+		}
+		delete(fingerprints, token.DeviceID)
+	}
+	if len(fingerprints) != 0 {
+		t.Errorf("tokens %v are missing from the list", fingerprints)
+	}
+
+	if _, err := service.Revoke(ctx, projectID, orphanDeviceID); err != nil {
+		t.Fatalf("Revoke: %v", err)
+	}
+	list, err = service.ListTokens(ctx, projectID)
+	if err != nil || len(list) != 1 || list[0].DeviceID != deviceID {
+		t.Errorf("ListTokens after a revocation = %+v, %v; want the one token left", list, err)
+	}
+
+	none, err := service.ListTokens(ctx, uuid.New())
+	if err != nil || none == nil || len(none) != 0 {
+		t.Errorf("ListTokens of a project without tokens = %+v, %v; want an empty list", none, err)
 	}
 }
 

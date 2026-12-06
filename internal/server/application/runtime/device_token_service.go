@@ -54,6 +54,11 @@ type DeviceTokenService interface {
 	// FindToken returns the metadata of the Device's token, its secret never
 	// included (devicetoken.ErrTokenNotFound if it has none).
 	FindToken(ctx context.Context, projectID, deviceID uuid.UUID) (DeviceToken, error)
+	// ListTokens returns the metadata of every token of the Project, oldest
+	// first; a Project without tokens has an empty list. It checks no Device
+	// in the Draft: a token outlives its Device, and an orphaned one stays in
+	// the list (task 66).
+	ListTokens(ctx context.Context, projectID uuid.UUID) ([]DeviceToken, error)
 	// RemoveProjectTokens removes every token of the Project and forgets the
 	// ones already resolved in memory. A Project without tokens is not an
 	// error. The cleanup of a deleted Project calls it: its token rows go
@@ -149,6 +154,18 @@ func (s deviceTokenServiceImpl) FindToken(ctx context.Context, rawProjectID, raw
 		return DeviceToken{}, fmt.Errorf("cannot find device token: %w", devicetoken.ErrTokenNotFound)
 	}
 	return newDeviceToken(found), nil
+}
+
+func (s deviceTokenServiceImpl) ListTokens(ctx context.Context, rawProjectID uuid.UUID) ([]DeviceToken, error) {
+	found, err := s.tokens.ListByProject(ctx, projectIDOf(rawProjectID))
+	if err != nil {
+		return nil, fmt.Errorf("cannot list device tokens: %w", err)
+	}
+	list := make([]DeviceToken, len(found))
+	for i, t := range found {
+		list[i] = newDeviceToken(t)
+	}
+	return list, nil
 }
 
 func (s deviceTokenServiceImpl) RemoveProjectTokens(ctx context.Context, rawProjectID uuid.UUID) error {

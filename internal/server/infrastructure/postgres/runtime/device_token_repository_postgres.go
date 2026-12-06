@@ -84,6 +84,29 @@ func (r deviceTokenRepositoryPostgres) FindByDevice(ctx context.Context, deviceI
 	return scanDeviceToken(row.Scan)
 }
 
+func (r deviceTokenRepositoryPostgres) ListByProject(ctx context.Context, projectID id.ID[project.Project]) ([]devicetoken.Token, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT `+selectDeviceTokenColumns+` FROM runtime.device_tokens WHERE project_id = $1 ORDER BY issued_at, device_id`,
+		projectID.UUID(),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("cannot list the tokens of project %s: %w", projectID, err)
+	}
+	defer rows.Close()
+	tokens := []devicetoken.Token{}
+	for rows.Next() {
+		token, err := scanDeviceToken(rows.Scan)
+		if err != nil {
+			return nil, err
+		}
+		tokens = append(tokens, token)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot list the tokens of project %s: %w", projectID, err)
+	}
+	return tokens, nil
+}
+
 func (r deviceTokenRepositoryPostgres) Delete(ctx context.Context, deviceID id.ID[device.Device], projectID id.ID[project.Project]) error {
 	result, err := r.db.ExecContext(ctx,
 		`DELETE FROM runtime.device_tokens WHERE device_id = $1 AND project_id = $2`,

@@ -378,6 +378,61 @@ func TestDeviceTokens_OrphanTokenStaysVisibleAndRevocable(t *testing.T) {
 	}
 }
 
+// TestDeviceTokens_ListOfTheProject: GET …/device-tokens answers the tokens
+// of the Project, oldest first, the token of a Device the Draft no longer
+// holds included; a Project without tokens answers an empty list, never null.
+// The route states no Version, publishes no event and writes no DraftChange: a
+// token is not content (ADR 0004, ADR 0011). A server with the Engineering
+// role alone manages no tokens and answers 404, as the other token routes do.
+func TestDeviceTokens_ListOfTheProject(t *testing.T) {
+	cleanDevicesRest(t)
+	services := newServices()
+	router := services.router()
+	device := createDeviceRest(t, router, "sim")
+	other := createDeviceRest(t, router, "sim-2")
+	secret := issueTokenRest(t, router, device.ID)
+	issueTokenRest(t, router, other.ID)
+
+	// The Device leaves the Draft; its token stays.
+	if rec := serve(router, http.MethodDelete, mainPath+"/devices/"+device.ID.String(), nil); rec.Code != http.StatusOK {
+		t.Fatalf("DELETE device: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := serve(router, http.MethodGet, mainPath+"/device-tokens", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET device-tokens: %d %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, secret) || strings.Contains(body, `"token"`) {
+		t.Errorf("GET device-tokens answered %s: the secret must never be in it", body)
+	}
+	list := decodeBody[apiv0.GetDeviceTokensResponse](t, rec)
+	if len(list.Tokens) != 2 {
+		t.Fatalf("GET device-tokens = %+v, want the two tokens of the project", list.Tokens)
+	}
+	if list.Tokens[0].DeviceID != device.ID || list.Tokens[1].DeviceID != other.ID {
+		t.Errorf("GET device-tokens = %+v, want the tokens oldest first, the orphan included", list.Tokens)
+	}
+	for _, token := range list.Tokens {
+		if token.Fingerprint == "" || token.IssuedAt.IsZero() || token.IssuedAt.Location() != time.UTC {
+			t.Errorf("token %+v: want a fingerprint and a UTC issue time", token)
+		}
+	}
+
+	// The route reads the Runtime node's table alone: a project that has no
+	// tokens — one the server never heard of included — answers an empty list.
+	rec = serve(router, http.MethodGet, apiv0.PathPrefix+"/projects/"+uuid.NewString()+"/device-tokens", nil)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"tokens":[]}` {
+		t.Errorf("GET device-tokens of a project without tokens: %d %s, want 200 {\"tokens\":[]}", rec.Code, rec.Body)
+	}
+
+	engineeringOnly := restapi.NewRouter(restapi.Services{Devices: services.devices}, eventbus.NewEventBus(), 100)
+	rec = serve(engineeringOnly, http.MethodGet, mainPath+"/device-tokens", nil)
+	if rec.Code != http.StatusNotFound || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/problem+json") {
+		t.Errorf("GET device-tokens without the Runtime node: %d %s, want 404 problem", rec.Code, rec.Body)
+	}
+}
+
 func TestDeviceConfig(t *testing.T) {
 	cleanDevicesRest(t)
 	services := newServices()

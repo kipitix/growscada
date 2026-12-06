@@ -273,6 +273,9 @@ func (r *APIRouter) routes() []route {
 		{"POST " + pp + "/devices/" + deviceResource.wildcard() + "/token", tokens.PostDeviceToken},
 		{"DELETE " + pp + "/devices/" + deviceResource.wildcard() + "/token", tokens.DeleteDeviceToken},
 		{"POST " + pp + "/devices/" + deviceResource.wildcard() + "/token/rotate", tokens.PostDeviceTokenRotate},
+		// The tokens of a Project, orphaned ones included (task 66): a read of
+		// the Runtime node, which states no Version and publishes no event.
+		{"GET " + pp + "/device-tokens", tokens.GetDeviceTokens},
 
 		{"GET " + pp + "/environments", environments.GetEnvironments}, {"GET " + pp + "/environments/" + environmentResource.wildcard(), environments.GetEnvironmentsByID},
 		{"POST " + pp + "/environments", environments.PostEnvironments},

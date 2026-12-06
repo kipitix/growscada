@@ -1,0 +1,41 @@
+info:
+  name: get device tokens
+  type: http
+  seq: 117
+http:
+  method: GET
+  url: http://{{API_SERVER}}/api/v0/projects/{{PROJECT_ID}}/device-tokens
+  auth: inherit
+
+docs: |
+  The Device Tokens of the project, oldest first, without their secrets
+  (task 66). The list reads the Runtime node alone: the Device `sim` was
+  removed from the Draft just before, and its token is still in the list — a
+  token outlives its Device. The route states no Version, publishes no event
+  and writes no DraftChange; a project without tokens answers
+  `{"tokens":[]}`.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '200'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.body.tokens'
+      operator: isArray
+    - expression: 'res.body.tokens.map(t => t.device_id)'
+      operator: contains
+      value: '"{{DEVICE_ID}}"'
+    - expression: 'res.body.tokens.every(t => t.fingerprint && t.issued_at)'
+      operator: eq
+      value: 'true'
+    - expression: 'res.body.tokens.every(t => t.token === undefined)'
+      operator: eq
+      value: 'true'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

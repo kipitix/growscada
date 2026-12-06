@@ -231,6 +231,14 @@ func newDeviceTokenMetadataResponse(t runtimeapp.DeviceToken) apiv0.DeviceTokenM
 	}
 }
 
+func newGetDeviceTokensResponse(list []runtimeapp.DeviceToken) apiv0.GetDeviceTokensResponse {
+	items := make([]apiv0.DeviceTokenMetadataResponse, len(list))
+	for i, t := range list {
+		items[i] = newDeviceTokenMetadataResponse(t)
+	}
+	return apiv0.GetDeviceTokensResponse{Tokens: items}
+}
+
 func newDeviceConfigResponse(c runtimeapp.DeviceConfig) apiv0.DeviceConfigResponse {
 	tags := make([]apiv0.DeviceConfigTagResponse, len(c.Tags))
 	for i, t := range c.Tags {

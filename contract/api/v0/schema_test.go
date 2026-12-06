@@ -29,7 +29,7 @@ func TestSchemaIsCommitted(t *testing.T) {
 			DeviceResponse{}, GetDevicesResponse{}, CreateDeviceRequest{}, CreateDeviceResponse{}, UpdateDeviceRequest{}, UpdateDeviceResponse{},
 			EnvironmentResponse{}, GetEnvironmentsResponse{}, CreateEnvironmentRequest{}, CreateEnvironmentResponse{}, UpdateEnvironmentRequest{}, UpdateEnvironmentResponse{},
 			EnvironmentDeviceResponse{}, GetEnvironmentDevicesResponse{}, UpdateEnvironmentDeviceRequest{},
-			DeviceTokenResponse{}, DeviceTokenMetadataResponse{},
+			DeviceTokenResponse{}, DeviceTokenMetadataResponse{}, GetDeviceTokensResponse{},
 			DeviceConfigResponse{}, DeviceConfigDeviceResponse{}, DeviceConfigEnvironmentResponse{}, DeviceConfigConnectionResponse{}, DeviceConfigTagResponse{},
 			DeviceIdentityResponse{},
 			DeploymentResponse{}, DeploymentSummaryResponse{}, ListDeploymentsResponse{},

@@ -141,6 +141,10 @@ type Repository interface {
 	// FindByDevice returns the token of the Device of the Project.
 	// Returns ErrTokenNotFound if there is none.
 	FindByDevice(context.Context, id.ID[device.Device]) (Token, error)
+	// ListByProject returns every token of the Project, oldest first; a
+	// Project without tokens has an empty list. It reads no Device: a token
+	// of a Device the Draft no longer holds is in the list (task 66).
+	ListByProject(context.Context, id.ID[project.Project]) ([]Token, error)
 	// Delete removes the token of the Device of the Project.
 	// Returns ErrTokenNotFound if there is none.
 	Delete(context.Context, id.ID[device.Device], id.ID[project.Project]) error

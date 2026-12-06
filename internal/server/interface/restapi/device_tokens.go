@@ -96,6 +96,30 @@ func (h DeviceTokensHandlers) GetDeviceToken(w http.ResponseWriter, r *http.Requ
 	sendJSONResponse(w, http.StatusOK, newDeviceTokenMetadataResponse(found))
 }
 
+// GetDeviceTokens handles GET /projects/{project_id}/device-tokens: the
+// metadata of every token of the Project, in the order they were issued, the
+// secret never included. It checks no Device in the Draft: a token outlives
+// its Device, and an orphaned one stays in the list so that the UI shows it
+// (task 66). A Project without tokens answers an empty list, never null.
+func (h DeviceTokensHandlers) GetDeviceTokens(w http.ResponseWriter, r *http.Request) {
+	projectID, ok := pathUUID(w, r, projectResource)
+	if !ok {
+		return
+	}
+	if h.tokens == nil {
+		// No token service (a server with the Engineering role alone): there
+		// is no management at all, as for the other token routes.
+		sendProblem(w, NewNotFound(deviceTokenResource.name, projectID.String(), r.URL.Path))
+		return
+	}
+	list, err := h.tokens.ListTokens(r.Context(), projectID)
+	if err != nil {
+		sendError(w, r, err)
+		return
+	}
+	sendJSONResponse(w, http.StatusOK, newGetDeviceTokensResponse(list))
+}
+
 // tokenOf parses the path and checks that this server manages tokens at all.
 // Without a token service (a server with the Engineering role alone) there is
 // no management: 404. On failure it has already sent the problem.

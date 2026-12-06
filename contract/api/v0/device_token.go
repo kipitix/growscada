@@ -22,3 +22,11 @@ type DeviceTokenMetadataResponse struct {
 	Fingerprint string    `json:"fingerprint"`
 	IssuedAt    time.Time `json:"issued_at"`
 }
+
+// GetDeviceTokensResponse is the HTTP DTO for the Device Tokens of a project,
+// in the order they were issued: every token the project has, the tokens of
+// Devices its Draft no longer holds included (task 66). A project without
+// tokens has an empty list.
+type GetDeviceTokensResponse struct {
+	Tokens []DeviceTokenMetadataResponse `json:"tokens"`
+}

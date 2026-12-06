@@ -1,5 +1,16 @@
 # growscada [CHANGELOG](https://keepachangelog.com/en/1.1.0/)
 
+## [0.0.151] - 2026-12-06
+
+### Added
+
+- **Список токенов проекта и операции клиента** (задача 66, часть 1)
+  - новый маршрут Runtime-узла `GET /projects/{id}/device-tokens` отвечает `{tokens: [{device_id, fingerprint, issued_at}]}` в порядке выпуска — все токены проекта, включая осиротевшие (Device удалён из черновика, токен остался); у проекта без токенов — `{"tokens":[]}`, на сервере без Runtime-узла — 404; маршрут не указывает Version, не публикует событий и не пишет DraftChange: токен — не содержимое (ADR 0004, ADR 0011)
+  - `devicetoken.Repository` получил `ListByProject`, `runtimeapp.DeviceTokenService` — `ListTokens`; миграции не потребовалось: колонка `project_id` есть с миграции `20261103000000_device_tokens_project.sql`
+  - API поднят до 0.50, схема и Bruno синхронизированы (`get_device_tokens.yml`, seq 117)
+  - `internal/apiclient` получил операции, которые переиспользуют части 2 и 3 и задача 67: `ListDeviceTokens`, Device (`GetDevice`, `CreateDevice`, `UpdateDevice`, `DeleteDevice`), Environment (`GetEnvironment`, `CreateEnvironment`, `UpdateEnvironment`, `DeleteEnvironment`), пара (`ListEnvironmentDevices`, `PutEnvironmentDevice`, `DeleteEnvironmentDevice`) и токены (`GetDeviceToken`, `IssueDeviceToken`, `RotateDeviceToken`, `RevokeDeviceToken`); `ListDevices` и `ListEnvironments` переехали из секции Tags и `device.go` в новые секции Devices и Environments
+  - проверки: `make build`, `make test`, `make bruno_test`
+
 ## [0.0.150] - 2026-12-01
 
 ### Added
