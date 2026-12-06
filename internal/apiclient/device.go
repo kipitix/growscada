@@ -38,13 +38,6 @@ func (c *Client) DeviceConfig(ctx context.Context, environmentID uuid.UUID) (api
 	return resp, err
 }
 
-// ListEnvironments returns the Environments of the project, in creation order.
-func (p *ProjectClient) ListEnvironments(ctx context.Context) ([]apiv0.EnvironmentResponse, error) {
-	var resp apiv0.GetEnvironmentsResponse
-	err := p.do(ctx, http.MethodGet, "/environments", nil, http.StatusOK, &resp)
-	return resp.Environments, err
-}
-
 // DeviceEvents follows GET /api/v0/device/events, the configuration event
 // stream of the Device the client's token acts for: onChange runs for every
 // event until ctx is done or the stream breaks. The returned error is that of

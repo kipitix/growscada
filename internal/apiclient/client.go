@@ -719,14 +719,6 @@ func (p *ProjectClient) UpdateTagDefinition(ctx context.Context, id uuid.UUID, r
 	return resp, err
 }
 
-// ListDevices returns the Devices of the project, for a form that chooses a
-// Tag's supplier (task 102).
-func (p *ProjectClient) ListDevices(ctx context.Context) ([]apiv0.DeviceResponse, error) {
-	var resp apiv0.GetDevicesResponse
-	err := p.do(ctx, http.MethodGet, "/devices", nil, http.StatusOK, &resp)
-	return resp.Devices, err
-}
-
 // SetTagValue writes a tag's value and quality — the latest write wins, no
 // version is stated — and returns the seq the write took. The error matches
 // ErrNotFound if the tag is gone.
@@ -759,6 +751,210 @@ func (p *ProjectClient) getTags(ctx context.Context, path string) ([]apiv0.TagRe
 }
 
 func tagPath(id uuid.UUID) string { return "/tags/" + id.String() }
+
+// ── Devices ──────────────────────────────────────────────────────────────────
+
+// ListDevices returns the Devices of the project, in creation order.
+func (p *ProjectClient) ListDevices(ctx context.Context) ([]apiv0.DeviceResponse, error) {
+	var resp apiv0.GetDevicesResponse
+	err := p.do(ctx, http.MethodGet, "/devices", nil, http.StatusOK, &resp)
+	return resp.Devices, err
+}
+
+// GetDevice returns a Device by ID. The error matches ErrNotFound if there is
+// none.
+func (p *ProjectClient) GetDevice(ctx context.Context, id uuid.UUID) (apiv0.DeviceResponse, error) {
+	var resp apiv0.DeviceResponse
+	err := p.do(ctx, http.MethodGet, devicePath(id), nil, http.StatusOK, &resp)
+	return resp, err
+}
+
+// CreateDevice creates a Device in the Draft.
+func (p *ProjectClient) CreateDevice(ctx context.Context, req apiv0.CreateDeviceRequest) (apiv0.CreateDeviceResponse, error) {
+	var resp apiv0.CreateDeviceResponse
+	version, err := p.draftVersionOf(ctx, req.Version)
+	if err != nil {
+		return resp, err
+	}
+	req.Version = version
+	err = p.do(ctx, http.MethodPost, "/devices", req, http.StatusCreated, &resp)
+	return resp, err
+}
+
+// UpdateDevice replaces a Device, expecting req.Version to be the Draft's
+// current Version. The error matches ErrConflict if it is stale.
+func (p *ProjectClient) UpdateDevice(ctx context.Context, id uuid.UUID, req apiv0.UpdateDeviceRequest) (apiv0.UpdateDeviceResponse, error) {
+	var resp apiv0.UpdateDeviceResponse
+	version, err := p.draftVersionOf(ctx, req.Version)
+	if err != nil {
+		return resp, err
+	}
+	req.Version = version
+	err = p.do(ctx, http.MethodPut, devicePath(id), req, http.StatusOK, &resp)
+	return resp, err
+}
+
+// DeleteDevice deletes a Device by ID, stating the Version of the Draft the
+// client saw, and returns its last state. The Device Token of the Device
+// stays: a token is not content (ADR 0004).
+func (p *ProjectClient) DeleteDevice(ctx context.Context, id uuid.UUID, version int) (apiv0.DeviceResponse, error) {
+	var resp apiv0.DeviceResponse
+	version, err := p.draftVersionOf(ctx, version)
+	if err != nil {
+		return resp, err
+	}
+	err = p.do(ctx, http.MethodDelete, withVersion(devicePath(id), version), nil, http.StatusOK, &resp)
+	return resp, err
+}
+
+func devicePath(id uuid.UUID) string { return "/devices/" + id.String() }
+
+// ── Environments ─────────────────────────────────────────────────────────────
+
+// ListEnvironments returns the Environments of the project, in creation order.
+func (p *ProjectClient) ListEnvironments(ctx context.Context) ([]apiv0.EnvironmentResponse, error) {
+	var resp apiv0.GetEnvironmentsResponse
+	err := p.do(ctx, http.MethodGet, "/environments", nil, http.StatusOK, &resp)
+	return resp.Environments, err
+}
+
+// GetEnvironment returns an Environment by ID. The error matches ErrNotFound
+// if there is none.
+func (p *ProjectClient) GetEnvironment(ctx context.Context, id uuid.UUID) (apiv0.EnvironmentResponse, error) {
+	var resp apiv0.EnvironmentResponse
+	err := p.do(ctx, http.MethodGet, environmentPath(id), nil, http.StatusOK, &resp)
+	return resp, err
+}
+
+// CreateEnvironment creates an Environment in the Draft.
+func (p *ProjectClient) CreateEnvironment(ctx context.Context, req apiv0.CreateEnvironmentRequest) (apiv0.CreateEnvironmentResponse, error) {
+	var resp apiv0.CreateEnvironmentResponse
+	version, err := p.draftVersionOf(ctx, req.Version)
+	if err != nil {
+		return resp, err
+	}
+	req.Version = version
+	err = p.do(ctx, http.MethodPost, "/environments", req, http.StatusCreated, &resp)
+	return resp, err
+}
+
+// UpdateEnvironment replaces an Environment, expecting req.Version to be the
+// Draft's current Version. The error matches ErrConflict if it is stale.
+func (p *ProjectClient) UpdateEnvironment(ctx context.Context, id uuid.UUID, req apiv0.UpdateEnvironmentRequest) (apiv0.UpdateEnvironmentResponse, error) {
+	var resp apiv0.UpdateEnvironmentResponse
+	version, err := p.draftVersionOf(ctx, req.Version)
+	if err != nil {
+		return resp, err
+	}
+	req.Version = version
+	err = p.do(ctx, http.MethodPut, environmentPath(id), req, http.StatusOK, &resp)
+	return resp, err
+}
+
+// DeleteEnvironment deletes an Environment by ID, stating the Version of the
+// Draft the client saw, and returns its last state. An Environment that still
+// holds the pairs of its Devices is not deleted (409).
+func (p *ProjectClient) DeleteEnvironment(ctx context.Context, id uuid.UUID, version int) (apiv0.EnvironmentResponse, error) {
+	var resp apiv0.EnvironmentResponse
+	version, err := p.draftVersionOf(ctx, version)
+	if err != nil {
+		return resp, err
+	}
+	err = p.do(ctx, http.MethodDelete, withVersion(environmentPath(id), version), nil, http.StatusOK, &resp)
+	return resp, err
+}
+
+// ListEnvironmentDevices returns the Devices of an Environment with their
+// connection parameters, in creation order.
+func (p *ProjectClient) ListEnvironmentDevices(ctx context.Context, environmentID uuid.UUID) ([]apiv0.EnvironmentDeviceResponse, error) {
+	var resp apiv0.GetEnvironmentDevicesResponse
+	err := p.do(ctx, http.MethodGet, environmentPath(environmentID)+"/devices", nil, http.StatusOK, &resp)
+	return resp.Devices, err
+}
+
+// PutEnvironmentDevice sets the connection parameters of the pair
+// (Environment, Device): it adds the pair when the Environment does not hold
+// the Device (201) and changes it otherwise (200), stating req.Version — the
+// Version of the Draft the client saw. The error matches ErrConflict if the
+// Version is stale.
+func (p *ProjectClient) PutEnvironmentDevice(ctx context.Context, environmentID, deviceID uuid.UUID, req apiv0.UpdateEnvironmentDeviceRequest) (apiv0.EnvironmentDeviceResponse, error) {
+	var resp apiv0.EnvironmentDeviceResponse
+	version, err := p.draftVersionOf(ctx, req.Version)
+	if err != nil {
+		return resp, err
+	}
+	req.Version = version
+	err = p.doOneOf(ctx, http.MethodPut, environmentDevicePath(environmentID, deviceID), req, &resp, http.StatusOK, http.StatusCreated)
+	return resp, err
+}
+
+// DeleteEnvironmentDevice removes the pair (Environment, Device), stating the
+// Version of the Draft the client saw, and returns its last state.
+func (p *ProjectClient) DeleteEnvironmentDevice(ctx context.Context, environmentID, deviceID uuid.UUID, version int) (apiv0.EnvironmentDeviceResponse, error) {
+	var resp apiv0.EnvironmentDeviceResponse
+	version, err := p.draftVersionOf(ctx, version)
+	if err != nil {
+		return resp, err
+	}
+	err = p.do(ctx, http.MethodDelete, withVersion(environmentDevicePath(environmentID, deviceID), version), nil, http.StatusOK, &resp)
+	return resp, err
+}
+
+func environmentPath(id uuid.UUID) string { return "/environments/" + id.String() }
+
+func environmentDevicePath(environmentID, deviceID uuid.UUID) string {
+	return environmentPath(environmentID) + "/devices/" + deviceID.String()
+}
+
+// ── Device Tokens ────────────────────────────────────────────────────────────
+//
+// The tokens are the Runtime node's and not content of the Draft (ADR 0004,
+// ADR 0011): no call here states a Version. On a server with the Engineering
+// role alone every one of them matches ErrNotFound.
+
+// ListDeviceTokens returns the metadata of every Device Token of the project,
+// oldest first, the secret never included. A token outlives its Device: the
+// tokens of Devices the Draft no longer holds are in the list (task 66).
+func (p *ProjectClient) ListDeviceTokens(ctx context.Context) ([]apiv0.DeviceTokenMetadataResponse, error) {
+	var resp apiv0.GetDeviceTokensResponse
+	err := p.do(ctx, http.MethodGet, "/device-tokens", nil, http.StatusOK, &resp)
+	return resp.Tokens, err
+}
+
+// GetDeviceToken returns the metadata of the Device's token, the secret never
+// included. The error matches ErrNotFound if the Device has none.
+func (p *ProjectClient) GetDeviceToken(ctx context.Context, deviceID uuid.UUID) (apiv0.DeviceTokenMetadataResponse, error) {
+	var resp apiv0.DeviceTokenMetadataResponse
+	err := p.do(ctx, http.MethodGet, deviceTokenPath(deviceID), nil, http.StatusOK, &resp)
+	return resp, err
+}
+
+// IssueDeviceToken issues the Device's token. The secret is in the response
+// alone; it is never shown again. A Device that already has a token is
+// ErrConflict.
+func (p *ProjectClient) IssueDeviceToken(ctx context.Context, deviceID uuid.UUID) (apiv0.DeviceTokenResponse, error) {
+	var resp apiv0.DeviceTokenResponse
+	err := p.do(ctx, http.MethodPost, deviceTokenPath(deviceID), nil, http.StatusCreated, &resp)
+	return resp, err
+}
+
+// RotateDeviceToken replaces the Device's token, revoking the old one. A
+// Device without a token gets one.
+func (p *ProjectClient) RotateDeviceToken(ctx context.Context, deviceID uuid.UUID) (apiv0.DeviceTokenResponse, error) {
+	var resp apiv0.DeviceTokenResponse
+	err := p.do(ctx, http.MethodPost, deviceTokenPath(deviceID)+"/rotate", nil, http.StatusCreated, &resp)
+	return resp, err
+}
+
+// RevokeDeviceToken revokes the Device's token and returns its metadata. A
+// Device without a token is ErrNotFound.
+func (p *ProjectClient) RevokeDeviceToken(ctx context.Context, deviceID uuid.UUID) (apiv0.DeviceTokenMetadataResponse, error) {
+	var resp apiv0.DeviceTokenMetadataResponse
+	err := p.do(ctx, http.MethodDelete, deviceTokenPath(deviceID), nil, http.StatusOK, &resp)
+	return resp, err
+}
+
+func deviceTokenPath(deviceID uuid.UUID) string { return devicePath(deviceID) + "/token" }
 
 // ── Scenes ───────────────────────────────────────────────────────────────────
 
