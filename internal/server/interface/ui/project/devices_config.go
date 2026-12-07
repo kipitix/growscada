@@ -226,16 +226,29 @@ func encodeSimConfig(rows []simConfigRow) apiv0.JSONObject {
 	return apiv0.JSONObject(data)
 }
 
-// simEncodeScalar is a text as a JSON value: a number when it parses as one,
-// a boolean when it reads as one, a string otherwise.
+// simEncodeScalar is a text as a JSON value: a number when it is one, a
+// boolean when it reads as one, a string otherwise. A number goes with the
+// digits as they were typed (json.Number): a float64 would round a long
+// integer, and "NaN" or "Inf" — which ParseFloat reads as numbers while JSON
+// has none — would make the whole config unencodable.
 func simEncodeScalar(text string) any {
-	if number, err := strconv.ParseFloat(text, 64); err == nil {
+	if number, ok := simNumber(text); ok {
 		return number
 	}
 	if text == "true" || text == "false" {
 		return text == "true"
 	}
 	return text
+}
+
+// simNumber is a text as a JSON number when it is one: a decimal literal of
+// the JSON grammar, not merely something ParseFloat accepts (NaN, Inf and a
+// leading plus are numbers to ParseFloat and not to JSON).
+func simNumber(text string) (json.Number, bool) {
+	if _, err := strconv.ParseFloat(text, 64); err != nil || !json.Valid([]byte(text)) {
+		return "", false
+	}
+	return json.Number(text), true
 }
 
 // simEncodeValues is the comma-separated text of the step pattern's values as

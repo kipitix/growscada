@@ -2,6 +2,7 @@ package project
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	apiv0 "github.com/kipitix/growscada/contract/api/v0"
@@ -121,6 +122,27 @@ func TestEncodeSimConfig_CommaSeparatedValues(t *testing.T) {
 	values := decoded.Tags[0].Pattern.Values
 	if len(values) != 4 || values[0] != 1.0 || values[1] != "two" || values[2] != true || values[3] != 3.5 {
 		t.Errorf("the values encoded as %v", values)
+	}
+}
+
+// TestEncodeSimConfig_OnlyJSONNumbersAndTheirDigits: a text ParseFloat reads as
+// a number but JSON has no literal for — NaN, Inf, a leading plus — goes as a
+// string, so the config stays encodable instead of collapsing to {}, and a long
+// integer keeps every digit (task 66_2).
+func TestEncodeSimConfig_OnlyJSONNumbersAndTheirDigits(t *testing.T) {
+	for _, text := range []string{"NaN", "Inf", "+Inf", "Infinity", "+1", ".5", "1."} {
+		encoded := encodeSimConfig([]simConfigRow{
+			{tag: "t", kind: "constant", fields: map[string]string{"value": text}},
+		})
+		if !strings.Contains(string(encoded), `"value":"`+text+`"`) {
+			t.Errorf("%q encoded as %s, want the string", text, encoded)
+		}
+	}
+	encoded := encodeSimConfig([]simConfigRow{
+		{tag: "t", kind: "constant", fields: map[string]string{"value": "9007199254740993"}},
+	})
+	if !strings.Contains(string(encoded), `"value":9007199254740993`) {
+		t.Errorf("a long integer lost its digits: %s", encoded)
 	}
 }
 
