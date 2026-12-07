@@ -136,6 +136,13 @@ func TestEnvironmentsPage_Creates(t *testing.T) {
 	if f.p.environmentsScreen != environmentsDetails {
 		t.Errorf("the created environment is not shown: pane %q", f.p.environmentsScreen)
 	}
+	html := app.HTMLString(f.p.renderEnvironmentsPage())
+	if !strings.Contains(html, "No devices in this Environment.") {
+		t.Errorf("the empty pair list does not say itself: %s", html)
+	}
+	if !strings.Contains(html, "holds 0 devices") {
+		t.Errorf("the danger block does not count the pairs: %s", html)
+	}
 }
 
 // TestEnvironmentsPage_CreateRefusals: the name taken lands under the name, a
@@ -410,6 +417,9 @@ func TestEnvironmentsPage_PairParams(t *testing.T) {
 	html = app.HTMLString(f.p.renderEnvironmentsPage())
 	if !strings.Contains(html, `data-pair-params-error`) {
 		t.Errorf("the refusal is not under the field: %s", html)
+	}
+	if got := strings.Count(html, `data-pair-params-error`); got != 1 {
+		t.Errorf("the refusal is drawn %d times, want the edited pair alone: %s", got, html)
 	}
 
 	// The corrected text goes through.

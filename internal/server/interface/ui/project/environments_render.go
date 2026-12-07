@@ -421,7 +421,7 @@ func (p *Project) renderEnvironmentDeviceRow(index int, pair apiv0.EnvironmentDe
 								Text(p.deviceProtocol(deviceID)),
 						),
 					editor,
-					p.renderPairParamsError(),
+					p.renderPairParamsError(deviceID),
 				),
 			uiutil.DeleteIconButton("Remove the device from this Environment", p.content != nil,
 				func(ctx app.Context, _ app.Event) { p.startRemoveEnvironmentDevice(ctx, deviceID) },
@@ -431,9 +431,10 @@ func (p *Project) renderEnvironmentDeviceRow(index int, pair apiv0.EnvironmentDe
 }
 
 // renderPairParamsError is the server's refusal of a write of the parameters,
-// under the field that was being written, the text kept.
-func (p *Project) renderPairParamsError() app.UI {
-	if p.pairParamsError == "" {
+// under the field that was being written, the text kept. Only the pair whose
+// editor is open draws it: a refusal is not about the other rows.
+func (p *Project) renderPairParamsError(deviceID uuid.UUID) app.UI {
+	if p.pairParamsError == "" || p.pairEditDeviceID != deviceID {
 		return app.Div()
 	}
 	return app.Div().

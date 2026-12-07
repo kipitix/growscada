@@ -92,6 +92,7 @@ func (p *Project) createEnvironment(ctx app.Context) {
 		p.syncEnvironmentEditingFields()
 		p.environmentDevices, p.environmentDevicesLoaded = nil, false
 		p.loadEnvironments(ctx)
+		p.loadEnvironmentDevices(ctx)
 		p.loadDraftState(ctx)
 	}, p.rejectedEnvironmentCreation)
 }
