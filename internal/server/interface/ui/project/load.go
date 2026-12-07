@@ -568,3 +568,101 @@ func (p *Project) loadDeviceTokens(ctx app.Context) {
 			p.deviceTokens = tokens
 		}, p.loadDeviceTokens)
 }
+
+// ── Environments (task 66_3) ────────────────────────────────────────────────
+
+// loadEnvironments reads the Environments of the project: the list of the
+// Environments page, which the events of the Draft make stale.
+func (p *Project) loadEnvironments(ctx app.Context) {
+	if p.content == nil {
+		p.environments = nil
+		return
+	}
+	environmentMark := p.environmentVersions.Mark()
+	draftMark := p.markDraft()
+	uiutil.LoadOfProject(p.compoCtx, &p.environmentsReloader, p.projectContent,
+		func(c context.Context, pc *apiclient.ProjectClient) ([]apiv0.EnvironmentResponse, error) {
+			return pc.ListEnvironments(c)
+		},
+		func(ctx app.Context, environments []apiv0.EnvironmentResponse) {
+			p.setEnvironments(environmentMark, draftMark, environments)
+		}, p.loadEnvironments)
+}
+
+// setEnvironments replaces the Environments shown, keeps a valid selection and
+// merges the card's fields. mark is the moment the list was requested,
+// draftMark that of its Draft Version: a list sent before the selected
+// Environment was created does not hold it, but the Environment is known to
+// exist after the list (uiutil.Versions.KnownAfter), so the selection stays and
+// the next list shows it (task 61, task 66_3).
+func (p *Project) setEnvironments(environmentMark, draftMark uiutil.Mark, environments []apiv0.EnvironmentResponse) {
+	old, hadOld := p.findEnvironment(p.selectedEnvironmentID)
+	p.environments = environments
+	for _, found := range environments {
+		p.observeDraftVersion(draftMark, found.Version)
+	}
+	// The card follows the Environment the list holds; a field the person
+	// changed since the previous list keeps their text.
+	current, exists := p.findEnvironment(p.selectedEnvironmentID)
+	if exists {
+		if hadOld {
+			p.mergeEnvironmentEditingFields(old, current)
+		} else {
+			p.syncEnvironmentEditingFields()
+		}
+	}
+	if exists || p.selectedEnvironmentID == uuid.Nil ||
+		p.environmentVersions.KnownAfter(environmentMark, p.selectedEnvironmentID) {
+		return
+	}
+	// The Environment shown is gone: the selection and the pairs it drove are
+	// reset.
+	p.selectedEnvironmentID = uuid.Nil
+	p.environmentEdit = environmentEditFields{}
+	p.environmentDevices, p.environmentDevicesLoaded = nil, false
+	p.pairEditDeviceID, p.pairParamsText, p.pairParamsError = uuid.Nil, "", ""
+	p.addingEnvironmentDevice, p.newEnvironmentDeviceID = false, uuid.Nil
+}
+
+// loadEnvironmentDevices reads the pairs (Environment, Device) of the
+// Environment selected. The list belongs to the Environment chosen
+// (uiutil.LoadFor): an answer for another Environment is dropped and the read
+// repeated, as the Widgets of the selected Scene are.
+func (p *Project) loadEnvironmentDevices(ctx app.Context) {
+	if p.content == nil || p.selectedEnvironmentID == uuid.Nil {
+		p.environmentDevices, p.environmentDevicesLoaded = nil, false
+		return
+	}
+	draftMark := p.markDraft()
+	uiutil.LoadFor(p.compoCtx, &p.environmentDevicesReloader,
+		func() environmentOfProject {
+			return environmentOfProject{Content: p.content, EnvironmentID: p.selectedEnvironmentID}
+		},
+		func(c context.Context, k environmentOfProject) ([]apiv0.EnvironmentDeviceResponse, error) {
+			return k.Content.ListEnvironmentDevices(c, k.EnvironmentID)
+		},
+		func(ctx app.Context, k environmentOfProject, pairs []apiv0.EnvironmentDeviceResponse) {
+			p.setEnvironmentDevices(k.EnvironmentID, draftMark, pairs)
+		}, p.loadEnvironmentDevices)
+}
+
+// setEnvironmentDevices replaces the pairs of the Environment selected; a list
+// of another Environment changes nothing. The pairs carry the Draft's Version,
+// which a write of one of them states.
+func (p *Project) setEnvironmentDevices(environmentID uuid.UUID, draftMark uiutil.Mark, pairs []apiv0.EnvironmentDeviceResponse) {
+	if environmentID != p.selectedEnvironmentID {
+		return
+	}
+	p.environmentDevices, p.environmentDevicesLoaded = pairs, true
+	for _, pair := range pairs {
+		p.observeDraftVersion(draftMark, pair.Version)
+	}
+	// A pair that went takes its open editor with it, and the row that adds a
+	// pair closes when the Environment holds every Device.
+	if _, ok := p.environmentDevice(p.pairEditDeviceID); !ok {
+		p.pairEditDeviceID, p.pairParamsText, p.pairParamsError = uuid.Nil, "", ""
+	}
+	if len(p.freeDevices()) == 0 {
+		p.addingEnvironmentDevice, p.newEnvironmentDeviceID = false, uuid.Nil
+	}
+}

@@ -78,6 +78,14 @@ func (p *Project) handleServerEvents(ctx app.Context) {
 		if targets.Devices {
 			p.loadDevices(ctx)
 		}
+		// The pairs of the Environment selected follow their events: the one
+		// the event names, or all of them when it names none (task 66_3).
+		if targets.Environments {
+			p.loadEnvironments(ctx)
+		}
+		if targets.EnvironmentPairsOf(p.selectedEnvironmentID) {
+			p.loadEnvironmentDevices(ctx)
+		}
 		if targets.Tags {
 			p.loadTags(ctx)
 		}

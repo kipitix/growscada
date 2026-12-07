@@ -190,3 +190,40 @@ func (p *Project) syncDeviceEditingFields() {
 func (p *Project) mergeDeviceEditingFields(old, current apiv0.DeviceResponse) {
 	p.deviceEdit = mergeDeviceEditFields(p.deviceEdit, deviceEditFieldsOf(old), deviceEditFieldsOf(current))
 }
+
+// ── Environment (task 66_3) ─────────────────────────────────────────────────
+
+// environmentEditFields is the Environment card's text: its name and its
+// comment.
+type environmentEditFields struct {
+	name, comment string
+}
+
+func environmentEditFieldsOf(e apiv0.EnvironmentResponse) environmentEditFields {
+	return environmentEditFields{name: e.Name, comment: e.Comment}
+}
+
+func mergeEnvironmentEditFields(local, old, current environmentEditFields) environmentEditFields {
+	m := uiutil.MergeField[string]
+	return environmentEditFields{
+		name:    m(local.name, old.name, current.name),
+		comment: m(local.comment, old.comment, current.comment),
+	}
+}
+
+// syncEnvironmentEditingFields populates the Environment card from the selected
+// Environment; with none, empties it.
+func (p *Project) syncEnvironmentEditingFields() {
+	e, ok := p.findEnvironment(p.selectedEnvironmentID)
+	if !ok {
+		p.environmentEdit = environmentEditFields{}
+		return
+	}
+	p.environmentEdit = environmentEditFieldsOf(e)
+}
+
+// mergeEnvironmentEditingFields updates each Environment field that still holds
+// the old server value.
+func (p *Project) mergeEnvironmentEditingFields(old, current apiv0.EnvironmentResponse) {
+	p.environmentEdit = mergeEnvironmentEditFields(p.environmentEdit, environmentEditFieldsOf(old), environmentEditFieldsOf(current))
+}

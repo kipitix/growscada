@@ -35,17 +35,20 @@ func TestReloadTargetsFor(t *testing.T) {
 		{apiv0.Event{Type: apiv0.EventTagDeleted}, ReloadTargets{Tags: true}},
 		{apiv0.Event{Type: apiv0.EventTagDefinitionUpdated}, ReloadTargets{Tags: true}},
 		{apiv0.Event{Type: EventResync}, ReloadTargets{Projects: true, Libraries: true, WidgetTypes: true, SavedStates: true, Labels: true}},
-		{apiv0.Event{Type: EventProjectResync}, ReloadTargets{LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Devices: true, Deploy: true, SavedStates: true}},
+		{apiv0.Event{Type: EventProjectResync}, ReloadTargets{LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Devices: true, Environments: true, EnvironmentPairs: true, Deploy: true, SavedStates: true}},
 		{apiv0.Event{Type: apiv0.EventProjectCreated}, ReloadTargets{Projects: true, Deploy: true}},
 		{apiv0.Event{Type: apiv0.EventProjectUpdated}, ReloadTargets{Projects: true, Deploy: true}},
 		{apiv0.Event{Type: apiv0.EventProjectDeleted}, ReloadTargets{Projects: true, Deploy: true}},
-		// The UI shows no Environments and pairs yet (task 66): a write of them
-		// changes no list, and the Deployment it runs changes on
-		// deployment_created alone (task 72_4). A Device is the choice of a
-		// Tag's supplier (task 102).
+		// A Device is the choice of a Tag's supplier (task 102) and the name of
+		// a pair on the Environments page (task 66_3). An Environment rereads
+		// the list, a pair the pairs of its Environment — or all of them when
+		// the event names none —, and the Deployment it runs changes on
+		// deployment_created alone (task 72_4).
 		{apiv0.Event{Type: apiv0.EventDeviceCreated}, ReloadTargets{Devices: true}},
-		{apiv0.Event{Type: apiv0.EventEnvironmentUpdated}, ReloadTargets{}},
-		{apiv0.Event{Type: apiv0.EventEnvironmentDeviceDeleted}, ReloadTargets{}},
+		{apiv0.Event{Type: apiv0.EventEnvironmentUpdated}, ReloadTargets{Environments: true}},
+		{apiv0.Event{Type: apiv0.EventEnvironmentDeviceDeleted, EnvironmentID: sceneID.String()}, ReloadTargets{Environment: sceneID}},
+		{apiv0.Event{Type: apiv0.EventEnvironmentDeviceUpdated}, ReloadTargets{EnvironmentPairs: true}},
+		{apiv0.Event{Type: apiv0.EventEnvironmentDeviceCreated, EnvironmentID: "not-a-uuid"}, ReloadTargets{EnvironmentPairs: true}},
 		{apiv0.Event{Type: apiv0.EventDeploymentCreated}, ReloadTargets{Deploy: true}},
 		{apiv0.Event{Type: apiv0.EventSavedStateCreated}, ReloadTargets{SavedStates: true}},
 		{apiv0.Event{Type: apiv0.EventSavedStateTitleUpdated}, ReloadTargets{SavedStates: true}},
@@ -69,24 +72,11 @@ func TestReloadTargetsFor(t *testing.T) {
 	}
 }
 
-// notShownYet are the event types that change no server-backed list of the
-// UI: the modes apply them themselves (Operation reads its own Journal, ADR
-// 0020), or they belong to content it does not show yet (task 66 shows
-// Devices, Environments and their pairs).
-var notShownYet = map[string]bool{
-	apiv0.EventEnvironmentCreated:       true,
-	apiv0.EventEnvironmentUpdated:       true,
-	apiv0.EventEnvironmentDeleted:       true,
-	apiv0.EventEnvironmentDeviceCreated: true,
-	apiv0.EventEnvironmentDeviceUpdated: true,
-	apiv0.EventEnvironmentDeviceDeleted: true,
-}
-
 // TestReloadTargetsFor_CoversEveryKnownEvent guards the table against a new
 // aggregate event type added to the event log but not routed.
 func TestReloadTargetsFor_CoversEveryKnownEvent(t *testing.T) {
 	for eventType, info := range eventTypeInfoByType {
-		if info.category == categoryClient || eventType == apiv0.EventSystemReady || notShownYet[eventType] {
+		if info.category == categoryClient || eventType == apiv0.EventSystemReady {
 			continue // change no server-backed list
 		}
 		ev := apiv0.Event{Type: eventType}
@@ -116,6 +106,8 @@ func TestReloadTargets_DraftChanged(t *testing.T) {
 		{Type: apiv0.EventWidgetTypeUpdated},
 		{Type: apiv0.EventTagDefinitionUpdated},
 		{Type: apiv0.EventDeviceCreated},
+		{Type: apiv0.EventEnvironmentCreated},
+		{Type: apiv0.EventEnvironmentDeviceDeleted, EnvironmentID: uuid.NewString()},
 		{Type: EventResync},
 	}
 	for _, ev := range changes {
@@ -126,7 +118,6 @@ func TestReloadTargets_DraftChanged(t *testing.T) {
 	unchanged := []apiv0.Event{
 		{Type: apiv0.EventTagUpdated, Tag: &apiv0.TagResponse{}}, // a value, not a DraftChange
 		{Type: apiv0.EventDeploymentCreated},                     // a Deploy takes a saved state (task 85_4)
-		{Type: apiv0.EventEnvironmentCreated},                    // no Environment list yet (task 66)
 		{Type: apiv0.EventClientConnected},
 		{Type: apiv0.EventSystemReady},
 	}
@@ -152,6 +143,29 @@ func TestReloadTargets_WidgetsOf(t *testing.T) {
 		"no Widgets":         {ReloadTargets{Scenes: true}, selected, false},
 	} {
 		if got := tc.targets.WidgetsOf(tc.selected); got != tc.want {
+			t.Errorf("%s: got %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+// TestReloadTargets_EnvironmentPairsOf: a pair event names its Environment, and
+// one that names none makes the pairs of the Environment shown stale too
+// (task 66_3).
+func TestReloadTargets_EnvironmentPairsOf(t *testing.T) {
+	selected, other := uuid.New(), uuid.New()
+
+	for name, tc := range map[string]struct {
+		targets  ReloadTargets
+		selected uuid.UUID
+		want     bool
+	}{
+		"every Environment's": {ReloadTargets{EnvironmentPairs: true}, selected, true},
+		"the selected one's":  {ReloadTargets{Environment: selected}, selected, true},
+		"another Environment": {ReloadTargets{Environment: other}, selected, false},
+		"none selected":       {ReloadTargets{EnvironmentPairs: true}, uuid.Nil, true},
+		"no pairs":            {ReloadTargets{Environments: true}, selected, false},
+	} {
+		if got := tc.targets.EnvironmentPairsOf(tc.selected); got != tc.want {
 			t.Errorf("%s: got %v, want %v", name, got, tc.want)
 		}
 	}

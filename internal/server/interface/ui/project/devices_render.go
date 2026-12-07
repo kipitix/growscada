@@ -320,7 +320,7 @@ func (p *Project) renderDeviceCard() app.UI {
 // or the tick — shown while the text differs from the server's — writes the
 // whole Device in one request.
 func (p *Project) renderDeviceNameField(selected apiv0.DeviceResponse) app.UI {
-	return p.renderDeviceField("Name", p.deviceEdit.name != selected.Name,
+	return p.renderEditField("Name", p.deviceEdit.name != selected.Name,
 		app.Input().
 			Attr("data-device-field", "name").
 			Type("text").
@@ -336,13 +336,13 @@ func (p *Project) renderDeviceNameField(selected apiv0.DeviceResponse) app.UI {
 					p.saveDeviceProperties(ctx)
 				}
 			}, app.EventScope("device-edit/name/key")),
-		"device-edit/name/ok", "data-device-name-ok")
+		"device-edit/name/ok", "data-device-name-ok", p.saveDeviceProperties)
 }
 
 // renderDeviceCommentField is the card's comment: a blur, a Ctrl/Cmd+Enter or
 // the tick writes the whole Device in one request.
 func (p *Project) renderDeviceCommentField(selected apiv0.DeviceResponse) app.UI {
-	return p.renderDeviceField("Comment", p.deviceEdit.comment != selected.Comment,
+	return p.renderEditField("Comment", p.deviceEdit.comment != selected.Comment,
 		app.Textarea().
 			Attr("data-device-field", "comment").
 			Style("min-height", "60px").
@@ -359,34 +359,10 @@ func (p *Project) renderDeviceCommentField(selected apiv0.DeviceResponse) app.UI
 					p.saveDeviceProperties(ctx)
 				}
 			}, app.EventScope("device-edit/comment/key")),
-		"device-edit/comment/ok", "data-device-comment-ok")
+		"device-edit/comment/ok", "data-device-comment-ok", p.saveDeviceProperties)
 }
 
-// renderDeviceField is a labelled field of the card with the tick that saves
-// it, shown while the text differs from the server's.
-func (p *Project) renderDeviceField(label string, dirty bool, field app.UI, scope, tickAttr string) app.UI {
-	labelRow := []app.UI{
-		app.Label().Style("font-size", "12px").Style("color", "var(--text-2)").Text(label),
-	}
-	if dirty {
-		labelRow = append(labelRow,
-			uiutil.IconButton(uiutil.IconCheck(), "ok", true, "Save the "+label, uiutil.ButtonPage,
-				func(ctx app.Context, _ app.Event) { p.saveDeviceProperties(ctx) }, app.EventScope(scope)).
-				Attr(tickAttr, "1"))
-	}
-	return app.Div().
-		Style("display", "flex").
-		Style("flex-direction", "column").
-		Style("gap", "4px").
-		Body(
-			app.Div().
-				Style("display", "flex").
-				Style("align-items", "center").
-				Style("gap", "6px").
-				Body(labelRow...),
-			field,
-		)
-}
+// renderDevicePropRow is a read-only line of the card.
 
 func (p *Project) renderDevicePropRow(label, value string) app.UI {
 	return app.Div().

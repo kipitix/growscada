@@ -26,12 +26,13 @@ import (
 type projectScreen string
 
 const (
-	screenScenes      projectScreen = "scenes"
-	screenSavedStates projectScreen = "saved-states"
-	screenImports     projectScreen = "imports"
-	screenTags        projectScreen = "tags"
-	screenDevices     projectScreen = "devices"
-	screenDeployments projectScreen = "deployments"
+	screenScenes       projectScreen = "scenes"
+	screenSavedStates  projectScreen = "saved-states"
+	screenImports      projectScreen = "imports"
+	screenTags         projectScreen = "tags"
+	screenDevices      projectScreen = "devices"
+	screenEnvironments projectScreen = "environments"
+	screenDeployments  projectScreen = "deployments"
 )
 
 type Project struct {
@@ -315,6 +316,53 @@ type Project struct {
 	configError     string
 	addingConfigRow bool
 
+	// ── Environments page state (task 66_3) ────────────────────────────────
+	// selectedEnvironmentID and creatingEnvironment live while the editor
+	// does, as the Device's do; environmentsScreen is the pane a phone shows —
+	// the list, or the card of the Environment chosen. environmentVersions
+	// marks the Environments known to exist, so a list requested before a
+	// creation does not drop the new Environment's selection.
+	selectedEnvironmentID uuid.UUID
+	environmentsScreen    string
+	creatingEnvironment   bool
+	environmentVersions   uiutil.Versions
+	// The form of a new Environment: its name and its comment;
+	// newEnvironmentNameError is the refusal under the name, and
+	// newEnvironmentError the one under the form.
+	newEnvironmentName      string
+	newEnvironmentComment   string
+	newEnvironmentNameError string
+	newEnvironmentError     string
+	// environmentEdit is the form of the selected Environment's card — its
+	// name and its comment — and environmentEditError the refusal under the
+	// field that was being written.
+	environmentEdit      environmentEditFields
+	environmentEditError string
+	// deletingEnvironmentID is the Environment whose confirmation is open
+	// (uuid.Nil: none); the window keeps the server's refusal of the deletion
+	// itself.
+	deletingEnvironmentID uuid.UUID
+	// environments is the list the page shows; a response of a project no
+	// longer shown is dropped by its client.
+	environments         []apiv0.EnvironmentResponse
+	environmentsReloader uiutil.Reloader
+	// environmentDevices are the pairs of the Environment selected, read when
+	// it is chosen and reread on their events and on a resync; the Device of a
+	// pair is named from the Devices list. pairEditDeviceID is the pair whose
+	// parameters are open for an edit, pairParamsText its text as the person
+	// typed it and pairParamsError the server's refusal under the field.
+	// addingEnvironmentDevice opens the row that adds a pair and
+	// newEnvironmentDeviceID is the Device it chooses; with none chosen the
+	// first free one stands.
+	environmentDevices         []apiv0.EnvironmentDeviceResponse
+	environmentDevicesLoaded   bool
+	environmentDevicesReloader uiutil.Reloader
+	pairEditDeviceID           uuid.UUID
+	pairParamsText             string
+	pairParamsError            string
+	addingEnvironmentDevice    bool
+	newEnvironmentDeviceID     uuid.UUID
+
 	// ── The order of the Tags (task 102) ────────────────────────────────────
 	// tagOrder is the person's arrangement of the shown Project's Tags — the
 	// IDs they placed, first to last — and the Version its next write states.
@@ -500,15 +548,16 @@ const (
 
 func NewProject(client *apiclient.Client) *Project {
 	return &Project{
-		client:        client,
-		screen:        screenScenes,
-		sceneScreen:   sceneDetails,
-		tagsScreen:    tagsList,
-		devicesScreen: devicesList,
-		dragFromScene: -1,
-		dragFromTag:   -1,
-		simInputs:     make(map[uuid.UUID]map[string]string),
-		history:       savedstates.New(),
+		client:             client,
+		screen:             screenScenes,
+		sceneScreen:        sceneDetails,
+		tagsScreen:         tagsList,
+		devicesScreen:      devicesList,
+		environmentsScreen: environmentsList,
+		dragFromScene:      -1,
+		dragFromTag:        -1,
+		simInputs:          make(map[uuid.UUID]map[string]string),
+		history:            savedstates.New(),
 	}
 }
 
@@ -660,6 +709,19 @@ func (p *Project) SetProject(id uuid.UUID) {
 	p.tokenSecret = ""
 	p.configRows, p.configReadable = nil, false
 	p.configReadable, p.configError, p.addingConfigRow = false, "", false
+	p.environments = nil
+	p.environmentsScreen = environmentsList
+	p.selectedEnvironmentID = uuid.Nil
+	p.creatingEnvironment = false
+	p.environmentVersions.Forget()
+	p.newEnvironmentName, p.newEnvironmentComment = "", ""
+	p.newEnvironmentNameError, p.newEnvironmentError = "", ""
+	p.environmentEdit = environmentEditFields{}
+	p.environmentEditError = ""
+	p.deletingEnvironmentID = uuid.Nil
+	p.environmentDevices, p.environmentDevicesLoaded = nil, false
+	p.pairEditDeviceID, p.pairParamsText, p.pairParamsError = uuid.Nil, "", ""
+	p.addingEnvironmentDevice, p.newEnvironmentDeviceID = false, uuid.Nil
 	p.widgetEdit = widgetEditFields{}
 	p.sceneEdit = sceneEditFields{}
 	p.editingSceneID, p.editingSceneName = uuid.Nil, ""
@@ -739,6 +801,10 @@ func (p *Project) findDevice(id uuid.UUID) (apiv0.DeviceResponse, bool) {
 	return uiutil.FindByID(p.devices, id, uiutil.DeviceID)
 }
 
+func (p *Project) findEnvironment(id uuid.UUID) (apiv0.EnvironmentResponse, bool) {
+	return uiutil.FindByID(p.environments, id, uiutil.EnvironmentID)
+}
+
 // ── Render ────────────────────────────────────────────────────────────────────
 
 func (p *Project) Render() app.UI {
@@ -771,6 +837,10 @@ func (p *Project) renderConfirm() app.UI {
 	case p.deletingDeviceID != uuid.Nil:
 		if d, ok := p.findDevice(p.deletingDeviceID); ok {
 			p.setConfirmName(`Delete the device "`+d.Name+`"?`, d.Name)
+		}
+	case p.deletingEnvironmentID != uuid.Nil:
+		if e, ok := p.findEnvironment(p.deletingEnvironmentID); ok {
+			p.setConfirmName(`Delete the environment "`+e.Name+`"?`, e.Name)
 		}
 	case p.deletingSceneID != uuid.Nil:
 		if sc, ok := p.findScene(p.deletingSceneID); ok {
@@ -806,6 +876,8 @@ func (p *Project) renderScreen() app.UI {
 		return p.renderTagsPage()
 	case screenDevices:
 		return p.renderDevicesPage()
+	case screenEnvironments:
+		return p.renderEnvironmentsPage()
 	case screenDeployments:
 		return p.renderDeploymentsPage()
 	}
@@ -859,6 +931,12 @@ func (p *Project) toggleDevices(ctx app.Context) {
 	p.showScreen(ctx, screenDevices)
 }
 
+// toggleEnvironments opens the Environments page, or returns to the scenes when
+// it is the screen shown (task 66_3).
+func (p *Project) toggleEnvironments(ctx app.Context) {
+	p.showScreen(ctx, screenEnvironments)
+}
+
 // showScreen switches the mode to one of its screens: pressing the button of
 // the screen shown returns to the scenes, and one screen at a time is shown —
 // an open saved states screen closes with its own way back (task 98).
@@ -875,6 +953,12 @@ func (p *Project) showScreen(ctx app.Context, screen projectScreen) {
 		// The Devices of the page and the tokens of the project (task 66_2).
 		p.loadDevices(ctx)
 		p.loadDeviceTokens(ctx)
+	case screenEnvironments:
+		// The Environments of the page, the Devices that name its pairs and
+		// the pairs of the Environment still selected (task 66_3).
+		p.loadEnvironments(ctx)
+		p.loadDevices(ctx)
+		p.loadEnvironmentDevices(ctx)
 	case screenImports:
 		// The chooser lists every Library of the server, with the person's
 		// order and what the Project imports (task 103).
@@ -957,6 +1041,11 @@ func (p *Project) closePhonePane() bool {
 			p.backToDeviceList()
 			return true
 		}
+	case screenEnvironments:
+		if p.environmentsScreen == environmentsDetails && (p.creatingEnvironment || p.selectedEnvironmentID != uuid.Nil) {
+			p.backToEnvironmentList()
+			return true
+		}
 	}
 	return false
 }
@@ -975,6 +1064,8 @@ func (p *Project) ScreenShown() (string, string) {
 		return "Tags", "the scenes"
 	case screenDevices:
 		return "Devices", "the scenes"
+	case screenEnvironments:
+		return "Environments", "the scenes"
 	case screenDeployments:
 		return "Deployments", "the scenes"
 	}

@@ -37,3 +37,4 @@ func LibraryID(l apiv0.LibraryResponse) uuid.UUID                { return l.ID }
 func LibraryListID(l apiv0.LibraryListResponse) uuid.UUID        { return l.ID }
 func TagID(t apiv0.TagResponse) uuid.UUID                        { return t.ID }
 func DeviceID(d apiv0.DeviceResponse) uuid.UUID                  { return d.ID }
+func EnvironmentID(e apiv0.EnvironmentResponse) uuid.UUID        { return e.ID }

@@ -329,6 +329,85 @@ const devicesPageCSS = `
 }
 `
 
+// environmentsPageCSS is the layout of the Environments page (task 66_3): two
+// panes on a desktop screen and two screens on a phone, as the Devices page
+// has them.
+const environmentsPageCSS = `
+[data-environments-page] {
+	display: flex;
+	flex-direction: row;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	gap: 16px;
+	padding: 8px 16px;
+	box-sizing: border-box;
+	font-size: 13px;
+}
+[data-environments-page] [data-environments-list] {
+	display: flex;
+	flex-direction: column;
+	flex: 0 0 220px;
+	min-width: 0;
+	min-height: 0;
+	padding-right: 12px;
+	box-sizing: border-box;
+	border-right: 1px solid var(--border);
+	overflow-y: auto;
+}
+[data-environments-page] [data-environments-rows] {
+	margin-top: 4px;
+}
+[data-environments-page] [data-environments-details] {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+	overflow-y: auto;
+	box-sizing: border-box;
+}
+[data-environments-page] [data-environment-field],
+[data-environments-page] [data-pair-params-input],
+[data-environments-page] [data-pair-device] {
+	font-size: 13px;
+	padding: 5px 8px;
+	border: 1px solid var(--border-input);
+	border-radius: 4px;
+	box-sizing: border-box;
+	max-width: 100%;
+	background: var(--input-bg);
+	color: var(--text);
+}
+[data-environments-page] [data-pair-device] {
+	max-width: 260px;
+}
+@media (max-width: 720px) {
+	[data-environments-page] {
+		gap: 0;
+		padding: 4px 8px;
+	}
+	[data-environments-page] [data-environments-list] {
+		flex: 1 1 auto;
+		border-right: none;
+		padding-right: 0;
+	}
+	[data-environments-page][data-screen="list"] [data-environments-details] {
+		display: none;
+	}
+	[data-environments-page][data-screen="details"] [data-environments-list] {
+		display: none;
+	}
+	[data-environments-page] [data-environment-row] {
+		min-height: 48px;
+	}
+	[data-environments-page] button {
+		min-width: 44px;
+		min-height: 44px;
+	}
+}
+`
+
 // importsPageCSS is the place of the Imports page on the screen (task 98,
 // task 103): the Libraries list beside the details of the one chosen on a
 // desktop screen, one at a time on a phone.

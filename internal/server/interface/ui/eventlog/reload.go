@@ -22,6 +22,14 @@ type ReloadTargets struct {
 	// Devices are the selected project's Devices: the choices of a Tag's
 	// supplier (task 102) and the list of the Devices page (task 66_2).
 	Devices bool
+	// Environments are the selected project's Environments: the list of the
+	// Environments page (task 66_3). EnvironmentPairs are the pairs of any
+	// Environment — an event that does not name one —, while Environment is
+	// the pairs of that one Environment; uuid.Nil if none. The list of
+	// Environments is not: only environment events and a resync change it.
+	Environments     bool
+	EnvironmentPairs bool
+	Environment      uuid.UUID
 	// Labels is the server's labels (task 85_2): a label change is the
 	// server's event, and the Labels page rereads its list on it.
 	Labels bool
@@ -38,6 +46,13 @@ func (t ReloadTargets) WidgetsOf(selected uuid.UUID) bool {
 	return t.Widgets || (t.Scene != uuid.Nil && t.Scene == selected)
 }
 
+// EnvironmentPairsOf reports whether the pairs of the Environment selected
+// (uuid.Nil: none) are stale: those of any Environment — an event that does not
+// name one — or of this one (task 66_3).
+func (t ReloadTargets) EnvironmentPairsOf(selected uuid.UUID) bool {
+	return t.EnvironmentPairs || (t.Environment != uuid.Nil && t.Environment == selected)
+}
+
 // DraftChanged reports whether the event may have changed a Draft's DraftChange
 // stack (ADR 0017): every write of its content is one change, and a Discard
 // clears the stack. A Deploy takes a snapshot and changes no Draft, so it leaves
@@ -45,17 +60,18 @@ func (t ReloadTargets) WidgetsOf(selected uuid.UUID) bool {
 // reread the stack on, alongside a resync; an event of the Draft's lifecycle
 // alone (a Project or Library renamed or deleted) is not.
 func (t ReloadTargets) DraftChanged() bool {
-	return t.Tags || t.Scenes || t.Widgets || t.LibraryImports || t.WidgetTypes || t.Devices || t.Scene != uuid.Nil
+	return t.Tags || t.Scenes || t.Widgets || t.LibraryImports || t.WidgetTypes || t.Devices ||
+		t.Environments || t.EnvironmentPairs || t.Environment != uuid.Nil || t.Scene != uuid.Nil
 }
 
 // AllTargets is every list.
-var AllTargets = ReloadTargets{Projects: true, Libraries: true, WidgetTypes: true, LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Devices: true, Deploy: true, SavedStates: true, Labels: true}
+var AllTargets = ReloadTargets{Projects: true, Libraries: true, WidgetTypes: true, LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Devices: true, Environments: true, EnvironmentPairs: true, Deploy: true, SavedStates: true, Labels: true}
 
 // The lists of each stream: what its resync reloads, since the events it
 // published while disconnected are lost.
 var (
 	serverTargets  = ReloadTargets{Projects: true, Libraries: true, WidgetTypes: true, SavedStates: true, Labels: true}
-	projectTargets = ReloadTargets{LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Devices: true, Deploy: true, SavedStates: true}
+	projectTargets = ReloadTargets{LibraryImports: true, Scenes: true, Widgets: true, Tags: true, Devices: true, Environments: true, EnvironmentPairs: true, Deploy: true, SavedStates: true}
 )
 
 // ReloadTargetsFor routes an event of the streams (or EventResync,
@@ -111,11 +127,18 @@ func ReloadTargetsFor(ev apiv0.Event) ReloadTargets {
 	case apiv0.EventDeviceCreated, apiv0.EventDeviceUpdated, apiv0.EventDeviceDeleted:
 		// A Tag's supplier chooses from them (task 102).
 		return ReloadTargets{Devices: true}
-	case apiv0.EventEnvironmentCreated, apiv0.EventEnvironmentUpdated, apiv0.EventEnvironmentDeleted,
-		apiv0.EventEnvironmentDeviceCreated, apiv0.EventEnvironmentDeviceUpdated, apiv0.EventEnvironmentDeviceDeleted:
-		// The Project mode shows no Environments yet (task 66): the Deployment
-		// it runs changes on deployment_created alone (task 72_4).
-		return ReloadTargets{}
+	case apiv0.EventEnvironmentCreated, apiv0.EventEnvironmentUpdated, apiv0.EventEnvironmentDeleted:
+		// An Environment was made, renamed or removed: the Environments page
+		// rereads its list (task 66_3).
+		return ReloadTargets{Environments: true}
+	case apiv0.EventEnvironmentDeviceCreated, apiv0.EventEnvironmentDeviceUpdated, apiv0.EventEnvironmentDeviceDeleted:
+		// A pair of an Environment changed: the pairs of that Environment are
+		// stale, and an event that names none makes every pair list stale
+		// (task 66_3). A Device is the choice of a Tag's supplier (task 102).
+		if environmentID := uiutil.ParseID(ev.EnvironmentID); environmentID != uuid.Nil {
+			return ReloadTargets{Environment: environmentID}
+		}
+		return ReloadTargets{EnvironmentPairs: true}
 	}
 	// The Library events make nothing of a Project stale: a Project sees a
 	// Library only through the saved state it imports, whose switch is an

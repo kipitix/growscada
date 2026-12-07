@@ -614,6 +614,8 @@ func (p *Project) renderDeployBar() app.UI {
 			p.screen == screenImports, !busy, func(ctx app.Context) { p.toggleImports(ctx) }),
 		p.pageButton("devices", uiutil.IconDevices(), p.devicesButtonTitle(),
 			p.screen == screenDevices, !busy, func(ctx app.Context) { p.toggleDevices(ctx) }),
+		p.pageButton("environments", uiutil.IconEnvironments(), p.environmentsButtonTitle(),
+			p.screen == screenEnvironments, !busy, func(ctx app.Context) { p.toggleEnvironments(ctx) }),
 	}
 	left = append(left, p.renderScenesSlot(busy)...)
 	right := []app.UI{
@@ -701,6 +703,10 @@ func (p *Project) panelBackTitle() string {
 			if p.devicesScreen == devicesDetails && (p.creatingDevice || p.selectedDeviceID != uuid.Nil) {
 				return "Back to the devices"
 			}
+		case screenEnvironments:
+			if p.environmentsScreen == environmentsDetails && (p.creatingEnvironment || p.selectedEnvironmentID != uuid.Nil) {
+				return "Back to the environments"
+			}
 		}
 	}
 	return "Back to the scenes"
@@ -716,6 +722,8 @@ func (p *Project) historyReturnName() string {
 		return "Tags"
 	case screenDevices:
 		return "Devices"
+	case screenEnvironments:
+		return "Environments"
 	case screenDeployments:
 		return "Deployments"
 	}
@@ -761,6 +769,14 @@ func (p *Project) devicesButtonTitle() string {
 		return "Close the Devices page"
 	}
 	return "The Devices of the project"
+}
+
+// environmentsButtonTitle is the Environments button's hover text (task 66_3).
+func (p *Project) environmentsButtonTitle() string {
+	if p.screen == screenEnvironments {
+		return "Close the Environments page"
+	}
+	return "The Environments of the project"
 }
 
 // panelButton is one of the panel's actions: an icon button, its title the
