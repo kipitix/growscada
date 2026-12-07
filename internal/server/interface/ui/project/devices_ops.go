@@ -489,16 +489,15 @@ func (p *Project) closeTokenSecret(ctx app.Context) {
 }
 
 // copyTokenSecret writes the secret to the browser's clipboard; a browser
-// that refuses keeps the text selected instead.
-func (p *Project) copyTokenSecret(ctx app.Context) {
+// that refuses keeps the text selected instead, so it can be copied by hand.
+func (p *Project) copyTokenSecret(_ app.Context) {
 	if p.tokenSecret == "" {
 		return
 	}
-	clipboard := app.Window().Get("navigator").Get("clipboard")
-	if !clipboard.Truthy() {
-		return
+	if clipboard := app.Window().Get("navigator").Get("clipboard"); clipboard.Truthy() {
+		clipboard.Call("writeText", p.tokenSecret)
 	}
-	clipboard.Call("writeText", p.tokenSecret)
+	selectTokenSecret()
 }
 
 // ── Delete ──────────────────────────────────────────────────────────────────
