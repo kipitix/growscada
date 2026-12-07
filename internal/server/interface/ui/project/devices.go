@@ -71,7 +71,6 @@ func (p *Project) tagsSuppliedBy(deviceID uuid.UUID) []apiv0.TagResponse {
 // of the Device's config; a config the form cannot represent is marked
 // read-only.
 func (p *Project) syncDeviceConfig(d apiv0.DeviceResponse) {
-	p.configParsedFrom = string(d.Config)
 	rows, ok := parseSimConfig(d.Config)
 	p.configRows, p.configReadable = rows, ok
 	p.configError = ""

@@ -20,8 +20,7 @@ import (
 type ReloadTargets struct {
 	Projects, Libraries, WidgetTypes, LibraryImports, Scenes, Widgets, Tags, Deploy, SavedStates bool
 	// Devices are the selected project's Devices: the choices of a Tag's
-	// supplier (task 102). The Project mode shows no Devices page yet (task
-	// 66), but it reads them for that form.
+	// supplier (task 102) and the list of the Devices page (task 66_2).
 	Devices bool
 	// Labels is the server's labels (task 85_2): a label change is the
 	// server's event, and the Labels page rereads its list on it.

@@ -546,7 +546,7 @@ func (p *Project) setDevices(ctx app.Context, deviceMark, draftMark uiutil.Mark,
 	// The Device shown is gone: the selection and what it drove are reset.
 	p.selectedDeviceID = uuid.Nil
 	p.deviceEdit = deviceEditFields{}
-	p.configRows, p.configParsedFrom, p.configReadable = nil, "", false
+	p.configRows, p.configReadable = nil, false
 	p.configError, p.addingConfigRow = "", false
 	uiutil.StoreID(ctx, p.selectionKey(deviceIDKey), uuid.Nil)
 }

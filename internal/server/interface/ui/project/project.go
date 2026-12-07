@@ -310,11 +310,10 @@ type Project struct {
 	// represent, which is then shown read-only and never sent. configError is
 	// the server's refusal under the table, and addingConfigRow marks the
 	// empty row the "+" opened, whose tick sends the config.
-	configRows       []simConfigRow
-	configParsedFrom string
-	configReadable   bool
-	configError      string
-	addingConfigRow  bool
+	configRows      []simConfigRow
+	configReadable  bool
+	configError     string
+	addingConfigRow bool
 
 	// ── The order of the Tags (task 102) ────────────────────────────────────
 	// tagOrder is the person's arrangement of the shown Project's Tags — the
@@ -659,7 +658,7 @@ func (p *Project) SetProject(id uuid.UUID) {
 	p.deletingDeviceID = uuid.Nil
 	p.deviceTokens = nil
 	p.tokenSecret = ""
-	p.configRows, p.configParsedFrom = nil, ""
+	p.configRows, p.configReadable = nil, false
 	p.configReadable, p.configError, p.addingConfigRow = false, "", false
 	p.widgetEdit = widgetEditFields{}
 	p.sceneEdit = sceneEditFields{}

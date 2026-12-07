@@ -314,8 +314,8 @@ func (p *Project) startRemoveConfigRow(ctx app.Context, index int) {
 	p.confirm = uiutil.Confirm{
 		Open:      true,
 		Danger:    true,
-		Label:     "Remove",
-		Title:     `Remove the row of "` + row.tag + `" from the configuration?`,
+		Label:     "Delete",
+		Title:     `Delete the row of "` + row.tag + `" from the configuration?`,
 		OnConfirm: func(ctx app.Context) { p.commitRemoveConfigRow(ctx, index) },
 		OnCancel: func(ctx app.Context) {
 			p.confirm = uiutil.Confirm{}
