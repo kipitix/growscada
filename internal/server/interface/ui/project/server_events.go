@@ -31,8 +31,12 @@ func (p *Project) handleServerEvents(ctx app.Context) {
 			// it, and the Tags it knew to exist are not to be trusted either.
 			p.draftVersions.Forget()
 			p.tagVersions.Forget()
+			p.deviceVersions.Forget()
 			p.loadDraftState(ctx)
 			p.loadDraftChanges(ctx)
+			// The tokens have no events of their own: a resync is when the
+			// page learns what another tab did to them (task 66_2).
+			p.loadDeviceTokens(ctx)
 		}
 		targets := eventlog.ReloadTargetsFor(ev)
 		// A write of the Draft's content is one DraftChange (ADR 0017): the

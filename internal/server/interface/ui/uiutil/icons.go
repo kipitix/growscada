@@ -27,6 +27,7 @@ const (
 	iconScenesSVG      = `<svg data-icon="scenes" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M7 8h4v3H7z"/><path d="M14 8h3v3h-3z"/><path d="M7 14h10v2H7z"/></svg>`
 	iconTagsSVG        = `<svg data-icon="tags" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3L8 21"/><path d="M16 3l-2 18"/></svg>`
 	iconMenuSVG        = `<svg data-icon="menu" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></svg>`
+	iconDevicesSVG     = `<svg data-icon="devices" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>`
 	iconPlusSVG        = `<svg data-icon="plus" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`
 	iconGripSVG        = `<svg data-icon="grip" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01"/></svg>`
 	iconTrashSVG       = `<svg data-icon="trash" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/></svg>`
@@ -100,6 +101,9 @@ func IconScenes() app.UI { return app.Raw(iconScenesSVG) }
 
 // IconTags opens the Tags page of a Project (task 98).
 func IconTags() app.UI { return app.Raw(iconTagsSVG) }
+
+// IconDevices opens the Devices page of a Project (task 66).
+func IconDevices() app.UI { return app.Raw(iconDevicesSVG) }
 
 // IconPlus creates an entity of a list (the WidgetTypes of a library, task 93).
 func IconPlus() app.UI { return app.Raw(iconPlusSVG) }

@@ -498,18 +498,73 @@ func (p *Project) setTags(ctx app.Context, mark tagstate.Mark, tagMark, draftMar
 }
 
 // loadDevices reads the Devices of the project: the choices of a Tag's
-// supplier (task 102). The Project mode had no Devices page when it was added,
-// so this is the one read of them here.
+// supplier (task 102) and the list of the Devices page (task 66_2).
 func (p *Project) loadDevices(ctx app.Context) {
 	if p.content == nil {
 		p.devices = nil
 		return
 	}
+	deviceMark := p.deviceVersions.Mark()
+	draftMark := p.markDraft()
 	uiutil.LoadOfProject(p.compoCtx, &p.devicesReloader, p.projectContent,
 		func(c context.Context, pc *apiclient.ProjectClient) ([]apiv0.DeviceResponse, error) {
 			return pc.ListDevices(c)
 		},
 		func(ctx app.Context, devices []apiv0.DeviceResponse) {
-			p.devices = devices
+			p.setDevices(ctx, deviceMark, draftMark, devices)
 		}, p.loadDevices)
+}
+
+// setDevices replaces the Devices shown, keeps a valid selection and merges
+// the card's fields and the configuration's working copy. mark is the moment
+// the list was requested, draftMark that of its Draft Version: a list sent
+// before the selected Device was created does not hold it, but the Device is
+// known to exist after the list (uiutil.Versions.KnownAfter), so the
+// selection stays and the next list shows it (task 61, task 66_2).
+func (p *Project) setDevices(ctx app.Context, deviceMark, draftMark uiutil.Mark, devices []apiv0.DeviceResponse) {
+	old, hadOld := p.findDevice(p.selectedDeviceID)
+	p.devices = devices
+	for _, found := range devices {
+		p.observeDraftVersion(draftMark, found.Version)
+	}
+	// The card follows the Device the list holds; a field the person changed
+	// since the previous list keeps their text.
+	current, exists := p.findDevice(p.selectedDeviceID)
+	if exists {
+		if hadOld {
+			p.mergeDeviceEditingFields(old, current)
+			p.mergeDeviceConfig(old, current)
+		} else {
+			p.deviceEdit = deviceEditFieldsOf(current)
+			p.syncDeviceConfig(current)
+		}
+	}
+	if exists || p.selectedDeviceID == uuid.Nil ||
+		p.deviceVersions.KnownAfter(deviceMark, p.selectedDeviceID) {
+		return
+	}
+	// The Device shown is gone: the selection and what it drove are reset.
+	p.selectedDeviceID = uuid.Nil
+	p.deviceEdit = deviceEditFields{}
+	p.configRows, p.configParsedFrom, p.configReadable = nil, "", false
+	p.configError, p.addingConfigRow = "", false
+	uiutil.StoreID(ctx, p.selectionKey(deviceIDKey), uuid.Nil)
+}
+
+// loadDeviceTokens reads every Device Token of the project, the tokens of
+// Devices the Draft no longer holds included (task 66_2). The tokens are not
+// content: no Version is stated and no DraftChange is written, so the read is
+// the page's own — when it opens, after each token action and on a resync.
+func (p *Project) loadDeviceTokens(ctx app.Context) {
+	if p.content == nil {
+		p.deviceTokens = nil
+		return
+	}
+	uiutil.LoadOfProject(p.compoCtx, &p.deviceTokensReloader, p.projectContent,
+		func(c context.Context, pc *apiclient.ProjectClient) ([]apiv0.DeviceTokenMetadataResponse, error) {
+			return pc.ListDeviceTokens(c)
+		},
+		func(ctx app.Context, tokens []apiv0.DeviceTokenMetadataResponse) {
+			p.deviceTokens = tokens
+		}, p.loadDeviceTokens)
 }

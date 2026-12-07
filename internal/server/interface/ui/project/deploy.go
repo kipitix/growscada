@@ -612,6 +612,8 @@ func (p *Project) renderDeployBar() app.UI {
 			p.screen == screenTags, !busy, func(ctx app.Context) { p.toggleTags(ctx) }),
 		p.pageButton("imports", uiutil.IconImport(), p.importsButtonTitle(),
 			p.screen == screenImports, !busy, func(ctx app.Context) { p.toggleImports(ctx) }),
+		p.pageButton("devices", uiutil.IconDevices(), p.devicesButtonTitle(),
+			p.screen == screenDevices, !busy, func(ctx app.Context) { p.toggleDevices(ctx) }),
 	}
 	left = append(left, p.renderScenesSlot(busy)...)
 	right := []app.UI{
@@ -695,6 +697,10 @@ func (p *Project) panelBackTitle() string {
 			if p.importsScreen == importsDetails && p.importLibraryID != uuid.Nil {
 				return "Back to the libraries"
 			}
+		case screenDevices:
+			if p.devicesScreen == devicesDetails && (p.creatingDevice || p.selectedDeviceID != uuid.Nil) {
+				return "Back to the devices"
+			}
 		}
 	}
 	return "Back to the scenes"
@@ -708,6 +714,8 @@ func (p *Project) historyReturnName() string {
 		return "Imports"
 	case screenTags:
 		return "Tags"
+	case screenDevices:
+		return "Devices"
 	case screenDeployments:
 		return "Deployments"
 	}
@@ -745,6 +753,14 @@ func (p *Project) tagsButtonTitle() string {
 		return "Close the Tags page"
 	}
 	return "The Tags of the project"
+}
+
+// devicesButtonTitle is the Devices button's hover text (task 66_2).
+func (p *Project) devicesButtonTitle() string {
+	if p.screen == screenDevices {
+		return "Close the Devices page"
+	}
+	return "The Devices of the project"
 }
 
 // panelButton is one of the panel's actions: an icon button, its title the

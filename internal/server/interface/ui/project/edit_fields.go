@@ -153,3 +153,40 @@ func (p *Project) syncTagEditingFields() {
 func (p *Project) mergeTagEditingFields(old, current apiv0.TagResponse) {
 	p.tagEdit = mergeTagEditFields(p.tagEdit, tagEditFieldsOf(old), tagEditFieldsOf(current))
 }
+
+// ── Device (task 66_2) ───────────────────────────────────────────────────────
+
+// deviceEditFields is the Device card's text: the definition the person sees
+// and types. The protocol is read-only and stays out of it.
+type deviceEditFields struct {
+	name, comment string
+}
+
+func deviceEditFieldsOf(d apiv0.DeviceResponse) deviceEditFields {
+	return deviceEditFields{name: d.Name, comment: d.Comment}
+}
+
+func mergeDeviceEditFields(local, old, current deviceEditFields) deviceEditFields {
+	m := uiutil.MergeField[string]
+	return deviceEditFields{
+		name:    m(local.name, old.name, current.name),
+		comment: m(local.comment, old.comment, current.comment),
+	}
+}
+
+// syncDeviceEditingFields populates the Device card from the selected Device;
+// with none, empties it.
+func (p *Project) syncDeviceEditingFields() {
+	d, ok := p.findDevice(p.selectedDeviceID)
+	if !ok {
+		p.deviceEdit = deviceEditFields{}
+		return
+	}
+	p.deviceEdit = deviceEditFieldsOf(d)
+}
+
+// mergeDeviceEditingFields updates each Device property field that still
+// holds the old server value.
+func (p *Project) mergeDeviceEditingFields(old, current apiv0.DeviceResponse) {
+	p.deviceEdit = mergeDeviceEditFields(p.deviceEdit, deviceEditFieldsOf(old), deviceEditFieldsOf(current))
+}

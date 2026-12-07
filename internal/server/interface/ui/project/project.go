@@ -30,6 +30,7 @@ const (
 	screenSavedStates projectScreen = "saved-states"
 	screenImports     projectScreen = "imports"
 	screenTags        projectScreen = "tags"
+	screenDevices     projectScreen = "devices"
 	screenDeployments projectScreen = "deployments"
 )
 
@@ -265,6 +266,56 @@ type Project struct {
 	// deletingTagID is the Tag whose confirmation is open (uuid.Nil: none).
 	deletingTagID uuid.UUID
 
+	// ── Devices page state (task 66_2) ──────────────────────────────────────
+	// selectedDeviceID and creatingDevice live while the editor does, as the
+	// Tag's do; devicesScreen is the pane a phone shows — the list, or the
+	// card of the Device chosen. deviceVersions marks the Devices known to
+	// exist, so a list requested before a creation does not drop the new
+	// Device's selection (as tagVersions does for the Tags).
+	selectedDeviceID uuid.UUID
+	devicesScreen    string
+	creatingDevice   bool
+	deviceVersions   uiutil.Versions
+	// The form of a new Device: its name, its comment and its protocol (one
+	// choice so far); newDeviceNameError is the refusal under the name, and
+	// newDeviceError the one under the form.
+	newDeviceName      string
+	newDeviceComment   string
+	newDeviceProtocol  string
+	newDeviceNameError string
+	newDeviceError     string
+	// deviceEdit is the form of the selected Device's card — its name and its
+	// comment (the protocol is read-only) —, deviceEditError the refusal under
+	// the field that was being written, and editingDeviceID the row whose name
+	// is edited in place, as a Tag's row is.
+	deviceEdit        deviceEditFields
+	deviceEditError   string
+	editingDeviceID   uuid.UUID
+	editingDeviceName string
+	// deletingDeviceID is the Device whose confirmation is open (uuid.Nil:
+	// none); the window keeps the server's refusal of the deletion itself.
+	deletingDeviceID uuid.UUID
+	// deviceTokens is every Device Token of the project, the tokens of Devices
+	// the Draft no longer holds included; it is read when the page opens,
+	// after each token action and on a resync of the project's stream. The
+	// tokens are not content: no Version, no events, no DraftChange.
+	deviceTokens         []apiv0.DeviceTokenMetadataResponse
+	deviceTokensReloader uiutil.Reloader
+	// tokenSecret is the secret an Issue or a Rotate answered, shown once in
+	// its window and dropped when the window closes; it is never stored.
+	tokenSecret string
+	// configRows is the working copy of the selected Device's simulation
+	// configuration, parsed from the raw JSON (devices_config.go);
+	// configReadable is false when the config is one the form cannot
+	// represent, which is then shown read-only and never sent. configError is
+	// the server's refusal under the table, and addingConfigRow marks the
+	// empty row the "+" opened, whose tick sends the config.
+	configRows       []simConfigRow
+	configParsedFrom string
+	configReadable   bool
+	configError      string
+	addingConfigRow  bool
+
 	// ── The order of the Tags (task 102) ────────────────────────────────────
 	// tagOrder is the person's arrangement of the shown Project's Tags — the
 	// IDs they placed, first to last — and the Version its next write states.
@@ -444,6 +495,7 @@ const (
 	sceneIDKey    = "project:sceneID"
 	widgetIDKey   = "project:widgetID"
 	tagIDKey      = "project:tagID"
+	deviceIDKey   = "project:deviceID"
 	scenePanesKey = "project:scenePanes"
 )
 
@@ -453,6 +505,7 @@ func NewProject(client *apiclient.Client) *Project {
 		screen:        screenScenes,
 		sceneScreen:   sceneDetails,
 		tagsScreen:    tagsList,
+		devicesScreen: devicesList,
 		dragFromScene: -1,
 		dragFromTag:   -1,
 		simInputs:     make(map[uuid.UUID]map[string]string),
@@ -595,6 +648,19 @@ func (p *Project) SetProject(id uuid.UUID) {
 	p.draggingTag, p.dragFromTag = false, -1
 	p.loadTagOrder(ctx)
 	p.devices = nil
+	p.devicesScreen = devicesList
+	p.creatingDevice = false
+	p.deviceVersions.Forget()
+	p.newDeviceName, p.newDeviceComment, p.newDeviceProtocol = "", "", ""
+	p.newDeviceNameError, p.newDeviceError = "", ""
+	p.deviceEdit = deviceEditFields{}
+	p.deviceEditError = ""
+	p.editingDeviceID, p.editingDeviceName = uuid.Nil, ""
+	p.deletingDeviceID = uuid.Nil
+	p.deviceTokens = nil
+	p.tokenSecret = ""
+	p.configRows, p.configParsedFrom = nil, ""
+	p.configReadable, p.configError, p.addingConfigRow = false, "", false
 	p.widgetEdit = widgetEditFields{}
 	p.sceneEdit = sceneEditFields{}
 	p.editingSceneID, p.editingSceneName = uuid.Nil, ""
@@ -621,6 +687,7 @@ func (p *Project) restoreSelection(ctx app.Context) {
 		p.selectedWidgetIDs = []uuid.UUID{id}
 	}
 	p.selectedTagID = uiutil.LoadID(ctx, p.selectionKey(tagIDKey))
+	p.selectedDeviceID = uiutil.LoadID(ctx, p.selectionKey(deviceIDKey))
 }
 
 // ── Input simulation ──────────────────────────────────────────────────────────
@@ -669,6 +736,10 @@ func (p *Project) findTag(id uuid.UUID) (apiv0.TagResponse, bool) {
 	return p.tags.Find(id)
 }
 
+func (p *Project) findDevice(id uuid.UUID) (apiv0.DeviceResponse, bool) {
+	return uiutil.FindByID(p.devices, id, uiutil.DeviceID)
+}
+
 // ── Render ────────────────────────────────────────────────────────────────────
 
 func (p *Project) Render() app.UI {
@@ -697,6 +768,10 @@ func (p *Project) renderConfirm() app.UI {
 	case p.deletingTagID != uuid.Nil:
 		if t, ok := p.findTag(p.deletingTagID); ok {
 			p.setConfirmName(`Delete the tag "`+t.Name+`"?`, t.Name)
+		}
+	case p.deletingDeviceID != uuid.Nil:
+		if d, ok := p.findDevice(p.deletingDeviceID); ok {
+			p.setConfirmName(`Delete the device "`+d.Name+`"?`, d.Name)
 		}
 	case p.deletingSceneID != uuid.Nil:
 		if sc, ok := p.findScene(p.deletingSceneID); ok {
@@ -730,6 +805,8 @@ func (p *Project) renderScreen() app.UI {
 		return p.renderImportsPage()
 	case screenTags:
 		return p.renderTagsPage()
+	case screenDevices:
+		return p.renderDevicesPage()
 	case screenDeployments:
 		return p.renderDeploymentsPage()
 	}
@@ -777,6 +854,12 @@ func (p *Project) toggleTags(ctx app.Context) {
 	p.showScreen(ctx, screenTags)
 }
 
+// toggleDevices opens the Devices page, or returns to the scenes when it is
+// the screen shown (task 66_2).
+func (p *Project) toggleDevices(ctx app.Context) {
+	p.showScreen(ctx, screenDevices)
+}
+
 // showScreen switches the mode to one of its screens: pressing the button of
 // the screen shown returns to the scenes, and one screen at a time is shown —
 // an open saved states screen closes with its own way back (task 98).
@@ -789,6 +872,10 @@ func (p *Project) showScreen(ctx app.Context, screen projectScreen) {
 	case screenTags:
 		// The choices of a Tag's supplier (task 102).
 		p.loadDevices(ctx)
+	case screenDevices:
+		// The Devices of the page and the tokens of the project (task 66_2).
+		p.loadDevices(ctx)
+		p.loadDeviceTokens(ctx)
 	case screenImports:
 		// The chooser lists every Library of the server, with the person's
 		// order and what the Project imports (task 103).
@@ -866,6 +953,11 @@ func (p *Project) closePhonePane() bool {
 			p.backToImportsList()
 			return true
 		}
+	case screenDevices:
+		if p.devicesScreen == devicesDetails && (p.creatingDevice || p.selectedDeviceID != uuid.Nil) {
+			p.backToDeviceList()
+			return true
+		}
 	}
 	return false
 }
@@ -882,6 +974,8 @@ func (p *Project) ScreenShown() (string, string) {
 		return "Imports", "the scenes"
 	case screenTags:
 		return "Tags", "the scenes"
+	case screenDevices:
+		return "Devices", "the scenes"
 	case screenDeployments:
 		return "Deployments", "the scenes"
 	}
