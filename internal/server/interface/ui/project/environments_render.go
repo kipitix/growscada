@@ -310,7 +310,7 @@ func (p *Project) renderEnvironmentDevices() app.UI {
 						Style("color", "var(--text-muted)").
 						Text("Devices in this Environment"),
 					app.Div().Style("flex", "1"),
-					uiutil.IconButton(uiutil.IconPlus(), "ok", p.content != nil && len(free) > 0,
+					uiutil.IconButton(uiutil.IconPlus(), "ok", p.content != nil && p.environmentDevicesLoaded && len(free) > 0,
 						"Add a Device to this Environment", uiutil.ButtonPage,
 						func(ctx app.Context, _ app.Event) { p.startAddEnvironmentDevice(ctx) }).
 						Attr("data-environment-device-add", "1"),
@@ -596,11 +596,6 @@ func (p *Project) renderEnvironmentCreateError() app.UI {
 // 0027), with the rule a refusal states and how many pairs the Environment
 // holds.
 func (p *Project) renderEnvironmentDanger() app.UI {
-	explanation := "An Environment that holds Devices is not deleted: remove its pairs first."
-	if p.environmentDevicesLoaded {
-		explanation = "This Environment holds " + strconv.Itoa(len(p.environmentDevices)) + " " +
-			plurals(len(p.environmentDevices), "device", "devices") + ". " + explanation
-	}
 	return app.Div().
 		Attr("data-environment-danger", "1").
 		Body(
@@ -615,7 +610,7 @@ func (p *Project) renderEnvironmentDanger() app.UI {
 					app.Div().
 						Attr("data-environment-pair-count", "1").
 						Style("margin-top", "2px").
-						Text(explanation),
+						Text(p.environmentDeleteExplanation()),
 				),
 			uiutil.DeleteIconButton("Delete the Environment", p.content != nil,
 				func(ctx app.Context, _ app.Event) {

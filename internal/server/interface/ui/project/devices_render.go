@@ -363,7 +363,6 @@ func (p *Project) renderDeviceCommentField(selected apiv0.DeviceResponse) app.UI
 }
 
 // renderDevicePropRow is a read-only line of the card.
-
 func (p *Project) renderDevicePropRow(label, value string) app.UI {
 	return app.Div().
 		Attr("data-device-protocol", "1").

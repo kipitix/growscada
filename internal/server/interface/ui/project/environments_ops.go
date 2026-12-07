@@ -241,9 +241,11 @@ func (p *Project) cancelPairParams(ctx app.Context) {
 }
 
 // startAddEnvironmentDevice opens the row that adds a pair: the Device chosen
-// is the first one the Environment does not hold yet.
+// is the first one the Environment does not hold yet. The pairs must have
+// answered first: until they do, every Device looks free, and adding one the
+// Environment holds already would overwrite its parameters (task 66_3).
 func (p *Project) startAddEnvironmentDevice(ctx app.Context) {
-	if p.addingEnvironmentDevice || p.selectedEnvironmentID == uuid.Nil {
+	if p.addingEnvironmentDevice || p.selectedEnvironmentID == uuid.Nil || !p.environmentDevicesLoaded {
 		return
 	}
 	p.addingEnvironmentDevice = true
@@ -353,18 +355,13 @@ func (p *Project) startDeleteEnvironment(ctx app.Context) {
 	if p.creatingEnvironment || !ok {
 		return
 	}
-	message := "An Environment that holds Devices is not deleted: remove its pairs first."
-	if p.environmentDevicesLoaded {
-		message = "This Environment holds " + strconv.Itoa(len(p.environmentDevices)) + " " +
-			plurals(len(p.environmentDevices), "device", "devices") + ". " + message
-	}
 	p.deletingEnvironmentID = environment.ID
 	p.confirm = uiutil.Confirm{
 		Open:      true,
 		Danger:    true,
 		Label:     "Delete",
 		Title:     `Delete the environment "` + environment.Name + `"?`,
-		Message:   message,
+		Message:   p.environmentDeleteExplanation(),
 		Name:      environment.Name,
 		OnInput:   func(_ app.Context, value string) { p.confirm.Value = value },
 		OnConfirm: p.commitDeleteEnvironment,
@@ -398,6 +395,18 @@ func (p *Project) commitDeleteEnvironment(ctx app.Context) {
 		return
 	}
 	p.deleteEnvironment(ctx, environment.ID)
+}
+
+// environmentDeleteExplanation is what the danger block and the confirmation
+// say about the pairs: how many the Environment holds, once its pair list has
+// answered, and the rule the server refuses by (task 66_3).
+func (p *Project) environmentDeleteExplanation() string {
+	rule := "An Environment that holds Devices is not deleted: remove its pairs first."
+	if !p.environmentDevicesLoaded {
+		return rule
+	}
+	return "This Environment holds " + strconv.Itoa(len(p.environmentDevices)) + " " +
+		plurals(len(p.environmentDevices), "device", "devices") + ". " + rule
 }
 
 // deleteEnvironment sends the deletion at the Draft's Version. After it the

@@ -358,6 +358,58 @@ func TestEnvironmentsPage_AddsPair(t *testing.T) {
 	}
 }
 
+// TestEnvironmentsPage_WaitsForThePairs: before the pair list answers every
+// Device looks free, so no row opens — adding a Device the Environment holds
+// would overwrite its parameters (task 66_3).
+func TestEnvironmentsPage_WaitsForThePairs(t *testing.T) {
+	url, api := newServer(t)
+	environmentID := createEnvironment(t, api, "bench", "")
+	sim := createDevice(t, api, "sim")
+	addPair(t, api, environmentID, sim, `{"address":"127.0.0.1:1502"}`)
+
+	f := mount(t, url, api)
+	f.run()
+	f.p.loadEnvironments(f.p.compoCtx)
+	f.p.loadDevices(f.p.compoCtx)
+	f.run()
+	f.p.selectedEnvironmentID = environmentID
+	f.p.environmentsScreen = environmentsDetails
+
+	f.p.startAddEnvironmentDevice(f.p.compoCtx)
+	f.run()
+	if f.p.addingEnvironmentDevice {
+		t.Fatal("the row opened before the pairs answered")
+	}
+	html := app.HTMLString(f.p.renderEnvironmentsPage())
+	start := strings.Index(html, "data-environment-device-add")
+	if start < 0 {
+		t.Fatalf("the \"+\" is gone: %s", html)
+	}
+	from := start - 80
+	if from < 0 {
+		from = 0
+	}
+	button := html[from:]
+	if len(button) > 700 {
+		button = button[:700]
+	}
+	if !strings.Contains(button, "disabled") {
+		t.Errorf("the \"+\" is enabled while the pairs are unknown: %s", button)
+	}
+
+	// The pair list answers: the Environment holds sim, so no row opens and
+	// the parameters it had are untouched.
+	f.p.loadEnvironmentDevices(f.p.compoCtx)
+	f.run()
+	if !f.p.environmentDevicesLoaded || len(f.p.freeDevices()) != 0 {
+		t.Fatalf("the pairs: loaded %v, free %+v", f.p.environmentDevicesLoaded, f.p.freeDevices())
+	}
+	pairs, err := api.ListEnvironmentDevices(context.Background(), environmentID)
+	if err != nil || len(pairs) != 1 || string(pairs[0].Params) != `{"address":"127.0.0.1:1502"}` {
+		t.Errorf("the pair changed: %+v, %v", pairs, err)
+	}
+}
+
 // TestEnvironmentsPage_PairParams: the parameters are JSON read until the
 // pencil, the blur sends the text as it was typed, and a 400 is shown under the
 // field with the text kept; Esc and the cross return the server's text
@@ -548,6 +600,37 @@ func TestEnvironmentsPage_DeleteNamesThePairs(t *testing.T) {
 	}
 	if _, err := api.GetEnvironment(context.Background(), environmentID); err == nil {
 		t.Error("the Environment outlived its deletion")
+	}
+}
+
+// TestEnvironmentsPage_DeleteCountFollowsThePairs: the window names how many
+// pairs the Environment holds even when they answered after it opened
+// (task 66_3).
+func TestEnvironmentsPage_DeleteCountFollowsThePairs(t *testing.T) {
+	url, api := newServer(t)
+	environmentID := createEnvironment(t, api, "victim", "")
+	deviceID := createDevice(t, api, "sim")
+	addPair(t, api, environmentID, deviceID, `{}`)
+
+	f := mount(t, url, api)
+	f.run()
+	f.p.loadEnvironments(f.p.compoCtx)
+	f.p.loadDevices(f.p.compoCtx)
+	f.run()
+	f.p.selectedEnvironmentID = environmentID
+	f.p.environmentsScreen = environmentsDetails
+
+	// The window opens before the pair list answered: the rule alone.
+	f.p.startDeleteEnvironment(f.p.compoCtx)
+	f.run()
+	if !f.p.confirm.Open || strings.Contains(f.p.confirm.Message, "This Environment holds") {
+		t.Fatalf("the window before the pairs: open %v, message %q", f.p.confirm.Open, f.p.confirm.Message)
+	}
+	f.p.loadEnvironmentDevices(f.p.compoCtx)
+	f.run()
+	html := app.HTMLString(f.p.renderConfirm())
+	if !strings.Contains(html, "holds 1 device") {
+		t.Errorf("the window does not name the pair once it answers: %s", html)
 	}
 }
 

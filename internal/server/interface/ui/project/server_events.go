@@ -28,10 +28,12 @@ func (p *Project) handleServerEvents(ctx app.Context) {
 		p.tags = eventlog.ApplyToTags(p.tags, ev)
 		if ev.Type == eventlog.EventResync || ev.Type == eventlog.EventProjectResync {
 			// Events were lost: the server may have gone back — the stack with
-			// it, and the Tags it knew to exist are not to be trusted either.
+			// it, and the Tags and Environments it knew to exist are not to be
+			// trusted either.
 			p.draftVersions.Forget()
 			p.tagVersions.Forget()
 			p.deviceVersions.Forget()
+			p.environmentVersions.Forget()
 			p.loadDraftState(ctx)
 			p.loadDraftChanges(ctx)
 			// The tokens have no events of their own: a resync is when the

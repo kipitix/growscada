@@ -841,6 +841,9 @@ func (p *Project) renderConfirm() app.UI {
 	case p.deletingEnvironmentID != uuid.Nil:
 		if e, ok := p.findEnvironment(p.deletingEnvironmentID); ok {
 			p.setConfirmName(`Delete the environment "`+e.Name+`"?`, e.Name)
+			// The pairs may answer after the window opened: the count it names
+			// follows them (task 66_3).
+			p.confirm.Message = p.environmentDeleteExplanation()
 		}
 	case p.deletingSceneID != uuid.Nil:
 		if sc, ok := p.findScene(p.deletingSceneID); ok {
