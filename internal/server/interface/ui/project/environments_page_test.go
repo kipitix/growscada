@@ -422,6 +422,19 @@ func TestEnvironmentsPage_PairParams(t *testing.T) {
 		t.Errorf("the refusal is drawn %d times, want the edited pair alone: %s", got, html)
 	}
 
+	// Text that is not JSON at all reaches the server too: the server refuses
+	// it, not the client's encoder (task 66_3).
+	f.p.pairParamsText = `{"address":`
+	f.p.commitPairParams(f.p.compoCtx)
+	f.run()
+	f.noToasts()
+	if f.p.pairParamsError == "" || strings.Contains(f.p.pairParamsError, "cannot encode") {
+		t.Errorf("the malformed text: %q, want the server's refusal", f.p.pairParamsError)
+	}
+	if f.p.pairEditDeviceID != deviceID || f.p.pairParamsText != `{"address":` {
+		t.Errorf("the malformed text lost: pair %v, text %q", f.p.pairEditDeviceID, f.p.pairParamsText)
+	}
+
 	// The corrected text goes through.
 	f.p.pairParamsText = `{"address":"127.0.0.1:1504"}`
 	f.p.commitPairParams(f.p.compoCtx)

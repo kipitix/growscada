@@ -730,6 +730,48 @@ func TestEnvironments_RoundTrip(t *testing.T) {
 	}
 }
 
+// TestPutEnvironmentDeviceParams_SendsTheTextVerbatim: the parameters of a
+// pair go to the server exactly as they were typed, an invalid JSON text
+// included — the server is the only validator and answers its 400 — rather
+// than failing in this client's encoder (task 66_3).
+func TestPutEnvironmentDeviceParams_SendsTheTextVerbatim(t *testing.T) {
+	environmentID := uuid.MustParse("e1000000-0000-4000-8000-000000000001")
+	deviceID := uuid.MustParse("e0000000-0000-4000-8000-000000000001")
+	pairJSON := `{"environment_id":"` + environmentID.String() + `","device_id":"` + deviceID.String() + `","params":{"address":"127.0.0.1:1502"},"version":4}`
+	var seen []recordedRequest
+	srv := recordServer(t, &seen, func(w http.ResponseWriter, r *http.Request) {
+		if last := seen[len(seen)-1]; !json.Valid([]byte(last.body)) {
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write([]byte(`{"title":"Bad Request","status":400,"detail":"unexpected end of JSON input"}`))
+			return
+		}
+		w.Write([]byte(pairJSON))
+	})
+	defer srv.Close()
+	client := apiclient.New(srv.URL, srv.Client())
+	ctx := context.Background()
+	project := client.Project(testProject)
+
+	if _, err := project.PutEnvironmentDeviceParams(ctx, environmentID, deviceID,
+		[]byte(`{"address":"10.0.0.1:1502"}`), 11); err != nil {
+		t.Fatalf("PutEnvironmentDeviceParams: %v", err)
+	}
+	if _, err := project.PutEnvironmentDeviceParams(ctx, environmentID, deviceID,
+		[]byte(`{"address":`), 12); !strings.Contains(err.Error(), "unexpected end of JSON input") {
+		t.Fatalf("an invalid text: %v, want the server's 400", err)
+	}
+
+	pairPath := "/api/v0/projects/" + testProject.String() + "/environments/" +
+		environmentID.String() + "/devices/" + deviceID.String()
+	want := []recordedRequest{
+		{http.MethodPut, pairPath, `{"params":{"address":"10.0.0.1:1502"},"version":11}`},
+		{http.MethodPut, pairPath, `{"params":{"address":,"version":12}`},
+	}
+	if !reflect.DeepEqual(seen, want) {
+		t.Errorf("the client sent %+v, want %+v", seen, want)
+	}
+}
+
 // TestDeviceTokens_RoundTrip: the tokens of a project and of its Devices —
 // reads of the metadata and the three token commands, none of them stating a
 // Version: a token is not content (task 66_1, ADR 0004).

@@ -888,6 +888,29 @@ func (p *ProjectClient) PutEnvironmentDevice(ctx context.Context, environmentID,
 	return resp, err
 }
 
+// PutEnvironmentDeviceParams sets the connection parameters of an existing
+// pair from the text as it was typed: params goes in the body verbatim, so a
+// text that is not a JSON object is the server's refusal (400) rather than an
+// error of this client's encoder — the server is the only validator of the
+// pair's parameters (task 66_3). The body is
+// {"params":<params>,"version":<version>}, the Version of the Draft the client
+// saw; 201 is taken too, for a pair that had to be added again.
+func (p *ProjectClient) PutEnvironmentDeviceParams(ctx context.Context, environmentID, deviceID uuid.UUID, params []byte, version int) (apiv0.EnvironmentDeviceResponse, error) {
+	var resp apiv0.EnvironmentDeviceResponse
+	version, err := p.draftVersionOf(ctx, version)
+	if err != nil {
+		return resp, err
+	}
+	body := make([]byte, 0, len(params)+32)
+	body = append(body, `{"params":`...)
+	body = append(body, params...)
+	body = append(body, `,"version":`...)
+	body = strconv.AppendInt(body, int64(version), 10)
+	body = append(body, '}')
+	err = p.doBytes(ctx, http.MethodPut, environmentDevicePath(environmentID, deviceID), body, &resp, http.StatusOK, http.StatusCreated)
+	return resp, err
+}
+
 // DeleteEnvironmentDevice removes the pair (Environment, Device), stating the
 // Version of the Draft the client saw, and returns its last state.
 func (p *ProjectClient) DeleteEnvironmentDevice(ctx context.Context, environmentID, deviceID uuid.UUID, version int) (apiv0.EnvironmentDeviceResponse, error) {
@@ -1379,7 +1402,7 @@ func (p *ProjectClient) downloadProjectFile(ctx context.Context, path string) (P
 func (p *ProjectClient) OpenProjectFile(ctx context.Context, version int, document []byte) (apiv0.DraftStateResponse, error) {
 	var resp apiv0.DraftStateResponse
 	err := p.doBytes(ctx, http.MethodPost,
-		"/projectfile?"+apiv0.VersionQuery+"="+strconv.Itoa(version), document, http.StatusOK, &resp)
+		"/projectfile?"+apiv0.VersionQuery+"="+strconv.Itoa(version), document, &resp, http.StatusOK)
 	return resp, err
 }
 
@@ -1388,12 +1411,12 @@ func (p *ProjectClient) OpenProjectFile(ctx context.Context, version int, docume
 // running Deployment's.
 func (p *ProjectClient) DeployProjectFile(ctx context.Context, document []byte) (apiv0.DeployResponse, error) {
 	var resp apiv0.DeployResponse
-	err := p.doBytes(ctx, http.MethodPost, "/projectfile/deploy", document, http.StatusCreated, &resp)
+	err := p.doBytes(ctx, http.MethodPost, "/projectfile/deploy", document, &resp, http.StatusCreated)
 	return resp, err
 }
 
-func (p *ProjectClient) doBytes(ctx context.Context, method, path string, body []byte, wantStatus int, out any) error {
-	data, _, err := p.c.doBytes(ctx, method, p.prefix+path, body, wantStatus)
+func (p *ProjectClient) doBytes(ctx context.Context, method, path string, body []byte, out any, wantStatuses ...int) error {
+	data, _, err := p.c.doBytes(ctx, method, p.prefix+path, body, wantStatuses...)
 	if err != nil {
 		return err
 	}
@@ -1530,13 +1553,14 @@ func (c *Client) doOneOf(ctx context.Context, method, path string, body any, out
 // it came — and returns the successful response's body and headers. It is the
 // download side of a ProjectFile (ADR 0018); an error is a *StatusError with
 // the Problem Details, its file_issues included.
-func (c *Client) doBytes(ctx context.Context, method, path string, body []byte, wantStatus int) ([]byte, http.Header, error) {
+func (c *Client) doBytes(ctx context.Context, method, path string, body []byte, wantStatuses ...int) ([]byte, http.Header, error) {
 	var reader io.Reader
 	if body != nil {
 		reader = bytes.NewReader(body)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+apiv0.PathPrefix+path, reader)
 	if err != nil {
+		// %v, not %w: the *url.Error inside would read as a network failure.
 		return nil, nil, fmt.Errorf("%s %s: cannot build request: %v", method, path, err)
 	}
 	if body != nil {
@@ -1551,7 +1575,7 @@ func (c *Client) doBytes(ctx context.Context, method, path string, body []byte, 
 	}
 	defer drainAndClose(resp.Body)
 	c.reportServerVersion(resp)
-	if resp.StatusCode != wantStatus {
+	if !slices.Contains(wantStatuses, resp.StatusCode) {
 		return nil, nil, newStatusError(req, resp)
 	}
 	data, err := io.ReadAll(resp.Body)

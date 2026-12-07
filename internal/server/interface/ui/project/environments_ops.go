@@ -199,14 +199,14 @@ func (p *Project) commitPairParams(ctx app.Context) {
 		ctx.Update()
 		return
 	}
-	req := apiv0.UpdateEnvironmentDeviceRequest{
-		Params:  apiv0.JSONObject(p.pairParamsText),
-		Version: p.draftVersion(),
-	}
 	environmentID := p.selectedEnvironmentID
+	params := []byte(p.pairParamsText)
+	version := p.draftVersion()
 	mark := p.markDraft()
 	callContent(p, func(c context.Context, content *apiclient.ProjectClient) (apiv0.EnvironmentDeviceResponse, error) {
-		return content.PutEnvironmentDevice(c, environmentID, deviceID, req)
+		// The text goes as it was typed: the server refuses a value that is
+		// not a JSON object with a 400 (task 66_3).
+		return content.PutEnvironmentDeviceParams(c, environmentID, deviceID, params, version)
 	}, func(ctx app.Context, updated apiv0.EnvironmentDeviceResponse) {
 		p.observeDraftVersion(mark, updated.Version)
 		p.pairEditDeviceID, p.pairParamsError = uuid.Nil, ""
