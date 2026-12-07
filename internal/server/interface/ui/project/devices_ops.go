@@ -260,36 +260,48 @@ func (p *Project) configKindChosen(ctx app.Context, index int, kind string) {
 
 // commitConfigField sends the config when a field of an existing row changed;
 // the row the "+" opened waits for its tick, and a blur that changed nothing
-// sends nothing.
+// sends nothing. A write of an existing row states the existing rows alone:
+// the row still being typed neither blocks the change nor goes without its
+// tick.
 func (p *Project) commitConfigField(ctx app.Context, index int) {
 	ctx = p.compoCtx
 	if p.addingConfigRow && index == len(p.configRows)-1 {
 		return
 	}
-	if !p.configChanged() {
+	rows := p.configRowsToWrite()
+	if !p.configChanged(rows) {
 		return
 	}
-	p.saveDeviceConfig(ctx)
+	p.saveDeviceConfig(ctx, rows, false)
 }
 
 // commitConfigRow is the tick of the row the "+" opened: it sends the whole
-// config.
+// config, the new row included.
 func (p *Project) commitConfigRow(ctx app.Context) {
 	if !p.addingConfigRow {
 		return
 	}
-	p.saveDeviceConfig(ctx)
+	p.saveDeviceConfig(ctx, p.configRows, true)
 }
 
-// configChanged reports whether the working copy differs from the config the
-// selected Device carries.
-func (p *Project) configChanged() bool {
+// configRowsToWrite is the configuration a write states: every row of the
+// table, without the row the "+" opened, which leaves with its own tick alone.
+func (p *Project) configRowsToWrite() []simConfigRow {
+	if p.addingConfigRow && len(p.configRows) > 0 {
+		return p.configRows[:len(p.configRows)-1]
+	}
+	return p.configRows
+}
+
+// configChanged reports whether rows differ from the config the selected Device
+// carries.
+func (p *Project) configChanged(rows []simConfigRow) bool {
 	selected, ok := p.findDevice(p.selectedDeviceID)
 	if !ok {
 		return false
 	}
 	serverRows, readable := parseSimConfig(selected.Config)
-	return !readable || !simConfigRowsEqual(serverRows, p.configRows)
+	return !readable || !simConfigRowsEqual(serverRows, rows)
 }
 
 // startRemoveConfigRow asks before a row leaves the configuration: the
@@ -314,7 +326,7 @@ func (p *Project) startRemoveConfigRow(ctx app.Context, index int) {
 }
 
 // commitRemoveConfigRow sends the config without the row the confirmation
-// named.
+// named; the row the "+" opened, if any, stays for its own tick.
 func (p *Project) commitRemoveConfigRow(ctx app.Context, index int) {
 	p.confirm = uiutil.Confirm{}
 	if index < 0 || index >= len(p.configRows) {
@@ -322,13 +334,15 @@ func (p *Project) commitRemoveConfigRow(ctx app.Context, index int) {
 		return
 	}
 	p.configRows = append(p.configRows[:index], p.configRows[index+1:]...)
-	p.saveDeviceConfig(ctx)
+	p.saveDeviceConfig(ctx, p.configRowsToWrite(), false)
 }
 
-// saveDeviceConfig sends the whole configuration — one PUT with the Version
-// of the Draft, so one DraftChange. The refusal of the server, the only
-// validator, lands under the table, the text kept.
-func (p *Project) saveDeviceConfig(ctx app.Context) {
+// saveDeviceConfig sends rows as the whole configuration — one PUT with the
+// Version of the Draft, so one DraftChange. sendsPendingRow says whether the
+// row the "+" opened goes with them: its own tick does, and closes it. The
+// refusal of the server, the only validator, lands under the table, the text
+// kept.
+func (p *Project) saveDeviceConfig(ctx app.Context, rows []simConfigRow, sendsPendingRow bool) {
 	ctx = p.compoCtx
 	selected, ok := p.findDevice(p.selectedDeviceID)
 	if !ok {
@@ -338,7 +352,7 @@ func (p *Project) saveDeviceConfig(ctx app.Context) {
 		Name:     selected.Name,
 		Comment:  selected.Comment,
 		Protocol: selected.Protocol,
-		Config:   encodeSimConfig(p.configRows),
+		Config:   encodeSimConfig(rows),
 		Version:  p.draftVersion(),
 	}
 	mark := p.markDraft()
@@ -347,7 +361,9 @@ func (p *Project) saveDeviceConfig(ctx app.Context) {
 	}, func(ctx app.Context, updated apiv0.UpdateDeviceResponse) {
 		p.observeDraftVersion(mark, updated.Version)
 		p.configError = ""
-		p.addingConfigRow = false
+		if sendsPendingRow {
+			p.addingConfigRow = false
+		}
 		p.loadDevices(ctx)
 		p.loadDraftState(ctx)
 	}, p.rejectedDeviceConfig)

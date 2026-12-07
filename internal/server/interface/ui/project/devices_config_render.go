@@ -204,8 +204,9 @@ func (p *Project) renderConfigRow(selected apiv0.DeviceResponse, index int) app.
 }
 
 // renderConfigTagSelect is the choice of the Tag the row names: every Tag of
-// the project, its type and its supplier in the caption. The form never
-// changes the supplier.
+// the project, its type and its supplier in the caption. A row that names none
+// — the one the "+" opened — shows an empty choice, not the first Tag the
+// browser would pick without one. The form never changes the supplier.
 func (p *Project) renderConfigTagSelect(selected apiv0.DeviceResponse, index int, row simConfigRow, scope string) app.UI {
 	options := []app.UI{}
 	known := false
@@ -218,9 +219,12 @@ func (p *Project) renderConfigTagSelect(selected apiv0.DeviceResponse, index int
 		}
 		options = append(options, opt)
 	}
-	// A Tag the project no longer holds stays named by the row rather than
-	// silently dropped.
-	if row.tag != "" && !known {
+	switch {
+	case row.tag == "":
+		options = append([]app.UI{app.Option().Value("").Selected(true).Text("Choose a Tag")}, options...)
+	case !known:
+		// A Tag the project no longer holds stays named by the row rather than
+		// silently dropped.
 		options = append([]app.UI{app.Option().Value("").Selected(true).Text(row.tag)}, options...)
 	}
 	return app.Select().

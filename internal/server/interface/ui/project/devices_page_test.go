@@ -10,6 +10,7 @@ import (
 
 	apiv0 "github.com/kipitix/growscada/contract/api/v0"
 	"github.com/kipitix/growscada/internal/server/interface/ui/eventlog"
+	"github.com/kipitix/growscada/internal/server/interface/ui/tagstate"
 )
 
 // createDevice arranges a Device of the simulation protocol through the API,
@@ -381,6 +382,85 @@ func TestDevicesPage_ConfigRemoveRow(t *testing.T) {
 	config := string(stored.Config)
 	if strings.Contains(config, "speed") || !strings.Contains(config, "flow") {
 		t.Errorf("the stored config: %s, want the flow row alone", config)
+	}
+}
+
+// TestDevicesPage_ConfigOpenRowIsNotSent: a write of an existing row while the
+// "+" row is still being typed sends the existing rows alone — the unfinished
+// row neither blocks the change with a refusal nor goes without its tick — and
+// the open row stays open (task 66_2).
+func TestDevicesPage_ConfigOpenRowIsNotSent(t *testing.T) {
+	url, api := newServer(t)
+	createTag(t, api, "speed", "integer")
+	deviceID := createDevice(t, api, "sim")
+	ctx := context.Background()
+	device, err := api.GetDevice(ctx, deviceID)
+	if err != nil {
+		t.Fatalf("get the device: %v", err)
+	}
+	if _, err := api.UpdateDevice(ctx, deviceID, apiv0.UpdateDeviceRequest{
+		Name: "sim", Protocol: "simulation", Version: device.Version,
+		Config: apiv0.JSONObject(`{"tags": [
+			{"tag": "speed", "pattern": {"kind": "constant", "value": 1}}
+		]}`),
+	}); err != nil {
+		t.Fatalf("configure the device: %v", err)
+	}
+
+	f := mount(t, url, api)
+	f.run()
+	f.p.loadTags(f.p.compoCtx)
+	f.p.loadDevices(f.p.compoCtx)
+	f.run()
+	f.p.selectDevice(f.p.compoCtx, deviceID)
+	f.run()
+
+	f.p.startAddConfigRow(f.p.compoCtx)
+	if len(f.p.configRows) != 2 {
+		t.Fatalf("the table holds %d rows, want the configured one and the open one", len(f.p.configRows))
+	}
+	f.p.configRows[0].fields["value"] = "2"
+	f.p.commitConfigField(f.p.compoCtx, 0)
+	f.run()
+	f.noToasts()
+	if f.p.configError != "" {
+		t.Fatalf("the change of an existing row was refused: %s", f.p.configError)
+	}
+
+	stored, err := api.GetDevice(ctx, deviceID)
+	if err != nil {
+		t.Fatalf("get the stored device: %v", err)
+	}
+	config := string(stored.Config)
+	if !strings.Contains(config, `"value":2`) {
+		t.Errorf("the change did not reach the server: %s", config)
+	}
+	if strings.Count(config, `"tag"`) != 1 {
+		t.Errorf("the open row went with the change: %s", config)
+	}
+	if !f.p.addingConfigRow || len(f.p.configRows) != 2 {
+		t.Errorf("the open row did not stay: adding %v, %d rows", f.p.addingConfigRow, len(f.p.configRows))
+	}
+}
+
+// TestDevicesPage_ConfigRowAsksForTheTag: a row the "+" opened names no Tag
+// yet, and its choice says so instead of showing the first Tag of the project
+// as if it were chosen (task 66_2).
+func TestDevicesPage_ConfigRowAsksForTheTag(t *testing.T) {
+	p := &Project{}
+	p.tags = p.tags.Merge(tagstate.Mark(0), []apiv0.TagResponse{
+		{ID: uuid.New(), Name: "alpha", Type: "integer"},
+	})
+	p.configRows = []simConfigRow{{kind: "constant", fields: map[string]string{}}}
+	p.addingConfigRow = true
+
+	html := app.HTMLString(p.renderConfigRow(apiv0.DeviceResponse{ID: uuid.New(), Protocol: "simulation"}, 0))
+	empty, first := strings.Index(html, "Choose a Tag"), strings.Index(html, "alpha")
+	if empty < 0 {
+		t.Fatalf("the empty row does not ask for its Tag: %s", html)
+	}
+	if first >= 0 && empty > first {
+		t.Errorf("the empty choice stands after the project's first Tag: %s", html)
 	}
 }
 
