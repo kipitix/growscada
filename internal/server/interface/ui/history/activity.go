@@ -364,6 +364,11 @@ func (h *History) activityOverlays(sceneID uuid.UUID) (map[uuid.UUID]livescene.H
 // filteredActivities narrows the loaded Activity window by the activity
 // filters and the text (matched against the row's summary).
 func (h *History) filteredActivities(view player.View) []recordv0.Activity {
+	// A Journal entry type cannot match an Activity row: narrowing the feed to
+	// Deployments or Tag states shows Journal entries alone.
+	if h.journalFilterKind != "" {
+		return []recordv0.Activity{}
+	}
 	text := strings.ToLower(strings.TrimSpace(h.journalFilterText))
 	author := strings.ToLower(strings.TrimSpace(h.activityFilterAuthor))
 	out := make([]recordv0.Activity, 0, len(h.activities))

@@ -290,6 +290,11 @@ func (h *History) journalFilterTitle() string {
 // entries in their order. The text is matched against the row's own summary,
 // so what a person reads is what the filter looks at.
 func (h *History) filteredJournalEntries(view player.View) []recordv0.Entry {
+	// Activity-only filters (action, author, Scene) cannot match a Journal
+	// entry: a combined feed narrowed by one shows Activity rows alone.
+	if h.activityFilterActive() {
+		return nil
+	}
 	if !h.journalFilterActive() {
 		return h.entries
 	}

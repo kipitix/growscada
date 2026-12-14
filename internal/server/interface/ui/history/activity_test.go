@@ -95,16 +95,33 @@ func TestHistory_ActivityFiltersAndFeedRows(t *testing.T) {
 	if len(filtered) != 1 || filtered[0].Actor != "Bob" {
 		t.Errorf("action filter: %+v", filtered)
 	}
+	if entries := h.filteredJournalEntries(player.View{}); len(entries) != 0 {
+		t.Errorf("action filter kept journal entries: %+v", entries)
+	}
 	h.feedFilterAction = ""
+	h.journalFilterKind = recordv0.EntryTypeDeployment
+	if got := h.filteredActivities(player.View{}); len(got) != 0 {
+		t.Errorf("journal kind filter kept activities: %+v", got)
+	}
+	if entries := h.filteredJournalEntries(player.View{}); len(entries) != 1 {
+		t.Errorf("journal kind filter kept %d entries, want 1", len(entries))
+	}
+	h.journalFilterKind = ""
 	h.activityFilterAuthor = "ada"
 	filtered = h.filteredActivities(player.View{})
 	if len(filtered) != 1 || filtered[0].Actor != "Ada" {
 		t.Errorf("author filter: %+v", filtered)
 	}
+	if entries := h.filteredJournalEntries(player.View{}); len(entries) != 0 {
+		t.Errorf("author filter kept journal entries: %+v", entries)
+	}
 	h.activityFilterAuthor = ""
 	h.activityFilterScene = uuid.New()
 	if got := h.filteredActivities(player.View{}); len(got) != 0 {
 		t.Errorf("scene filter kept %+v", got)
+	}
+	if entries := h.filteredJournalEntries(player.View{}); len(entries) != 0 {
+		t.Errorf("scene filter kept journal entries: %+v", entries)
 	}
 	h.activityFilterScene = uuid.Nil
 	h.feedMode = "actions"
