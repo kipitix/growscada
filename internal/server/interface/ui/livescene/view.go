@@ -218,49 +218,25 @@ func renderHighlight(highlight Highlight) app.UI {
 		layer = layer.Style("border", "1px solid "+uiutil.AuthorColor(authors[0].Name)).
 			Attr("data-presence-hover", uiutil.PresenceSummary(authors))
 	}
-	layer = layer.Body(renderPresenceLabels(authors))
+	layer = layer.Body(renderPresenceLabels(authors)...)
 	return layer
 }
 
-// renderPresenceLabels stacks up to three author labels in the top-left
-// corner of the object and adds "+N" when more authors are on it.
-func renderPresenceLabels(authors []uiutil.PresenceAuthor) app.UI {
+// renderPresenceLabels stacks the author labels in the top-left corner of the
+// object: on a wide screen up to three names plus "+N", and on a phone a
+// counter whose details open the names on tap.
+func renderPresenceLabels(authors []uiutil.PresenceAuthor) []app.UI {
 	shown := authors
 	extra := 0
 	if len(shown) > 3 {
 		extra = len(shown) - 3
 		shown = shown[:3]
 	}
-	chips := make([]app.UI, 0, len(shown)+1)
-	for _, author := range shown {
-		label := author.Name
-		if author.Count > 1 {
-			label = fmt.Sprintf("%s ×%d", author.Name, author.Count)
-		}
-		chips = append(chips, app.Span().
-			Style("display", "inline-block").
-			Style("padding", "1px 5px").
-			Style("margin", "2px").
-			Style("border-radius", "3px").
-			Style("font-size", "10px").
-			Style("line-height", "14px").
-			Style("color", "#fff").
-			Style("background", uiutil.AuthorColor(author.Name)).
-			Text(label))
-	}
+	chips := presenceChips(shown)
 	if extra > 0 {
-		chips = append(chips, app.Span().
-			Style("display", "inline-block").
-			Style("padding", "1px 5px").
-			Style("margin", "2px").
-			Style("border-radius", "3px").
-			Style("font-size", "10px").
-			Style("line-height", "14px").
-			Style("color", "#fff").
-			Style("background", "rgba(0,0,0,0.65)").
-			Text(fmt.Sprintf("+%d", extra)))
+		chips = append(chips, presenceChip(fmt.Sprintf("+%d", extra), "rgba(0,0,0,0.65)"))
 	}
-	return app.Div().
+	desktop := app.Div().
 		Attr("data-presence-labels", "true").
 		Style("position", "absolute").
 		Style("top", "0").
@@ -269,6 +245,60 @@ func renderPresenceLabels(authors []uiutil.PresenceAuthor) app.UI {
 		Style("display", "flex").
 		Style("flex-wrap", "wrap").
 		Body(chips...)
+	count := uiutil.PresenceCount(authors)
+	compact := app.Details().
+		Attr("data-presence-labels-compact", "true").
+		Attr("data-presence-count", fmt.Sprint(count)).
+		Style("display", "none").
+		Style("position", "absolute").
+		Style("top", "0").
+		Style("left", "0").
+		Style("pointer-events", "auto").
+		Style("z-index", "2").
+		Body(
+			app.Summary().
+				Style("display", "inline-block").
+				Style("padding", "1px 5px").
+				Style("border-radius", "3px").
+				Style("font-size", "10px").
+				Style("line-height", "14px").
+				Style("font-weight", "600").
+				Style("color", "#fff").
+				Style("background", "rgba(0,0,0,0.65)").
+				Style("cursor", "pointer").
+				Text(fmt.Sprint(count)),
+			app.Div().
+				Style("display", "flex").
+				Style("flex-wrap", "wrap").
+				Body(presenceChips(authors)...),
+		)
+	return []app.UI{desktop, compact}
+}
+
+// presenceChips builds one coloured label per author.
+func presenceChips(authors []uiutil.PresenceAuthor) []app.UI {
+	chips := make([]app.UI, 0, len(authors))
+	for _, author := range authors {
+		label := author.Name
+		if author.Count > 1 {
+			label = fmt.Sprintf("%s ×%d", author.Name, author.Count)
+		}
+		chips = append(chips, presenceChip(label, uiutil.AuthorColor(author.Name)))
+	}
+	return chips
+}
+
+func presenceChip(label, background string) app.UI {
+	return app.Span().
+		Style("display", "inline-block").
+		Style("padding", "1px 5px").
+		Style("margin", "2px").
+		Style("border-radius", "3px").
+		Style("font-size", "10px").
+		Style("line-height", "14px").
+		Style("color", "#fff").
+		Style("background", background).
+		Text(label)
 }
 
 // renderQualityMarker overlays the Widget with its Quality: a yellow frame for

@@ -20,6 +20,12 @@ func TestPresenceAuthorsCollapseAndSummary(t *testing.T) {
 	if PresenceSummary(nil) != "" {
 		t.Error("empty summary is not empty")
 	}
+	if got := PresenceCount(authors); got != 3 {
+		t.Errorf("PresenceCount = %d, want 3 sessions", got)
+	}
+	if got := PresenceCount([]PresenceAuthor{{Name: "Solo"}}); got != 1 {
+		t.Errorf("PresenceCount of an uncounted author = %d, want 1", got)
+	}
 }
 
 func TestAuthorColorIsStableAndNameDependent(t *testing.T) {

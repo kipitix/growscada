@@ -29,6 +29,9 @@ func TestView_DrawsPresenceHighlightsAndLabels(t *testing.T) {
 	for _, want := range []string{
 		`data-presence-selection="Ada ×2, Bob, Cy +1"`,
 		`data-presence-labels`,
+		`data-presence-labels-compact`,
+		`data-presence-count="5"`,
+		`<summary`,
 		`Ada ×2`,
 		`+1`,
 		`data-presence-scene-hover="Eve"`,

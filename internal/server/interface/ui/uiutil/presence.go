@@ -31,6 +31,20 @@ func PresenceAuthors(names []string) []PresenceAuthor {
 	return authors
 }
 
+// PresenceCount is the number of active sessions in the stack, counting every
+// tab of a repeated author; a hand-built author with no count counts once.
+func PresenceCount(authors []PresenceAuthor) int {
+	total := 0
+	for _, author := range authors {
+		if author.Count < 1 {
+			total++
+			continue
+		}
+		total += author.Count
+	}
+	return total
+}
+
 // PresenceSummary is the stack text: up to three authors, a repeated author
 // with its count (Ada ×2), and "+N" for the authors beyond the third. Empty
 // when there is none.

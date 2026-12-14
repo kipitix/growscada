@@ -839,6 +839,18 @@ button[data-gs-icon] {
 	[data-navigation] [data-nav-step] {
 		flex-shrink: 0 !important;
 	}
+}
+/* A phone's presence stack shows a counter and opens the names on tap (task 47). */
+[data-presence-labels-compact] {
+	display: none;
+}
+@media (max-width: 720px) {
+	[data-presence-labels] {
+		display: none !important;
+	}
+	[data-presence-labels-compact] {
+		display: block !important;
+	}
 }`
 
 	switch mode {
