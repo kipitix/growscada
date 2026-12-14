@@ -75,16 +75,19 @@ the contracts are MAJOR 0, so every change below is a MINOR.
   durable positions, while presence is ephemeral and has no Journal position to
   resume. The stream carries `session`, `snapshot`, `activity`, `reset` and
   `session_end` messages and no `Last-Event-ID` contract.
+  *(Superseded by the amendment of 2026-12-14: Presence rides the Project's live
+  Journal stream; the content stream already carries Runtime events, so the
+  reason is lifetime and delivery, not the owning node.)*
 - **History reads the record, not the live stream.** `GET …/activity?at=<journal
   position>` answers the active authors at that position — computed after the
   last `deployment` entry and up to the position's own timestamp — and
   `GET …/activity?from=&to=` pages the transitions of a visible time window. A
   cursor over the record renders the same overlay as Operation; a missing end is
   capped at 10 seconds for hover and 5 minutes for selection or Scene. History
-  never opens the presence stream: the record is the truth, and a live edge
-  rereads it on the Journal's position notifications and a short poll (Activity
-  writes no Journal position); the live edge shows the record with its caps, not
-  the in-memory Presence.
+  never asks for Presence: the record is the truth, and a live edge rereads it
+  on the Journal's position notifications and a short poll (Activity writes no
+  Journal position); the live edge shows the record with its caps, not the
+  in-memory Presence.
 - **History offers both feed shapes.** The canvas overlay is always there; the
   right pane switches between a combined chronology of Journal and Activity, the
   Journal alone, and the Activity alone. Actions show their author, time, kind,
@@ -159,9 +162,11 @@ the contracts are MAJOR 0, so every change below is a MINOR.
 - The Runtime node gains a table, a codec and a repository in
   `infrastructure/postgres/runtime`, an `application/runtime.ActivityService`
   with the in-memory registry, and the interface handlers for the POST, the two
-  reads and the SSE. `roles_test.go` classifies the new package in the Runtime
-  role; no Engineering import and no `RuntimeNode` port change.
-- Operation gains a second SSE connection and an overlay layer; History gains
+  reads and the presence part of the live stream. `roles_test.go` classifies the
+  new package in the Runtime role; no Engineering import and no `RuntimeNode`
+  port change.
+- Operation's Journal stream gains presence messages and an overlay layer; no
+  second SSE connection (amendment 2026-12-14). History gains
   the `at`/page reads, the overlay and the feed switch; PlaybackFile's History
   source gains the same, once task 46 lands. The history UI of task 45 keeps its
   Journal; nothing of its existing navigation changes.
@@ -178,3 +183,49 @@ the contracts are MAJOR 0, so every change below is a MINOR.
 - An action before a Deployment does not survive a reset in Presence or in the
   History state, but its row remains in the record. A reader sees the action in
   the feed and the boundary in the Journal; the overlay starts clean.
+
+## Amendment 2026-12-14: Presence rides the Project's live stream
+
+This supersedes the Decision bullet **"The live stream is its own
+Project-scoped SSE"** and the Consequences sentence that Operation gains a
+second SSE connection. Presence has no connection of its own.
+
+- **One Project stream.** Operation opens the Project's Journal stream with
+  `GET /api/v0/projects/{id}/journal/events?from=<seq>&presence=1`. Journal
+  entries stay unnamed messages with `id: <seq>`; `session`, `snapshot`,
+  `activity`, `reset` and `session_end` are named messages without an id, so
+  `Last-Event-ID` still names a Journal position and a reconnect resumes the
+  Journal exactly while it gets a new session and a fresh snapshot. History
+  opens the same stream without the parameter: no session, no presence
+  messages. The `snapshot` is written after the stream's initial Journal
+  catch-up, so the Presence it names belongs to the Deployment the client has
+  already been brought to.
+- **The connection is the session.** A connection that asked for Presence
+  creates a session and its death ends it; a reconnect issues a new session,
+  and the client re-reports its current Scene, hover and selection. Hiding the
+  Operation mode or the tab closes the stream, which ends the Presence;
+  returning resyncs the Player from `GET …/operation` and opens a new one. Tag
+  values stop updating while Operation is hidden: that is the price of one
+  connection instead of three per tab. History is untouched by this lifetime;
+  its Journal stream has no Presence to end.
+- **The HTTP record is unchanged.** `POST …/activity` still reports a
+  transition and needs a live session; `GET …/activity?at=` and
+  `GET …/activity?from=&to=` still read the record. History and a PlaybackFile
+  never rely on the live stream, and a Presence failure never breaks the
+  Journal stream: the connection keeps carrying entries and the overlay is
+  simply empty.
+- **Why.** Three SSE per Operation tab — the content stream the bar keeps, the
+  Journal stream the Player keeps, and a presence stream — would meet the
+  browser's six HTTP/1.1 connections per origin at two tabs, which is exactly
+  the two-tab case this task must pass; the activity POSTs would then queue
+  behind the open streams. The Journal stream already has the lifetime,
+  reconnect and position semantics Presence needs, and a future command record
+  (task 53) joins the same stream instead of adding a fourth. A dedicated
+  stream would have been a transport per record rather than per audience.
+
+The rejection of the content event stream above is about delivery and
+lifetime, not about the node that owns the event. `tag_updated` and
+`deployment_created` are Runtime events and already ride the content stream
+(`project.Content`). That stream is a stateless, at-most-once fan-out that
+every mode follows; Presence needs a connection whose death ends it and a
+snapshot on connect, which the hub does not have.

@@ -251,12 +251,16 @@ One person's recorded view action on a Project's running Deployment — hovering
 _Avoid_: action (a UI event), event, audit log, cursor
 
 **Presence**:
-The live, ephemeral state of who is hovering, selecting or viewing which Scene in a Project: one entry per connected activity session, held by the Runtime node and broadcast to that Project's Operation clients. It is not content, not a record and not restored after a restart.
+The live, ephemeral state of who is hovering, selecting or viewing which Scene in a Project: one entry per live session of the Project's live stream, held by the Runtime node and broadcast to that Project's Operation clients. It is not content, not a record and not restored after a restart.
 _Avoid_: session (the connection), cursor, activity (the record)
 
 **Presence session**:
-The opaque identity of one connection to a Project's activity stream, issued by the Runtime node. The node groups a connection's live Presence by it and drops that Presence on disconnect; it is never stored in an Activity. It is a connection, not a User, and it is never a Draft write's identity (ADR 0022).
+The opaque identity of one connection to a Project's live stream opened with `presence=1`, issued by the Runtime node. The node groups a connection's live Presence by it and drops that Presence on disconnect; it is never stored in an Activity. It is a connection, not a User, and it is never a Draft write's identity (ADR 0022).
 _Avoid_: client, user, activity
+
+**Live stream**:
+A Project's Server-Sent Events connection on the Runtime node: the Journal's entries by position and, when the connection asked for Presence, the named messages that carry it. It is a transport, not a record; a reconnect resumes the Journal and starts a new Presence session (ADR 0030 amendment 2026-12-14).
+_Avoid_: event stream (the content stream), activity stream, presence stream
 
 ### Cross-cutting
 

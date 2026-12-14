@@ -59,3 +59,14 @@ the Checkpoints and the Player stand unchanged. History and a PlaybackFile read
 the Activity record beside the Journal; the Journal's live stream stays a stream
 of `seq` positions.
 
+## Amendment 2026-12-14: Presence rides the Journal's live stream (task 47)
+
+The previous amendment's "the Journal's live stream stays a stream of `seq`
+positions" describes the Journal's part alone. Operation's connection to that
+stream asks for `?presence=1`, and the stream then also carries the named
+Presence messages (`session`, `snapshot`, `activity`, `reset`, `session_end`)
+without an id (ADR 0030 amendment 2026-12-14). They are not Journal entries, do
+not move `Last-Event-ID`, and History opens the stream without the parameter and
+ignores them. The Journal's record, its positions and the "entry only when the
+state changes" rule are unchanged.
+
