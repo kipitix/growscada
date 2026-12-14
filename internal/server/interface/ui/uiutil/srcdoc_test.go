@@ -142,7 +142,7 @@ func TestBuildSrcdoc_EscapesScriptClose(t *testing.T) {
 }
 
 func TestBuildLiveSrcdoc_ListensAndAnnouncesReady(t *testing.T) {
-	doc := BuildLiveSrcdoc("<div></div>", "function render(inputs){}")
+	doc := BuildLiveSrcdoc("<div></div>", "function render(inputs){}", false)
 	for _, want := range []string{
 		// Drawn right on the Scene's background.
 		`html,body{background:transparent;`,
@@ -157,6 +157,29 @@ func TestBuildLiveSrcdoc_ListensAndAnnouncesReady(t *testing.T) {
 	}
 	if strings.Contains(doc, "try{render({") {
 		t.Error("a live widget must wait for its inputs message instead of rendering inline")
+	}
+	if strings.Contains(doc, `type:"presence"`) {
+		t.Error("a live widget without presence must not install the pointer bridge")
+	}
+}
+
+func TestBuildLiveSrcdoc_PresenceBridgeReportsRawTransitions(t *testing.T) {
+	doc := BuildLiveSrcdoc("<div></div>", "function render(inputs){}", true)
+	for _, want := range []string{
+		`type:"presence"`,
+		`addEventListener("mouseenter"`,
+		`addEventListener("mouseleave"`,
+		`addEventListener("click"`,
+		`p("hover_enter")`,
+		`p("hover_leave")`,
+		`p("select")`,
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("presence srcdoc lacks %q: %s", want, doc)
+		}
+	}
+	if strings.Contains(doc, "mousemove") {
+		t.Error("the presence bridge must not listen to mousemove")
 	}
 }
 

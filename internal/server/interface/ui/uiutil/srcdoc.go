@@ -247,9 +247,9 @@ const liveWidgetPresenceTail = liveWidgetTail +
 // so its background is SceneWidgetBackground. With presence the widget's
 // iframe bridge reports hover and selection to the parent; History keeps it
 // off. The script contract is in docs/widget_type_contract.md.
-func BuildLiveSrcdoc(htmlTemplate, script string, presence ...bool) string {
+func BuildLiveSrcdoc(htmlTemplate, script string, presence bool) string {
 	tail := liveWidgetTail
-	if len(presence) > 0 && presence[0] {
+	if presence {
 		tail = liveWidgetPresenceTail
 	}
 	return srcdocPage(htmlTemplate, script, tail, SceneWidgetBackground)

@@ -62,6 +62,7 @@ func cleanHistory(t *testing.T) {
 	main := "'" + servertest.MainProject.String() + "'"
 	if _, err := postgres.DB(t).ExecContext(context.Background(),
 		`DELETE FROM runtime.journal WHERE project_id = `+main+`;
+		 DELETE FROM runtime.activities WHERE project_id = `+main+`;
 		 DELETE FROM runtime.deployments WHERE project_id = `+main+`;
 		 DELETE FROM engineering.saved_states WHERE draft_id IN (SELECT id FROM engineering.drafts WHERE project_id = `+main+`);
 		 DELETE FROM engineering.draft_changes WHERE draft_id IN (SELECT id FROM engineering.drafts WHERE project_id = `+main+`);

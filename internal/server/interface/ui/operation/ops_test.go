@@ -27,6 +27,7 @@ func cleanMain(t *testing.T) {
 	main := "'" + servertest.MainProject.String() + "'"
 	if _, err := postgres.DB(t).ExecContext(context.Background(),
 		`DELETE FROM runtime.journal WHERE project_id = `+main+`;
+		 DELETE FROM runtime.activities WHERE project_id = `+main+`;
 		 DELETE FROM runtime.deployments WHERE project_id = `+main+`;
 		 DELETE FROM runtime.tag_states;
 		 DELETE FROM runtime.tags WHERE project_id = `+main+`;

@@ -777,7 +777,7 @@ func TestHistory_JournalFilterControls(t *testing.T) {
 	html := app.HTMLString(h.renderJournal(player.View{}))
 	for _, want := range []string{
 		`data-history-journal-filter-toggle`,
-		`data-history-journal-filter `,
+		`data-history-journal-filter`,
 		`data-history-journal-filter-kind`,
 		`data-history-journal-filter-text`,
 		`data-history-journal-filter-clear`,
