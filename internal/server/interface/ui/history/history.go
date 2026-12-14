@@ -350,7 +350,10 @@ func (h *History) startPlayer(starting apiv0.OperationStateResponse, until int64
 	source.ReplayTo(until, follow)
 	h.source = source
 	h.player = player.New(h.compoCtx, h.content, source).
-		WithOnChange(func() { h.update() }).
+		WithOnChange(func() {
+			h.applyPendingScene()
+			h.update()
+		}).
 		WithRetryDelay(h.retryDelay).
 		WithReconnect(func() {
 			// The Player already waited its delay and doubled it for the next

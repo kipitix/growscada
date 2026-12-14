@@ -446,17 +446,38 @@ func (h *History) seekToActivity(activity recordv0.Activity) {
 	}
 }
 
+// deploymentNumberAt returns the number of the latest deployment entry at or
+// before position, or 0 when there is none.
+func deploymentNumberAt(entries []recordv0.Entry, position int64) int {
+	number := 0
+	for _, entry := range entries {
+		if entry.Seq > position {
+			break
+		}
+		if entry.Type == recordv0.EntryTypeDeployment && entry.Deployment != nil && entry.Deployment.Number > number {
+			number = entry.Deployment.Number
+		}
+	}
+	return number
+}
+
 // applyPendingScene switches the viewer to the Scene an open_scene row named
-// if the picture at the cursor has that Scene.
+// if the picture at the cursor has that Scene. While the Player still reads
+// the Deployment document for the cursor, the pending Scene stays queued for
+// the Player's next change callback.
 func (h *History) applyPendingScene() {
 	if h.pendingScene == uuid.Nil || h.player == nil {
 		return
 	}
+	view := h.player.View()
+	if expected := deploymentNumberAt(h.entries, h.cursor); expected > 0 &&
+		(view.Deployment == nil || view.Deployment.Number < expected) {
+		return
+	}
 	scene := h.pendingScene
 	h.pendingScene = uuid.Nil
-	if _, ok := uiutil.FindByID(h.player.View().Scenes, scene, uiutil.SceneID); !ok {
+	if _, ok := uiutil.FindByID(view.Scenes, scene, uiutil.SceneID); !ok {
 		return
 	}
 	h.selectedSceneID = scene
-	h.update()
 }

@@ -169,3 +169,23 @@ func TestHistory_OverlaysSceneAuthorsAndOpenSceneClick(t *testing.T) {
 		t.Errorf("pending scene = %s, want %s", h.pendingScene, sceneID)
 	}
 }
+
+func TestHistory_DeploymentNumberAtCursor(t *testing.T) {
+	entries := []recordv0.Entry{
+		{Seq: 2, Type: recordv0.EntryTypeDeployment, Deployment: &recordv0.Deployment{Number: 1}},
+		{Seq: 3, Type: recordv0.EntryTypeTagState},
+		{Seq: 5, Type: recordv0.EntryTypeDeployment, Deployment: &recordv0.Deployment{Number: 2}},
+	}
+	if got := deploymentNumberAt(entries, 1); got != 0 {
+		t.Errorf("before the first deployment: %d", got)
+	}
+	if got := deploymentNumberAt(entries, 2); got != 1 {
+		t.Errorf("at the first deployment: %d", got)
+	}
+	if got := deploymentNumberAt(entries, 4); got != 1 {
+		t.Errorf("after the first deployment: %d", got)
+	}
+	if got := deploymentNumberAt(entries, 5); got != 2 {
+		t.Errorf("at the second deployment: %d", got)
+	}
+}
