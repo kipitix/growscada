@@ -211,6 +211,8 @@ func (h *History) renderJournalFilter(view player.View) app.UI {
 				}),
 			app.Input().
 				Attr("data-history-journal-filter-author", "true").
+				Attr("id", "gs-journal-filter-author").
+				Attr("name", "journal-filter-author").
 				Attr("aria-label", "Filter by author").
 				Attr("placeholder", "Author").
 				Type("text").
@@ -230,6 +232,8 @@ func (h *History) renderJournalFilter(view player.View) app.UI {
 				}),
 			historySelect().
 				Attr("data-history-journal-filter-scene", "true").
+				Attr("id", "gs-journal-filter-scene").
+				Attr("name", "journal-filter-scene").
 				Attr("aria-label", "Filter by scene").
 				Body(append([]app.UI{app.Option().Value("").Selected(h.activityFilterScene == uuid.Nil).Text("All scenes")},
 					func() []app.UI {
