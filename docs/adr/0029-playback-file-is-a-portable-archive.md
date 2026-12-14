@@ -137,3 +137,21 @@ so every change below is a MINOR.
   aggregate, so no migration is needed.
 - The TTL, the size caps and the session directory are constants of the build,
   not settings; the system has no configuration surface for them yet.
+
+## Amendment 2026-12-14: the archive carries Activity (task 47)
+
+The PlaybackFile is the portable operational past, and a person's actions are
+part of that past. The archive gains `activities.jsonl` — one
+`recordv0.Activity` per line — and the manifest an `activity` part
+`{start_seq, end_seq, state}`: the state is the `recordv0.ActivityState` at
+`from`, synthesized after the last Deployment boundary, and the transitions are
+those of the period. The export fixes `end_activity_seq` at the request moment,
+writes the state at `from` and the records with `from ≤ timestamp ≤ to`; the
+import validates the file, the strictly growing `seq`, the period and the
+targets against the embedded Deployment documents; History reads
+`…/playback-files/{id}/activity?at=…` and `?from=&to=`. The archive is still
+self-contained and still one file per Project.
+
+Task 47 lands first (`record/v0` 0.8, `api/v0` 0.51); this task then raises
+`record/v0` 0.8 → 0.9 and `api/v0` 0.51 → 0.52 for PlaybackFile's own types and
+routes.

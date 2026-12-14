@@ -215,19 +215,19 @@ _Avoid_: import, upload, restore
 ### Operation and History
 
 **Operation**:
-The mode in which an Operator watches and controls the running Deployment with the live Tag values; it follows the Journal from the present.
+The mode in which an Operator watches and controls the running Deployment with the live Tag values and the Presence of the Project's other sessions; it follows the Journal from the present.
 _Avoid_: runtime mode, live mode, production
 
 **History**:
-The mode in which one reads a Project's operational past from Checkpoints and Journal entries.
+The mode in which one reads a Project's operational past from Checkpoints, Journal entries and the Activity record.
 _Avoid_: replay, playback (a PlaybackFile is the file)
 
 **PlaybackFile**:
-A portable file holding the operational record for a period — the Deployments in force, the Journal entries and the Checkpoints needed to replay it.
+A portable file holding the operational record for a period — the Deployments in force, the Journal entries, the Checkpoints and the Activity needed to replay it.
 _Avoid_: backup, archive, dump
 
 **Journal**:
-The single append-only, totally ordered record of every change of a Project's operational state — a Tag's value and Quality, or the Deployment Operation runs — each entry carrying the full new state of what changed and never the configuration itself.
+The single append-only, totally ordered record of every change of a Project's operational state — a Tag's value and Quality, or the Deployment Operation runs — each entry carrying the full new state of what changed and never the configuration itself. A person's view activity is not a Journal entry: it is the separate Activity record (ADR 0030).
 _Avoid_: event log, audit log, history table, write log
 
 **Journal position**:
@@ -245,6 +245,18 @@ _Avoid_: snapshot (a Checkpoint is a full snapshot), initial state
 **Player**:
 The client-side mechanism that renders the operational picture from a starting state plus Journal entries, live (Operation) or replayed (History).
 _Avoid_: viewer, replayer
+
+**Activity**:
+One person's recorded view action on a Project's running Deployment — hovering a Widget, selecting one, or opening a Scene — with its author, time, Journal position and target. It is an operational record beside the Journal, never a change of operational state; History and a PlaybackFile carry it.
+_Avoid_: action (a UI event), event, audit log, cursor
+
+**Presence**:
+The live, ephemeral state of who is hovering, selecting or viewing which Scene in a Project: one entry per connected activity session, held by the Runtime node and broadcast to that Project's Operation clients. It is not content, not a record and not restored after a restart.
+_Avoid_: session (the connection), cursor, activity (the record)
+
+**Presence session**:
+The opaque identity of one connection to a Project's activity stream, issued by the Runtime node. The node groups a connection's live Presence by it and drops that Presence on disconnect; it is never stored in an Activity. It is a connection, not a User, and it is never a Draft write's identity (ADR 0022).
+_Avoid_: client, user, activity
 
 ### Cross-cutting
 

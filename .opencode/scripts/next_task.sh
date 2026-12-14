@@ -10,7 +10,8 @@
 #   next_task.sh --any  первая открытая задача с закрытыми `Blocked by:`, любой статус (/kx_branch)
 #
 # Печатает `NEXT=<файл>` либо пустой `NEXT=` и `STOP=<причина>`; строки `SKIP ...`
-# поясняют пропуски. `wontfix` пропускается: решение по нему уже принято.
+# поясняют пропуски. `wontfix` пропускается: решение по нему уже принято;
+# строка `Deferred:` — тоже, пока её не уберут.
 
 cd "$(git rev-parse --show-toplevel)"
 
@@ -80,6 +81,11 @@ for name in $ordered; do
 
   if [ "$status" = "wontfix" ]; then
     echo "SKIP wontfix: $f (решение принято — файлу место не в backlog)"
+    continue
+  fi
+
+  if grep -q '^Deferred:' "$f"; then
+    echo "SKIP deferred: $f (отложена до снятия строки Deferred:)"
     continue
   fi
 

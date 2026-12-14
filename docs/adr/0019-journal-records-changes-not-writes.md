@@ -47,3 +47,15 @@ The `deployment` payload gains `release_number` (nullable, MINOR): the number of
 
 History's Player replays the table from the nearest Checkpoint to its cursor and then follows the live stream **as a notification of positions only**: an entry on the stream makes it read `GET …/journal` after the last position it holds, so an at-most-once delivery leaves no hole and a paused cursor still extends the scale while its picture stays put. The live payload is never the record; the table remains the truth. A failed tail read is retried from the table with a backoff, and a quiet Project therefore heals without waiting for the next entry.
 
+## Amendment 2026-12-14: user activity is a separate record (task 47)
+
+The Journal records changes of operational state, not a person's view of them. A
+hover, a selection or an opened Scene is not a state change and is not a Journal
+entry: it is the separate Activity record beside the Journal
+(`runtime.activities`, `recordv0.Activity`) with its own sequence and
+`at_position`, while the live Presence is the Runtime node's in-memory state
+(ADR 0030). The two entry types, the "entry only when the state changes" rule,
+the Checkpoints and the Player stand unchanged. History and a PlaybackFile read
+the Activity record beside the Journal; the Journal's live stream stays a stream
+of `seq` positions.
+

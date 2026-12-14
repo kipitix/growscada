@@ -108,6 +108,7 @@ Violating one of these is a bug even when the code compiles and the tests pass.
 - **The order is Save → Deploy.** A Save fixes a saved state, a Deploy makes a Project's saved state the running Deployment, and a Project *imports* a Library's saved state. There are no Releases: no Project Release, no Library Release.
 - **Labels, per-user settings and Tag states are not content.** They state no Version, write no `DraftChange`, ride no outbox row, and appear in no ProjectFile, saved state or Deployment (ADR 0011, ADR 0024, ADR 0025).
 - **The two roles never import each other** (ADR 0011): the Engineering node reaches the Runtime node only through `application.RuntimeNode`, and `internal/server/roles_test.go` enforces the imports and the schemas each role's SQL may name.
+- **Activity is not a Journal entry** (ADR 0030): view actions are the Runtime node's separate record and live Presence.
 - **A change of a `contract/` type raises its `SchemaVersion`** and runs `make schemas` (ADR 0005, rule 4).
 - **A change of a route updates the Bruno collection** (rule 5): the static check in `make test` refuses a route without a request and a request without a route.
 - **Migrations go in the chain that owns the table**, applied `public` → `engineering` → `runtime`.
