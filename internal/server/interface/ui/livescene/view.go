@@ -98,7 +98,11 @@ func (v *View) Render() app.UI {
 	if v.PresenceEnabled && v.OnPresence != nil {
 		canvas = canvas.
 			OnMouseEnter(func(app.Context, app.Event) { v.OnPresence("hover_enter", nil) }).
-			OnMouseLeave(func(app.Context, app.Event) { v.OnPresence("hover_leave", nil) })
+			OnMouseLeave(func(app.Context, app.Event) { v.OnPresence("hover_leave", nil) }).
+			// Returning from a Widget iframe (or moving across the background)
+			// enters the Scene again; Operation deduplicates repeated Scene
+			// hovers, so no mousemove is reported to the server.
+			OnMouseMove(func(app.Context, app.Event) { v.OnPresence("hover_enter", nil) })
 	}
 	canvas = canvas.Body(v.layers(textMuted)...)
 
