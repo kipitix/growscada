@@ -48,6 +48,8 @@ func (h *History) renderJournal(view player.View) app.UI {
 					app.Span().Style("flex", "1").Text("Journal"),
 					historySelect().
 						Attr("data-history-feed-mode", "true").
+						Attr("id", "gs-history-feed-mode").
+						Attr("name", "history-feed-mode").
 						Attr("aria-label", "Feed").
 						Body(
 							app.Option().Value("both").Selected(h.effectiveFeedMode() == "both").Text("Both"),

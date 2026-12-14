@@ -137,6 +137,8 @@ func (h *History) renderTimeline() app.UI {
 					app.Div().Style("position", "absolute").Style("inset", "0").Body(markers...),
 					app.Input().
 						Attr("data-history-scrubber", "true").
+						Attr("id", "gs-history-scrubber").
+						Attr("name", "history-scrubber").
 						Attr("aria-label", "History time").
 						Type("range").
 						Min("0").
