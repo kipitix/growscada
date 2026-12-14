@@ -15,6 +15,7 @@ import (
 	"github.com/kipitix/gracedown"
 	"github.com/kipitix/growscada/internal/server/application"
 	runtimeapp "github.com/kipitix/growscada/internal/server/application/runtime"
+	"github.com/kipitix/growscada/internal/server/domain/event"
 	"github.com/kipitix/growscada/internal/server/domain/settings"
 	"github.com/kipitix/growscada/internal/server/infrastructure/postgres/outbox"
 	"github.com/kipitix/growscada/internal/server/infrastructure/postgres/repositories"
@@ -150,6 +151,15 @@ func main() {
 	// The Journal is the Runtime node's operational record: its read side is
 	// served to the API as it is, never through the RuntimeNode port (ADR 0019).
 	journalService := runtimeapp.NewJournalService(runtimepg.NewJournalRepositoryPostgres(sqlDB))
+	// Activity is the Runtime node's record of people's actions beside the
+	// Journal and the in-memory presence registry of Operation's live stream
+	// (task 47, ADR 0030). A Deployment clears every live highlight.
+	activityService := runtimeapp.NewActivityService(runtimepg.NewActivityRepositoryPostgres(sqlDB), journalService, deploymentService)
+	eventBus.Subscribe(event.EventTypeDeploymentCreated, func(e event.Event) {
+		if created, ok := e.(runtimeapp.DeploymentCreatedEvent); ok {
+			activityService.Reset(created.ProjectID().UUID())
+		}
+	})
 	// The Operation read model is the Runtime node's too: it composes the
 	// Journal position, the running Deployment and its Tag states in one answer
 	// for the Player (task 43, ADR 0020). The Engineering node never reads it.
@@ -264,6 +274,7 @@ func main() {
 		DeviceConfig:   runtimeapp.NewDeviceConfigService(runtimepg.NewDeviceConfigRepositoryPostgres(sqlDB)),
 		DeviceTokens:   deviceTokenService,
 		Journal:        journalService,
+		Activity:       activityService,
 		Operation:      operationStateService,
 	}, eventBus, cliArgs.MaxSSEClients)
 	// Register the event hub shutdown handler. The outbox is drained first,

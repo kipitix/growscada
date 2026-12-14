@@ -37,17 +37,20 @@ const lastEventIDHeader = "Last-Event-ID"
 // ADR 0019): a page of entries and a live stream of them. Both are read-only
 // and touch no Draft, so the stream names no client and holds no lock.
 type JournalHandlers struct {
-	journal runtimeapp.JournalService
-	bus     eventbus.EventBus
+	journal  runtimeapp.JournalService
+	activity runtimeapp.ActivityService
+	bus      eventbus.EventBus
 
 	closeOnce sync.Once
 	closed    chan struct{}
 }
 
-// NewJournalHandler creates the handlers over the Runtime node's Journal and
-// the EventBus whose tag_updated and deployment_created wake the live stream.
-func NewJournalHandler(journal runtimeapp.JournalService, bus eventbus.EventBus) *JournalHandlers {
-	return &JournalHandlers{journal: journal, bus: bus, closed: make(chan struct{})}
+// NewJournalHandler creates the handlers over the Runtime node's Journal,
+// the Activity service that owns live Presence (nil when the server has no
+// Runtime node) and the EventBus whose tag_updated and deployment_created wake
+// the live stream.
+func NewJournalHandler(journal runtimeapp.JournalService, activity runtimeapp.ActivityService, bus eventbus.EventBus) *JournalHandlers {
+	return &JournalHandlers{journal: journal, activity: activity, bus: bus, closed: make(chan struct{})}
 }
 
 // Close ends every open Journal stream, so http.Server.Shutdown does not wait
@@ -105,6 +108,16 @@ func (h *JournalHandlers) GetJournalEvents(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
+	rawPresence := r.URL.Query().Get(apiv0.JournalQueryPresence)
+	if rawPresence != "" && rawPresence != "1" {
+		sendProblem(w, NewBadRequest(fmt.Sprintf("%s: '%s' is not 1", apiv0.JournalQueryPresence, rawPresence), r.URL.Path))
+		return
+	}
+	presence := rawPresence == "1"
+	if presence && h.activity == nil {
+		sendProblem(w, NewServiceUnavailableError("presence is not available", r.URL.Path))
+		return
+	}
 	from, given, ok := journalStreamStart(w, r)
 	if !ok {
 		return
@@ -157,6 +170,17 @@ func (h *JournalHandlers) GetJournalEvents(w http.ResponseWriter, r *http.Reques
 		sendProblem(w, NewInternalError("streaming not supported", r.URL.Path))
 		return
 	}
+	var presenceSession runtimeapp.PresenceSession
+	var presenceEvents <-chan runtimeapp.PresenceEvent
+	if presence {
+		opened, err := h.activity.OpenPresence(r.Context(), projectID)
+		if err != nil {
+			sendError(w, r, err)
+			return
+		}
+		presenceSession, presenceEvents = opened, opened.Events
+		defer h.activity.ClosePresence(projectID, opened.ID)
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -178,6 +202,14 @@ func (h *JournalHandlers) GetJournalEvents(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		return
 	}
+	if presence {
+		if err := writePresenceEvent(w, apiv0.PresenceEventSession, apiv0.PresenceSessionEvent{SessionID: presenceSession.ID}); err != nil {
+			return
+		}
+		if err := writePresenceEvent(w, apiv0.PresenceEventSnapshot, presenceSnapshotOf(presenceSession.Snapshot)); err != nil {
+			return
+		}
+	}
 
 	ticker := time.NewTicker(journalStreamSafetyInterval)
 	defer ticker.Stop()
@@ -187,6 +219,13 @@ func (h *JournalHandlers) GetJournalEvents(w http.ResponseWriter, r *http.Reques
 			return
 		case <-h.closed:
 			return
+		case event, ok := <-presenceEvents:
+			if !ok {
+				return
+			}
+			if err := h.writePresenceEvent(w, event); err != nil {
+				return
+			}
 		case <-wake:
 		case <-ticker.C:
 		}
@@ -195,6 +234,74 @@ func (h *JournalHandlers) GetJournalEvents(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
+}
+
+// presenceSnapshotOf maps the service's snapshot states into the API's named
+// snapshot message.
+func presenceSnapshotOf(states []runtimeapp.PresenceSessionState) apiv0.PresenceSnapshotEvent {
+	sessions := make([]apiv0.PresenceSession, 0, len(states))
+	for _, state := range states {
+		session := apiv0.PresenceSession{
+			SessionID: state.SessionID,
+			Author:    state.Author,
+			SceneID:   state.SceneID,
+		}
+		if state.Hover != nil {
+			session.Hover = presenceTargetOf(*state.Hover)
+		}
+		if state.Selection != nil {
+			session.Selection = presenceTargetOf(*state.Selection)
+		}
+		sessions = append(sessions, session)
+	}
+	return apiv0.PresenceSnapshotEvent{Sessions: sessions}
+}
+
+func presenceTargetOf(target runtimeapp.PresenceTarget) *apiv0.PresenceTarget {
+	converted := &apiv0.PresenceTarget{}
+	if target.WidgetID != nil {
+		widgetID := *target.WidgetID
+		converted.WidgetID = &widgetID
+	}
+	return converted
+}
+
+// writePresenceEvent writes one named presence event: no id line, so the
+// event never moves Last-Event-ID and resume by Journal position is untouched.
+func (h *JournalHandlers) writePresenceEvent(w http.ResponseWriter, event runtimeapp.PresenceEvent) error {
+	var name string
+	var payload any
+	switch event.Kind {
+	case runtimeapp.PresenceEventActivityKind:
+		if event.Activity == nil {
+			return nil
+		}
+		name = apiv0.PresenceEventActivity
+		payload = apiv0.PresenceActivityEvent{SessionID: event.SessionID, Activity: *event.Activity}
+	case runtimeapp.PresenceEventResetKind:
+		name = apiv0.PresenceEventReset
+		payload = apiv0.PresenceResetEvent{}
+	case runtimeapp.PresenceEventSessionEndKind:
+		name = apiv0.PresenceEventSessionEnd
+		payload = apiv0.PresenceSessionEndEvent{SessionID: event.SessionID}
+	default:
+		return nil
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	return writeSSENamedMessage(w, http.NewResponseController(w), name, data)
+}
+
+// writePresenceEventPayload writes one named presence message from the API's
+// DTO. The session and snapshot messages are written from the handler once.
+func writePresenceEvent(w http.ResponseWriter, name string, payload any) error {
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	return writeSSENamedMessage(w, http.NewResponseController(w), name, data)
 }
 
 // catchUp reads the Project's Journal after last, page by page, until a page

@@ -1,0 +1,42 @@
+info:
+  name: post activity of an expired presence session
+  type: http
+  seq: 2055
+
+http:
+  method: POST
+  url: http://{{API_SERVER}}/api/v0/projects/{{PROJECT_ID}}/activity
+  body:
+    type: json
+    data: |-
+      {
+        "session_id": "00000000-0000-4000-8000-000000000000",
+        "author": "Ada",
+        "action": "open_scene",
+        "scene_id": "{{SCENE_ID}}"
+      }
+  auth: inherit
+
+docs: |
+  Reporting an action of a presence session (task 47, ADR 0030): `POST
+  …/activity` accepts an action only while the session the stream issued is
+  alive. An unknown or closed session is `409 presence_session_expired` as
+  Problem Details. The success path (201 with the recorded Activity') is covered
+  by the Go test with a live session.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '409'
+    - expression: 'res.headers["content-type"]'
+      operator: contains
+      value: 'application/problem+json'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

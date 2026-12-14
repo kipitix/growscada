@@ -60,6 +60,8 @@ var (
 	userSettingsResource = resource{name: "UserSettings"}
 	// A Label is named by its ID (task 85_2).
 	labelResource = resource{name: "Label", pathParam: "label_id"}
+	// Activity is the Runtime node's record of people's actions (task 47).
+	activityResource = resource{name: "Activity"}
 )
 
 // wildcard is the router pattern segment that carries the resource's ID.
@@ -107,6 +109,12 @@ var errorMappings = []errorMapping{
 	{draft.ErrSavedStateNotFound, http.StatusNotFound, savedStateResource, ""},
 	{runtimeapp.ErrNothingToRollback, http.StatusConflict, deploymentResource,
 		"Nothing to rollback: the deployment holds the document the project runs"},
+	{runtimeapp.ErrPresenceSessionExpired, http.StatusConflict, activityResource,
+		"Presence session has expired; reopen the live stream and resync"},
+	{runtimeapp.ErrProjectNotDeployed, http.StatusConflict, projectResource,
+		"Project runs no Deployment"},
+	{runtimeapp.ErrStaleTarget, http.StatusConflict, activityResource,
+		"Activity target is not in the Deployment in force; resync and retry"},
 	{runtimeapp.ErrDeploymentNotFound, http.StatusNotFound, deploymentResource, ""},
 	{project.ErrProjectNotFound, http.StatusNotFound, projectResource, ""},
 	{project.ErrProjectConflict, http.StatusConflict, projectResource, "Project was changed concurrently; reload it and retry"},
@@ -197,6 +205,10 @@ func sendError(w http.ResponseWriter, r *http.Request, err error) {
 	var missingSavedState application.MissingSavedStateError
 	if errors.As(err, &missingSavedState) {
 		sendProblem(w, NewNotFound(savedStateResource.name, strconv.Itoa(missingSavedState.Number), r.URL.Path))
+		return
+	}
+	if errors.Is(err, runtimeapp.ErrInvalidPeriod) {
+		sendProblem(w, NewBadRequest(err.Error(), r.URL.Path))
 		return
 	}
 	if errors.Is(err, application.ErrInvalidInput) || errors.Is(err, runtimeapp.ErrInvalidInput) {

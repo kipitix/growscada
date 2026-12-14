@@ -117,7 +117,7 @@ func withDraftVersion(req *http.Request) *http.Request {
 	path := req.URL.Path
 	if strings.HasSuffix(path, "/deploy") || strings.HasSuffix(path, "/discard") || strings.Contains(path, "/deployments") ||
 		strings.HasSuffix(path, "/value") || strings.Contains(path, "/token") ||
-		strings.Contains(path, "/projectfile") {
+		strings.Contains(path, "/projectfile") || strings.HasSuffix(path, apiv0.ActivityPath) {
 		return req
 	}
 	version := draftVersionInDB(projectID)

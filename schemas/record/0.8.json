@@ -1,0 +1,262 @@
+{
+  "$defs": {
+    "Activity": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "actor": {
+          "type": "string"
+        },
+        "at_position": {
+          "type": "integer"
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "scene_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "schema_version": {
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "timestamp": {
+          "type": "string"
+        },
+        "widget_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "seq",
+        "at_position",
+        "timestamp",
+        "project_id",
+        "actor",
+        "action",
+        "scene_id"
+      ],
+      "type": "object"
+    },
+    "ActivityState": {
+      "properties": {
+        "at_position": {
+          "type": "integer"
+        },
+        "hovers": {
+          "items": {
+            "$ref": "#/$defs/ActivityTarget"
+          },
+          "type": "array"
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "scenes": {
+          "items": {
+            "$ref": "#/$defs/ActivityTarget"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "selections": {
+          "items": {
+            "$ref": "#/$defs/ActivityTarget"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "project_id",
+        "at_position",
+        "scenes",
+        "hovers",
+        "selections"
+      ],
+      "type": "object"
+    },
+    "ActivityTarget": {
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "scene_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "widget_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor",
+        "scene_id"
+      ],
+      "type": "object"
+    },
+    "Checkpoint": {
+      "properties": {
+        "deployment": {
+          "$ref": "#/$defs/Deployment"
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "schema_version": {
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "tag_states": {
+          "items": {
+            "$ref": "#/$defs/CheckpointTagState"
+          },
+          "type": "array"
+        },
+        "timestamp": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "seq",
+        "project_id",
+        "timestamp",
+        "tag_states"
+      ],
+      "type": "object"
+    },
+    "CheckpointTagState": {
+      "properties": {
+        "quality": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "tag_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag_id",
+        "value",
+        "quality",
+        "seq"
+      ],
+      "type": "object"
+    },
+    "Deployment": {
+      "properties": {
+        "cause": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer"
+        },
+        "rolled_back_from": {
+          "type": "integer"
+        },
+        "saved_state_number": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "number",
+        "cause"
+      ],
+      "type": "object"
+    },
+    "Entry": {
+      "properties": {
+        "deployment": {
+          "$ref": "#/$defs/Deployment"
+        },
+        "project_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "schema_version": {
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "tag_state": {
+          "$ref": "#/$defs/TagState"
+        },
+        "timestamp": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "seq",
+        "timestamp",
+        "project_id",
+        "type"
+      ],
+      "type": "object"
+    },
+    "Header": {
+      "properties": {
+        "schema_version": {
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "type": "object"
+    },
+    "TagState": {
+      "properties": {
+        "quality": {
+          "type": "string"
+        },
+        "tag_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag_id",
+        "value",
+        "quality"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/kipitix/growscada/schemas/record/0.8.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GrowSCADA operational record format 0.8"
+}

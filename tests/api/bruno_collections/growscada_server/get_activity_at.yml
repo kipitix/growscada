@@ -1,0 +1,38 @@
+info:
+  name: get activity state at a journal position
+  type: http
+  seq: 2056
+
+http:
+  method: GET
+  url: http://{{API_SERVER}}/api/v0/projects/{{PROJECT_ID}}/activity?at=999999
+  auth: inherit
+
+docs: |
+  The active Activity state at a Journal position (task 47, ADR 0030):
+  `GET …/activity?at=<seq>` answers the clamped position and the active
+  authors' Scene, hover and selection after the last deployment boundary.
+  An activity-level view of the seeded deployed project answers 200 with the
+  three arrays, even when no one acted (the lists are empty).
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '200'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+    - expression: 'res.body.at_position'
+      operator: isNumber
+    - expression: 'res.body.scenes'
+      operator: isArray
+    - expression: 'res.body.hovers'
+      operator: isArray
+    - expression: 'res.body.selections'
+      operator: isArray
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

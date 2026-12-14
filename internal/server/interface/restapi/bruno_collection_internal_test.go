@@ -58,6 +58,7 @@ var requestBodies = map[string]any{
 	"POST " + projectPrefix + "/revert-to-deployed":                                                                      nil,
 	"POST " + projectPrefix + "/projectfile":                                                                             projectv0.ProjectFile{},
 	"POST " + projectPrefix + "/projectfile/deploy":                                                                      projectv0.ProjectFile{},
+	"POST " + projectPrefix + apiv0.ActivityPath:                                                                         apiv0.ReportActivityRequest{},
 	"POST " + projectPrefix + apiv0.DraftChangesUndoPath:                                                                 apiv0.DraftChangeCommandRequest{},
 	"POST " + projectPrefix + apiv0.DraftChangesRedoPath:                                                                 apiv0.DraftChangeCommandRequest{},
 	"POST " + projectPrefix + apiv0.SavedStatePath:                                                                       apiv0.CreateSavedStateRequest{},

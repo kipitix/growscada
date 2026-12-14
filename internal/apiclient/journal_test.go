@@ -15,10 +15,15 @@ func TestJournalEventsURL(t *testing.T) {
 	client := apiclient.New("http://localhost:9090/", nil)
 	projectID := uuid.MustParse("b0000000-0000-4000-8000-000000000001")
 
-	got := client.Project(projectID).JournalEventsURL(42)
+	got := client.Project(projectID).JournalEventsURL(42, false)
 	want := "http://localhost:9090/api/v0/projects/" + projectID.String() + "/journal/events?from=42"
 	if got != want {
-		t.Errorf("JournalEventsURL(42) = %q, want %q", got, want)
+		t.Errorf("JournalEventsURL(42, false) = %q, want %q", got, want)
+	}
+	withPresence := client.Project(projectID).JournalEventsURL(42, true)
+	wantPresence := want + "&presence=1"
+	if withPresence != wantPresence {
+		t.Errorf("JournalEventsURL(42, true) = %q, want %q", withPresence, wantPresence)
 	}
 }
 
@@ -72,6 +77,40 @@ func TestParseEntry(t *testing.T) {
 	} {
 		if entry, ok := apiclient.ParseEntry(bad); ok {
 			t.Errorf("ParseEntry(%q) accepted it as %+v", bad, entry)
+		}
+	}
+}
+
+func TestParsePresenceEvent(t *testing.T) {
+	ev, ok := apiclient.ParsePresenceEvent("session", `{"session_id":"s1"}`)
+	if !ok || ev.Kind != "session" || ev.SessionID != "s1" {
+		t.Errorf("session: %+v ok=%v", ev, ok)
+	}
+	ev, ok = apiclient.ParsePresenceEvent("snapshot", `{"sessions":[{"session_id":"s1","author":"Ada","scene_id":"c1d2e3f4-0001-4000-8000-000000000001","hover":{}}]}`)
+	if !ok || len(ev.Sessions) != 1 || ev.Sessions[0].Author != "Ada" || ev.Sessions[0].Hover == nil || ev.Sessions[0].Hover.WidgetID != nil {
+		t.Errorf("snapshot: %+v ok=%v", ev, ok)
+	}
+	ev, ok = apiclient.ParsePresenceEvent("activity", `{"session_id":"s1","activity":{"schema_version":"0.8","seq":3,"at_position":5,"timestamp":"2026-12-14T10:00:00Z","project_id":"b0000000-0000-4000-8000-000000000001","actor":"Ada","action":"open_scene","scene_id":"c1d2e3f4-0001-4000-8000-000000000001"}}`)
+	if !ok || ev.SessionID != "s1" || ev.Activity == nil || ev.Activity.Seq != 3 || ev.Activity.Action != "open_scene" {
+		t.Errorf("activity: %+v ok=%v", ev, ok)
+	}
+	ev, ok = apiclient.ParsePresenceEvent("reset", `{}`)
+	if !ok || ev.Kind != "reset" {
+		t.Errorf("reset: %+v ok=%v", ev, ok)
+	}
+	ev, ok = apiclient.ParsePresenceEvent("session_end", `{"session_id":"s1"}`)
+	if !ok || ev.Kind != "session_end" || ev.SessionID != "s1" {
+		t.Errorf("session_end: %+v ok=%v", ev, ok)
+	}
+	for _, bad := range []struct{ name, data string }{
+		{"future", `{}`},
+		{"session", `{"session_id":""}`},
+		{"activity", `{"session_id":"s1","activity":{"seq":0}}`},
+		{"session_end", `{"session_id":""}`},
+		{"reset", `not json`},
+	} {
+		if ev, ok := apiclient.ParsePresenceEvent(bad.name, bad.data); ok {
+			t.Errorf("%s %q accepted as %+v", bad.name, bad.data, ev)
 		}
 	}
 }

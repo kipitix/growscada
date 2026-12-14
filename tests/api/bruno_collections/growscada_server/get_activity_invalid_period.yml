@@ -1,0 +1,30 @@
+info:
+  name: get activity with an invalid period
+  type: http
+  seq: 2058
+
+http:
+  method: GET
+  url: http://{{API_SERVER}}/api/v0/projects/{{PROJECT_ID}}/activity?from=2030-01-01T00:00:00Z&to=2020-01-01T00:00:00Z
+  auth: inherit
+
+docs: |
+  `from >= to` (and a future `from`) is `400 invalid_period` as Problem
+  Details (task 47, ADR 0030).
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '400'
+    - expression: 'res.headers["content-type"]'
+      operator: contains
+      value: 'application/problem+json'
+    - expression: 'res.headers["growscada-schema-version"]'
+      operator: isDefined
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

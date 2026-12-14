@@ -188,3 +188,15 @@ func writeSSEMessage(w http.ResponseWriter, rc *http.ResponseController, message
 	}
 	return rc.Flush()
 }
+
+// writeSSENamedMessage writes one named SSE message without an id line within
+// eventWriteTimeout: an ephemeral presence message must not move Last-Event-ID.
+func writeSSENamedMessage(w http.ResponseWriter, rc *http.ResponseController, event string, payload []byte) error {
+	if err := rc.SetWriteDeadline(time.Now().Add(eventWriteTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, payload); err != nil {
+		return err
+	}
+	return rc.Flush()
+}

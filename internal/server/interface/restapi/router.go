@@ -36,6 +36,7 @@ type APIRouter struct {
 	labelHandlers          *LabelHandlers
 	eventsHandlers         *EventsHandlers
 	journalHandlers        *JournalHandlers
+	activityHandlers       *ActivityHandlers
 	operationHandlers      *OperationHandlers
 }
 
@@ -105,6 +106,7 @@ type Services struct {
 	DeviceConfig runtimeapp.DeviceConfigService
 	DeviceTokens runtimeapp.DeviceTokenService
 	Journal      runtimeapp.JournalService
+	Activity     runtimeapp.ActivityService
 	Operation    runtimeapp.OperationStateService
 }
 
@@ -135,7 +137,8 @@ func NewRouter(services Services, eventBus eventbus.EventBus, maxSSEClients int)
 		settingsHandlers:       NewSettingsHandler(services.Settings),
 		labelHandlers:          NewLabelHandler(services.Labels),
 		eventsHandlers:         NewEventsHandler(eventBus, projectService, maxSSEClients, WithDeviceTokens(services.DeviceTokens)),
-		journalHandlers:        NewJournalHandler(services.Journal, eventBus),
+		journalHandlers:        NewJournalHandler(services.Journal, services.Activity, eventBus),
+		activityHandlers:       NewActivityHandler(services.Activity),
 		operationHandlers:      NewOperationHandler(services.Operation),
 	}
 	for _, rt := range router.routes() {
@@ -327,6 +330,8 @@ func (r *APIRouter) routes() []route {
 		{"GET " + pp + "/tag-states", deploy.GetTagStates},
 		{"GET " + pp + apiv0.JournalPath, r.journalHandlers.GetJournal},
 		{"GET " + pp + apiv0.JournalEventsPath, r.journalHandlers.GetJournalEvents},
+		{"GET " + pp + apiv0.ActivityPath, r.activityHandlers.GetActivity},
+		{"POST " + pp + apiv0.ActivityPath, r.activityHandlers.PostActivity},
 		{"GET " + pp + apiv0.OperationPath, r.operationHandlers.GetOperation},
 		// A Deploy of the Draft took the Draft before task 72_4; it answers
 		// 410 and names the Deploy-of-a-saved-state route (removed with API

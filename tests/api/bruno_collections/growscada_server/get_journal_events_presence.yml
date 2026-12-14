@@ -1,0 +1,40 @@
+info:
+  name: get journal events with presence (SSE stream)
+  type: http
+  seq: 2059
+  tags:
+    - manual
+
+http:
+  method: GET
+  url: http://{{API_SERVER}}/api/v0/projects/{{PROJECT_ID}}/journal/events?presence=1
+  auth: inherit
+
+docs: |
+  The Project's live Journal stream with Presence (task 47, ADR 0030,
+  amendment 2026-12-14). Journal entries stay unnamed messages with `id:
+  <seq>` and `data: <Entry>`; presence messages are named (`session`,
+  `snapshot`, `activity`, `reset`, `session_end`) and carry no `id`, so they
+  never move `Last-Event-ID`. After the initial Journal catch-up the stream
+  answers `session` with the session_id and `snapshot` with the other active
+  sessions. Without `presence=1` the stream carries no presence messages; a
+  value other than `1` is 400. Bruno waits for the stream, which never ends;
+  cancel it manually to inspect the messages.
+
+runtime:
+  assertions:
+    - expression: 'res.status'
+      operator: eq
+      value: '200'
+    - expression: 'res.headers["content-type"]'
+      operator: eq
+      value: 'text/event-stream'
+    - expression: 'res.body'
+      operator: startsWith
+      value: ': connected'
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

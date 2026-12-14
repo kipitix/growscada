@@ -26,6 +26,7 @@ import (
 	"github.com/kipitix/growscada/internal/server/application"
 	runtimeapp "github.com/kipitix/growscada/internal/server/application/runtime"
 	"github.com/kipitix/growscada/internal/server/domain/draft"
+	"github.com/kipitix/growscada/internal/server/domain/event"
 	"github.com/kipitix/growscada/internal/server/domain/id"
 	"github.com/kipitix/growscada/internal/server/domain/project"
 	"github.com/kipitix/growscada/internal/server/domain/settings"
@@ -214,7 +215,7 @@ func sendJSON[T any](t *testing.T, srv *httptest.Server, method, path string, bo
 func StartAPI(t *testing.T, db *sql.DB) (*httptest.Server, application.TagService) {
 	t.Helper()
 	if _, err := db.ExecContext(context.Background(), "DELETE FROM engineering.library_imports; DELETE FROM engineering.draft_changes; DELETE FROM engineering.drafts; "+
-		"DELETE FROM runtime.deployments; DELETE FROM runtime.checkpoints; DELETE FROM runtime.device_tokens; DELETE FROM runtime.journal; DELETE FROM runtime.tags; "+
+		"DELETE FROM runtime.deployments; DELETE FROM runtime.checkpoints; DELETE FROM runtime.device_tokens; DELETE FROM runtime.journal; DELETE FROM runtime.activities; DELETE FROM runtime.tags; "+
 		"DELETE FROM runtime.environment_devices; DELETE FROM runtime.devices; DELETE FROM runtime.environments; "+
 		"DELETE FROM engineering.tags; "+
 		"DELETE FROM engineering.environment_devices; DELETE FROM engineering.devices; DELETE FROM engineering.environments; "+
@@ -254,6 +255,12 @@ func StartAPI(t *testing.T, db *sql.DB) (*httptest.Server, application.TagServic
 	deviceTokens := runtimeapp.NewDeviceTokenService(runtimepg.NewDeviceTokenRepositoryPostgres(db))
 	runtimeNode := inprocess.NewRuntimeNode(tagStateSvc, deviceTokens, deployments)
 	journal := runtimeapp.NewJournalService(runtimepg.NewJournalRepositoryPostgres(db))
+	activity := runtimeapp.NewActivityService(runtimepg.NewActivityRepositoryPostgres(db), journal, deployments)
+	bus.Subscribe(event.EventTypeDeploymentCreated, func(e event.Event) {
+		if created, ok := e.(runtimeapp.DeploymentCreatedEvent); ok {
+			activity.Reset(created.ProjectID().UUID())
+		}
+	})
 	operation := runtimeapp.NewOperationStateService(journal, deployments, tagStateSvc, runtimepg.NewCheckpointRepositoryPostgres(db))
 	tagSvc := application.NewTagService(content, runtimeNode)
 	widgetTypes := repositories.NewWidgetTypeRepositories(db)
@@ -296,6 +303,7 @@ func StartAPI(t *testing.T, db *sql.DB) (*httptest.Server, application.TagServic
 		DeviceConfig:   runtimeapp.NewDeviceConfigService(runtimepg.NewDeviceConfigRepositoryPostgres(db)),
 		DeviceTokens:   deviceTokens,
 		Journal:        journal,
+		Activity:       activity,
 		Operation:      operation,
 	}, bus, 100)
 

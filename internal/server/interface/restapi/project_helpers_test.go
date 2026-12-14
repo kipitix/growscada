@@ -54,6 +54,7 @@ type testServices struct {
 	draft        application.DraftService
 	draftChanges application.DraftChangesService
 	journal      runtimeapp.JournalService
+	activity     runtimeapp.ActivityService
 	operation    runtimeapp.OperationStateService
 	savedStates  application.SavedStateService
 	settings     application.SettingsService
@@ -86,6 +87,7 @@ func newServicesPublishingTo(publish func(event.Event), opts ...repositories.Opt
 	deviceTokens := runtimeapp.NewDeviceTokenService(runtimepg.NewDeviceTokenRepositoryPostgres(db))
 	runtimeNode := inprocess.NewRuntimeNode(states, deviceTokens, deployments)
 	journal := runtimeapp.NewJournalService(runtimepg.NewJournalRepositoryPostgres(db))
+	activity := runtimeapp.NewActivityService(runtimepg.NewActivityRepositoryPostgres(db), journal, deployments)
 	labelService := application.NewLabelService(labels, drafts, orgID)
 	return testServices{
 		projects:     application.NewProjectService(projectRepo, drafts, orgID),
@@ -106,6 +108,7 @@ func newServicesPublishingTo(publish func(event.Event), opts ...repositories.Opt
 		deviceConfig: runtimeapp.NewDeviceConfigService(runtimepg.NewDeviceConfigRepositoryPostgres(db)),
 		deviceTokens: deviceTokens,
 		journal:      journal,
+		activity:     activity,
 		operation:    runtimeapp.NewOperationStateService(journal, deployments, states, runtimepg.NewCheckpointRepositoryPostgres(db)),
 		savedStates:  application.NewSavedStateService(content, libraryContent, application.NewProjectFileBuilder(content), widgetTypes, labelService),
 		settings:     application.NewSettingsService(repositories.NewUserSettingsRepositoryPostgres(db), settings.SingleUser(), orgID),
@@ -122,7 +125,7 @@ func (s testServices) services() restapi.Services {
 		Draft: s.draft, DraftChanges: s.draftChanges,
 		Discard: s.discard, Deploy: s.deploy, ProjectFiles: s.projectFiles, Deployments: s.deployments,
 		DeviceConfig: s.deviceConfig, DeviceTokens: s.deviceTokens,
-		Journal: s.journal, Operation: s.operation, SavedStates: s.savedStates,
+		Journal: s.journal, Activity: s.activity, Operation: s.operation, SavedStates: s.savedStates,
 		Settings: s.settings, Labels: s.labels,
 	}
 }
