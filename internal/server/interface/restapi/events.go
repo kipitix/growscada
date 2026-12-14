@@ -200,3 +200,16 @@ func writeSSENamedMessage(w http.ResponseWriter, rc *http.ResponseController, ev
 	}
 	return rc.Flush()
 }
+
+// writeSSEHeartbeat writes a comment line within eventWriteTimeout: an idle
+// stream holds its connection open and detects a dead one instead of keeping a
+// presence session forever.
+func writeSSEHeartbeat(w http.ResponseWriter, rc *http.ResponseController) error {
+	if err := rc.SetWriteDeadline(time.Now().Add(eventWriteTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	if _, err := fmt.Fprint(w, ": heartbeat\n\n"); err != nil {
+		return err
+	}
+	return rc.Flush()
+}

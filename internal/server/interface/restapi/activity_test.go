@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -150,18 +151,89 @@ func TestJournalEvents_WithoutPresenceCreatesNoSession(t *testing.T) {
 		t.Errorf("a stream without presence opened %d sessions", activity.openCount)
 	}
 
-	// ?presence=2 is invalid input before the stream opens.
-	req, _ := http.NewRequest(http.MethodGet, url+"?presence=2", nil)
-	bad, err := http.DefaultClient.Do(req)
+	// Any presence value other than 1, including an empty one, is invalid
+	// input before the stream opens.
+	for _, query := range []string{"?presence=2", "?presence=", "?presence=0"} {
+		req, _ := http.NewRequest(http.MethodGet, url+query, nil)
+		bad, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bad.Body.Close()
+		if bad.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: %d, want 400", query, bad.StatusCode)
+		}
+		if ct := bad.Header.Get("Content-Type"); ct != "application/problem+json" {
+			t.Errorf("%s Content-Type %q", query, ct)
+		}
+	}
+}
+
+// failingCatchUpJournal answers the first page read and fails the catch-up
+// read inside the stream, after the response headers would have been written.
+type failingCatchUpJournal struct {
+	reads int
+}
+
+func (j *failingCatchUpJournal) Read(_ context.Context, _ uuid.UUID, _ int64, _ int) ([]recordv0.Entry, error) {
+	j.reads++
+	if j.reads == 1 {
+		return nil, nil
+	}
+	return nil, errors.New("journal read failed")
+}
+
+func (j *failingCatchUpJournal) Position(context.Context, uuid.UUID) (int64, error) {
+	return 0, nil
+}
+
+// TestJournalEvents_PresenceOpensAfterCatchUp: a stream whose initial catch-up
+// fails creates no presence session, because the session opens after the
+// catch-up so its snapshot matches the Journal position the client reached.
+func TestJournalEvents_PresenceOpensAfterCatchUp(t *testing.T) {
+	projectID := uuid.New()
+	activity := &fakeActivityService{}
+	journal := &failingCatchUpJournal{}
+	bus := eventbus.NewEventBus()
+	router := restapi.NewRouter(restapi.Services{Journal: journal, Activity: activity}, bus, 100)
+	srv := httptest.NewServer(router.ServeMux())
+	defer srv.Close()
+	defer router.Close()
+
+	url := srv.URL + apiv0.PathPrefix + apiv0.ProjectPath(projectID.String()) + apiv0.JournalEventsPath + "?from=0&presence=1"
+	req, _ := http.NewRequest(http.MethodGet, url, nil)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	bad.Body.Close()
-	if bad.StatusCode != http.StatusBadRequest {
-		t.Errorf("presence=2: %d, want 400", bad.StatusCode)
+	defer resp.Body.Close()
+	_, _ = bufio.NewReader(resp.Body).ReadString('\n')
+	time.Sleep(100 * time.Millisecond)
+	if activity.openCount != 0 {
+		t.Errorf("a failed catch-up opened %d presence sessions", activity.openCount)
 	}
-	if ct := bad.Header.Get("Content-Type"); ct != "application/problem+json" {
-		t.Errorf("presence=2 Content-Type %q", ct)
+}
+
+// TestJournalEvents_SendsHeartbeatComments: an idle live stream keeps its
+// connection alive and detects a dead one with a heartbeat comment.
+func TestJournalEvents_SendsHeartbeatComments(t *testing.T) {
+	projectID := uuid.New()
+	srv, _ := journalTestServer(t, &fakeJournalService{position: 3})
+	resp, br := openJournalStream(t, srv, projectID, "", nil)
+	defer resp.Body.Close()
+
+	line := make(chan string, 1)
+	go func() {
+		text, _ := br.ReadString('\n')
+		line <- text
+	}()
+	select {
+	case text := <-line:
+		if !strings.HasPrefix(text, ": heartbeat") {
+			t.Errorf("expected a heartbeat comment, got %q", text)
+		}
+	case <-time.After(7 * time.Second):
+		t.Fatal("no heartbeat comment on an idle live stream")
 	}
 }
 

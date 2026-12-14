@@ -108,8 +108,9 @@ func (h *JournalHandlers) GetJournalEvents(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	rawPresence := r.URL.Query().Get(apiv0.JournalQueryPresence)
-	if rawPresence != "" && rawPresence != "1" {
+	query := r.URL.Query()
+	rawPresence := query.Get(apiv0.JournalQueryPresence)
+	if query.Has(apiv0.JournalQueryPresence) && rawPresence != "1" {
 		sendProblem(w, NewBadRequest(fmt.Sprintf("%s: '%s' is not 1", apiv0.JournalQueryPresence, rawPresence), r.URL.Path))
 		return
 	}
@@ -172,15 +173,6 @@ func (h *JournalHandlers) GetJournalEvents(w http.ResponseWriter, r *http.Reques
 	}
 	var presenceSession runtimeapp.PresenceSession
 	var presenceEvents <-chan runtimeapp.PresenceEvent
-	if presence {
-		opened, err := h.activity.OpenPresence(r.Context(), projectID)
-		if err != nil {
-			sendError(w, r, err)
-			return
-		}
-		presenceSession, presenceEvents = opened, opened.Events
-		defer h.activity.ClosePresence(projectID, opened.ID)
-	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -203,10 +195,19 @@ func (h *JournalHandlers) GetJournalEvents(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if presence {
-		if err := writePresenceEvent(w, apiv0.PresenceEventSession, apiv0.PresenceSessionEvent{SessionID: presenceSession.ID}); err != nil {
+		// The session opens after the initial catch-up so its snapshot belongs
+		// to the Deployment the client has just been brought to (ADR 0030,
+		// amendment 2026-12-14).
+		opened, err := h.activity.OpenPresence(r.Context(), projectID)
+		if err != nil {
 			return
 		}
-		if err := writePresenceEvent(w, apiv0.PresenceEventSnapshot, presenceSnapshotOf(presenceSession.Snapshot)); err != nil {
+		presenceSession, presenceEvents = opened, opened.Events
+		defer h.activity.ClosePresence(projectID, opened.ID)
+		if err := writePresenceMessage(w, apiv0.PresenceEventSession, apiv0.PresenceSessionEvent{SessionID: presenceSession.ID}); err != nil {
+			return
+		}
+		if err := writePresenceMessage(w, apiv0.PresenceEventSnapshot, presenceSnapshotOf(presenceSession.Snapshot)); err != nil {
 			return
 		}
 	}
@@ -228,6 +229,9 @@ func (h *JournalHandlers) GetJournalEvents(w http.ResponseWriter, r *http.Reques
 			}
 		case <-wake:
 		case <-ticker.C:
+			if err := writeSSEHeartbeat(w, http.NewResponseController(w)); err != nil {
+				return
+			}
 		}
 		last, err = h.catchUp(r.Context(), w, projectID, last)
 		if err != nil {
@@ -294,9 +298,9 @@ func (h *JournalHandlers) writePresenceEvent(w http.ResponseWriter, event runtim
 	return writeSSENamedMessage(w, http.NewResponseController(w), name, data)
 }
 
-// writePresenceEventPayload writes one named presence message from the API's
-// DTO. The session and snapshot messages are written from the handler once.
-func writePresenceEvent(w http.ResponseWriter, name string, payload any) error {
+// writePresenceMessage writes one named presence message from the API's DTO.
+// The session and snapshot messages are written from the handler once.
+func writePresenceMessage(w http.ResponseWriter, name string, payload any) error {
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return err
