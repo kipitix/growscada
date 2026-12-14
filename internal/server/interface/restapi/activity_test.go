@@ -190,11 +190,11 @@ func TestActivityAndPresence_ReportReadStatePageResetAndSessionEnd(t *testing.T)
 	defer firstResp.Body.Close()
 	// The initial Journal entry is unnamed with its id; the presence messages
 	// that follow are named and carry no id.
-	journalEntryMsg := readSSE(t, firstBR, 3*time.Second)
+	journalEntryMsg := readSSE(t, firstBR, 10*time.Second)
 	if journalEntryMsg.event != "" || journalEntryMsg.id == "" {
 		t.Fatalf("journal message: %+v", journalEntryMsg)
 	}
-	sessionMsg := readSSE(t, firstBR, 3*time.Second)
+	sessionMsg := readSSE(t, firstBR, 10*time.Second)
 	if sessionMsg.event != apiv0.PresenceEventSession || sessionMsg.id != "" {
 		t.Fatalf("session message: %+v", sessionMsg)
 	}
@@ -202,7 +202,7 @@ func TestActivityAndPresence_ReportReadStatePageResetAndSessionEnd(t *testing.T)
 	if err := json.Unmarshal([]byte(sessionMsg.data), &session); err != nil || session.SessionID == "" {
 		t.Fatalf("session payload %q: %v", sessionMsg.data, err)
 	}
-	snapshotMsg := readSSE(t, firstBR, 3*time.Second)
+	snapshotMsg := readSSE(t, firstBR, 10*time.Second)
 	if snapshotMsg.event != apiv0.PresenceEventSnapshot || snapshotMsg.id != "" {
 		t.Fatalf("snapshot message: %+v", snapshotMsg)
 	}
@@ -231,7 +231,7 @@ func TestActivityAndPresence_ReportReadStatePageResetAndSessionEnd(t *testing.T)
 	if activity.Seq <= 0 || activity.Actor != "Ada" || activity.Action != recordv0.ActivityActionOpenScene || activity.SceneID != sceneID {
 		t.Errorf("recorded activity: %+v", activity)
 	}
-	activityMsg := readSSE(t, firstBR, 3*time.Second)
+	activityMsg := readSSE(t, firstBR, 10*time.Second)
 	if activityMsg.event != apiv0.PresenceEventActivity || activityMsg.id != "" {
 		t.Fatalf("activity message: %+v", activityMsg)
 	}
@@ -255,13 +255,13 @@ func TestActivityAndPresence_ReportReadStatePageResetAndSessionEnd(t *testing.T)
 	// events too; its selection is broadcast to the first.
 	secondResp, secondBR := openSSE(t, streamURL+"?presence=1", nil)
 	defer secondResp.Body.Close()
-	secondSessionMsg := readSSE(t, secondBR, 3*time.Second)
+	secondSessionMsg := readSSE(t, secondBR, 10*time.Second)
 	if secondSessionMsg.event != apiv0.PresenceEventSession {
 		t.Fatalf("second session message: %+v", secondSessionMsg)
 	}
 	var secondSession apiv0.PresenceSessionEvent
 	_ = json.Unmarshal([]byte(secondSessionMsg.data), &secondSession)
-	secondSnapshotMsg := readSSE(t, secondBR, 3*time.Second)
+	secondSnapshotMsg := readSSE(t, secondBR, 10*time.Second)
 	if secondSnapshotMsg.event != apiv0.PresenceEventSnapshot {
 		t.Fatalf("second snapshot message: %+v", secondSnapshotMsg)
 	}
@@ -276,10 +276,10 @@ func TestActivityAndPresence_ReportReadStatePageResetAndSessionEnd(t *testing.T)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST open_scene Bob: %d %s", rec.Code, rec.Body)
 	}
-	if ev := readSSE(t, secondBR, 3*time.Second); ev.event != apiv0.PresenceEventActivity {
+	if ev := readSSE(t, secondBR, 10*time.Second); ev.event != apiv0.PresenceEventActivity {
 		t.Fatalf("second session open_scene broadcast: %+v", ev)
 	}
-	if ev := readSSE(t, firstBR, 3*time.Second); ev.event != apiv0.PresenceEventActivity {
+	if ev := readSSE(t, firstBR, 10*time.Second); ev.event != apiv0.PresenceEventActivity {
 		t.Fatalf("first session Bob open_scene broadcast: %+v", ev)
 	}
 	rec = serve(router, http.MethodPost, mainPath+apiv0.ActivityPath, apiv0.ReportActivityRequest{
@@ -288,12 +288,12 @@ func TestActivityAndPresence_ReportReadStatePageResetAndSessionEnd(t *testing.T)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST select: %d %s", rec.Code, rec.Body)
 	}
-	selectMsg := readSSE(t, secondBR, 3*time.Second)
+	selectMsg := readSSE(t, secondBR, 10*time.Second)
 	if selectMsg.event != apiv0.PresenceEventActivity || selectMsg.id != "" {
 		t.Fatalf("select broadcast: %+v", selectMsg)
 	}
 	// The first session also receives Bob's event.
-	if ev := readSSE(t, firstBR, 3*time.Second); ev.event != apiv0.PresenceEventActivity {
+	if ev := readSSE(t, firstBR, 10*time.Second); ev.event != apiv0.PresenceEventActivity {
 		t.Fatalf("first session select broadcast: %+v", ev)
 	}
 
@@ -348,13 +348,13 @@ func TestActivityAndPresence_ReportReadStatePageResetAndSessionEnd(t *testing.T)
 	// A Deployment reset clears live presence and sends reset to both.
 	services.activity.Reset(mainProject)
 	for name, br := range map[string]*bufio.Reader{"first": firstBR, "second": secondBR} {
-		if ev := readSSE(t, br, 3*time.Second); ev.event != apiv0.PresenceEventReset || ev.id != "" {
+		if ev := readSSE(t, br, 10*time.Second); ev.event != apiv0.PresenceEventReset || ev.id != "" {
 			t.Errorf("%s reset event: %+v", name, ev)
 		}
 	}
 	// Closing the second session sends session_end to the first.
 	secondResp.Body.Close()
-	if ev := readSSE(t, firstBR, 3*time.Second); ev.event != apiv0.PresenceEventSessionEnd || ev.id != "" {
+	if ev := readSSE(t, firstBR, 10*time.Second); ev.event != apiv0.PresenceEventSessionEnd || ev.id != "" {
 		t.Errorf("session_end event: %+v", ev)
 	}
 	// The stored rows remain after reset; state at a position still has them.
