@@ -1,5 +1,18 @@
 # growscada [CHANGELOG](https://keepachangelog.com/en/1.1.0/)
 
+## [0.0.154] - 2026-12-15
+
+### Added
+
+- **Действия пользователей и подсветка объектов** (задача 47)
+  - Activity — отдельная запись Runtime-узла рядом с Journal: `recordv0.Activity` (`seq`, `at_position`, `timestamp`, `project_id`, `actor`, `action`, `scene_id`, `widget_id?`), `ActivityAction` (`hover_enter`/`hover_leave`/`select`/`deselect`/`open_scene`), `ActivityState`, `ActivityTarget`; `record/v0` 0.7 → 0.8 и `api/v0` 0.50 → 0.51, схемы `record/0.8.json` и `api/0.51.json` записаны `make schemas`
+  - миграция `runtime/20261215000000_activities`: `runtime.activities` с собственным `BIGSERIAL` и двумя индексами, каскад с Project; `ActivityRepository` (`activity_codec.go`, `activity_repository_postgres.go`) только `runtime.*` и `public.projects`; Journal, Checkpoints, Draft и outbox не меняются
+  - `application/runtime.ActivityService`: серверная state machine (`hover_enter`/`hover_leave`, `select`/`deselect`, `open_scene`, no-op без записи), валидация сессии, непустого автора, Deployment и цели (`presence_session_expired`, `project_not_deployed`, `stale_target`), in-memory Presence-реестр с сессиями, snapshot, `reset` по `deployment_created`, `session_end` на disconnect и отбрасыванием медленного клиента; read model `StateAt` с границей Deployment и капами hover 10 с / select и Scene 5 мин, страница `Page`
+  - живой поток Journal `GET …/journal/events?from=<seq>&presence=1`: журнальные записи — прежние с `id: <seq>`, presence-события `session`/`snapshot`/`activity`/`reset`/`session_end` — именованные без `id`, `Last-Event-ID` не сбивается; без параметра прежний поток, значение не `1` — 400; маршруты `POST …/activity`, `GET …/activity?at=`, `GET …/activity?from=&to=&limit=`; `apiclient`: `ReportActivity`, `ActivityStateAt`, `ActivityPage`, `JournalEventsURL(from, presence bool)`, `ParsePresenceEvent`
+  - UI: Operation открывает поток с `presence=1` только при заданном `Misc · User name` и показывает подсказку-ссылку без имени, шлёт `open_scene`/`hover_enter`/`hover_leave`/`select`/`deselect` через bridge iframe (без `mousemove`) и очередь запросов, рисует серверное наложение (тонкая обводка hover, заметная — select, до трёх имён и `+N`, стабильные цвета авторов) и бейджи Scene-табов, переподключает presence после `reset`/reconnect, скрывает Presence при ошибке и закрывает поток при скрытии режима/вкладки; History не запрашивает presence, переключает ленты `Both`/`Journal`/`Actions`, фильтрует по виду, автору и Scene, показывает Activity-строки, наложение и бейджи из `ActivityState`, переходит по `open_scene`, применяет капы и опрашивает Activity каждые 2 с у живого края
+  - Bruno: `post_activity_expired_session` (409), `get_activity_at`, `get_activity_from_to`, `get_activity_invalid_period` (400) и manual `get_journal_events_presence`; `requestBodies` знает тело `POST …/activity`
+  - проверки: `make build`, `make test`, `make bruno_test`; ручной проход в PWA (Operation + History, desktop/mobile)
+
 ## [0.0.153] - 2026-12-07
 
 ### Added

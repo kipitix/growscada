@@ -1,6 +1,7 @@
 package livescene
 
 import (
+	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
@@ -9,11 +10,16 @@ import (
 // widgetFrame is a live widget's sandboxed iframe. Its document is loaded once
 // per Srcdoc; new inputs are delivered with postMessage, so the widget neither
 // flickers nor restarts its animations. Inputs are sent only after the iframe
-// reports it is ready, and then whenever they change.
+// reports it is ready, and then whenever they change. When Presence is on the
+// iframe's raw hover and click transitions are handed to OnPresence with the
+// Widget's ID; the parent sends them to the server (task 47).
 type widgetFrame struct {
 	app.Compo
 	Srcdoc     string
 	InputsJSON string
+	WidgetID   uuid.UUID
+	Presence   bool
+	OnPresence func(action string, widgetID *uuid.UUID)
 
 	ctx          app.Context
 	onMessage    app.Func
@@ -23,7 +29,14 @@ type widgetFrame struct {
 }
 
 func (f *widgetFrame) Render() app.UI {
-	return uiutil.WidgetIFrame()
+	frame := uiutil.WidgetIFrame()
+	if f.Presence {
+		// Operation's widgets take pointer events so the bridge hears hover
+		// and taps; the highlight layer drawn over them stays transparent to
+		// pointers and does not block the Widget's own buttons.
+		frame = frame.Style("pointer-events", "auto")
+	}
+	return frame
 }
 
 func (f *widgetFrame) OnMount(ctx app.Context) {
@@ -34,13 +47,27 @@ func (f *widgetFrame) OnMount(ctx app.Context) {
 			return nil
 		}
 		data := e.Get("data")
-		if data.Type() != app.TypeObject || data.Get("type").String() != uiutil.MessageReady {
+		if data.Type() != app.TypeObject {
 			return nil
 		}
-		f.ctx.Dispatch(func(ctx app.Context) {
-			f.ready = true
-			f.sendInputs()
-		})
+		switch data.Get("type").String() {
+		case uiutil.MessageReady:
+			f.ctx.Dispatch(func(ctx app.Context) {
+				f.ready = true
+				f.sendInputs()
+			})
+		case uiutil.MessagePresence:
+			if !f.Presence || f.OnPresence == nil {
+				return nil
+			}
+			action := data.Get("action").String()
+			widgetID := f.WidgetID
+			f.ctx.Dispatch(func(app.Context) {
+				if f.OnPresence != nil {
+					f.OnPresence(action, &widgetID)
+				}
+			})
+		}
 		return nil
 	})
 	app.Window().Call("addEventListener", "message", f.onMessage)

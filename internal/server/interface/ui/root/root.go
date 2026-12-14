@@ -22,6 +22,7 @@ import (
 	"github.com/kipitix/growscada/internal/server/interface/ui/project"
 	"github.com/kipitix/growscada/internal/server/interface/ui/toast"
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
+	"github.com/kipitix/growscada/internal/server/interface/ui/username"
 )
 
 type Mode string
@@ -224,6 +225,10 @@ func (r *Root) OnMount(ctx app.Context) {
 	// main menu alone, the one place the name is shown and set.
 	ctx.Handle(labels.ActionOpen, func(ctx app.Context, _ app.Action) {
 		r.openMiscPage(misc.PageLabels)
+	})
+	// Operation's presence hint opens the User name page the same way (task 47).
+	ctx.Handle(username.ActionOpen, func(ctx app.Context, _ app.Action) {
+		r.openMiscPage(misc.PageUserName)
 	})
 	// The menu follows the entities it lists and the project Operation or
 	// History shows: a list changes while it is open, a project is renamed or
@@ -851,6 +856,7 @@ button[data-gs-icon] {
 
 func (r *Root) Render() app.UI {
 	r.misc.SetShown(r.currentMode == ModeMisc)
+	r.operation.SetShown(r.currentMode == ModeOperation)
 	r.history.SetShown(r.currentMode == ModeHistory)
 	return app.Div().
 		Style("display", "flex").

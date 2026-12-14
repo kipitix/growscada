@@ -214,22 +214,45 @@ const (
 	MessageInputs = "inputs"
 )
 
+// MessagePresence is sent by a live widget iframe to its parent when the
+// pointer enters or leaves it or the person taps/clicks it (task 47). The
+// parent knows which Widget the frame is and adds its ID.
+const MessagePresence = "presence"
+
 // liveWidgetTail listens for inputs messages from the parent window only and
 // announces readiness, so the parent sends inputs no earlier than the iframe
-// can apply them.
+// can apply them. With presence enabled it also reports raw pointer
+// transitions: entering the widget, leaving it and clicking/tapping it; no
+// mousemove is sent.
 const liveWidgetTail = `window.addEventListener("message",function(e){` +
 	`if(e.source!==window.parent)return;var m=e.data;` +
 	`if(!m||m.type!=="` + MessageInputs + `"||typeof render!=="function")return;` +
 	`try{render(m.inputs);}catch(err){}});` +
 	`window.parent.postMessage({type:"` + MessageReady + `"},"*");`
 
+// liveWidgetPresenceTail adds the raw presence bridge to the live tail. It
+// reports hover_enter, hover_leave and select only; mousemove inside the
+// widget is never sent. The server decides what is highlighted.
+const liveWidgetPresenceTail = liveWidgetTail +
+	`(function(){` +
+	`function p(a){window.parent.postMessage({type:"` + MessagePresence + `",action:a},"*");}` +
+	`document.addEventListener("mouseenter",function(){p("hover_enter");});` +
+	`document.addEventListener("mouseleave",function(){p("hover_leave");});` +
+	`document.addEventListener("click",function(){p("select");});` +
+	`})();`
+
 // BuildLiveSrcdoc constructs the srcdoc of a live widget (Operation): the
 // iframe is loaded once and render(inputs) is called on every inputs message
 // from the parent, without reloading it. A live widget is always on a Scene,
-// so its background is SceneWidgetBackground. The script contract is in
-// docs/widget_type_contract.md.
-func BuildLiveSrcdoc(htmlTemplate, script string) string {
-	return srcdocPage(htmlTemplate, script, liveWidgetTail, SceneWidgetBackground)
+// so its background is SceneWidgetBackground. With presence the widget's
+// iframe bridge reports hover and selection to the parent; History keeps it
+// off. The script contract is in docs/widget_type_contract.md.
+func BuildLiveSrcdoc(htmlTemplate, script string, presence ...bool) string {
+	tail := liveWidgetTail
+	if len(presence) > 0 && presence[0] {
+		tail = liveWidgetPresenceTail
+	}
+	return srcdocPage(htmlTemplate, script, tail, SceneWidgetBackground)
 }
 
 // TypeHintLabel returns the display label of an InputPort's type hint; an

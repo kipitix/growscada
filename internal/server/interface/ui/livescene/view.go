@@ -30,15 +30,36 @@ type View struct {
 	// page's CSS, so the View must re-render when it changes; the value itself
 	// is not used. Widgets themselves are transparent, theme-independent.
 	Theme string
+	// PresenceEnabled turns on the iframe's raw hover/click bridge (Operation)
+	// and lets Widgets take pointer events; History leaves it off.
+	PresenceEnabled bool
+	// OnPresence receives the raw transitions of the iframe bridge: hover_enter,
+	// hover_leave and select with the Widget ID (nil means the Scene itself
+	// when fired by the View). The server decides what is highlighted.
+	OnPresence func(action string, widgetID *uuid.UUID)
+	// Overlays are the active highlights of the Scene, by Widget ID: who
+	// hovers and who selected each Widget. An empty map draws nothing.
+	Overlays map[uuid.UUID]Highlight
+	// SceneHover is the stack of authors hovering the Scene background itself.
+	SceneHover []uiutil.PresenceAuthor
 
 	// srcdocs caches the live document of each WidgetType (by ID): it depends
 	// on the WidgetType only, not on Tag values.
 	srcdocs map[uuid.UUID]cachedSrcdoc
 }
 
+// Highlight is the active highlight state of one Widget drawn by a View: the
+// authors hovering it and the authors selecting it, already summarized per
+// author.
+type Highlight struct {
+	Hovers     []uiutil.PresenceAuthor
+	Selections []uiutil.PresenceAuthor
+}
+
 // cachedSrcdoc is a live document with what it was built from.
 type cachedSrcdoc struct {
 	htmlTemplate, script string
+	presence             bool
 	srcdoc               string
 }
 
@@ -58,8 +79,8 @@ func (v *View) Render() app.UI {
 			continue
 		}
 		c, ok := cached[wt.ID]
-		if !ok || c.htmlTemplate != wt.HtmlTemplate || c.script != wt.Script {
-			c = cachedSrcdoc{wt.HtmlTemplate, wt.Script, uiutil.BuildLiveSrcdoc(wt.HtmlTemplate, wt.Script)}
+		if !ok || c.htmlTemplate != wt.HtmlTemplate || c.script != wt.Script || c.presence != v.PresenceEnabled {
+			c = cachedSrcdoc{wt.HtmlTemplate, wt.Script, v.PresenceEnabled, uiutil.BuildLiveSrcdoc(wt.HtmlTemplate, wt.Script, v.PresenceEnabled)}
 		}
 		v.srcdocs[wt.ID] = c
 	}
@@ -73,8 +94,13 @@ func (v *View) Render() app.UI {
 		// Centred while the Scene fits; once it does not, auto margins
 		// collapse to 0 and it scrolls from its top-left corner unclipped.
 		Style("margin", "auto").
-		Style("overflow", "hidden").
-		Body(v.layers(textMuted)...)
+		Style("overflow", "hidden")
+	if v.PresenceEnabled && v.OnPresence != nil {
+		canvas = canvas.
+			OnMouseEnter(func(app.Context, app.Event) { v.OnPresence("hover_enter", nil) }).
+			OnMouseLeave(func(app.Context, app.Event) { v.OnPresence("hover_leave", nil) })
+	}
+	canvas = canvas.Body(v.layers(textMuted)...)
 
 	return app.Div().
 		Style("flex", "1").
@@ -111,10 +137,21 @@ func (v *View) layers(textMuted string) []app.UI {
 	for _, w := range v.Widgets {
 		widgets = append(widgets, v.renderWidget(w, textMuted))
 	}
-	return []app.UI{
+	layers := []app.UI{
 		&uiutil.SceneBackground{HTML: v.Scene.BackgroundHTML},
 		uiutil.SceneWidgetLayer(widgets),
 	}
+	if summary := uiutil.PresenceSummary(v.SceneHover); summary != "" {
+		layers = append(layers, app.Div().
+			Attr("data-presence-scene-hover", summary).
+			Style("position", "absolute").
+			Style("inset", "0").
+			Style("box-sizing", "border-box").
+			Style("border", "1px solid "+uiutil.AuthorColor(v.SceneHover[0].Name)).
+			Style("pointer-events", "none").
+			Style("z-index", "1000000"))
+	}
+	return layers
 }
 
 func (v *View) renderWidget(w apiv0.WidgetResponse, textMuted string) app.UI {
@@ -126,10 +163,21 @@ func (v *View) renderWidget(w apiv0.WidgetResponse, textMuted string) app.UI {
 		quality = WidgetQuality(w, wt, v.Tags, v.Connected)
 	} else {
 		// WidgetType not loaded yet or deleted — show the widget name instead.
-		srcdoc = uiutil.BuildLiveSrcdoc(uiutil.WidgetNamePlaceholder(w.Name, textMuted), "")
+		srcdoc = uiutil.BuildLiveSrcdoc(uiutil.WidgetNamePlaceholder(w.Name, textMuted), "", v.PresenceEnabled)
 		inputsJSON = uiutil.InputsJSON(nil)
 	}
 
+	highlight := Highlight{}
+	if v.Overlays != nil {
+		highlight = v.Overlays[w.ID]
+	}
+	body := []app.UI{
+		&widgetFrame{Srcdoc: srcdoc, InputsJSON: inputsJSON, WidgetID: w.ID, Presence: v.PresenceEnabled, OnPresence: v.OnPresence},
+		renderQualityMarker(quality),
+	}
+	if layer := renderHighlight(highlight); layer != nil {
+		body = append(body, layer)
+	}
 	return app.Div().
 		Style("position", "absolute").
 		Style("left", "0").
@@ -139,10 +187,84 @@ func (v *View) renderWidget(w apiv0.WidgetResponse, textMuted string) app.UI {
 		Style("transform-origin", "0 0").
 		Style("transform", w.TransformMatrix.CSS).
 		Style("z-index", fmt.Sprint(w.Position.Z)).
-		Body(
-			&widgetFrame{Srcdoc: srcdoc, InputsJSON: inputsJSON},
-			renderQualityMarker(quality),
-		)
+		Body(body...)
+}
+
+// renderHighlight draws the server-owned presence highlight over one Widget:
+// a noticeable border for a selection, a thin one for a hover, and up to
+// three author labels plus "+N". The layer is transparent to pointers, so the
+// Widget's own buttons keep working.
+func renderHighlight(highlight Highlight) app.UI {
+	if len(highlight.Hovers) == 0 && len(highlight.Selections) == 0 {
+		return nil
+	}
+	layer := app.Div().
+		Style("position", "absolute").
+		Style("inset", "0").
+		Style("box-sizing", "border-box").
+		Style("pointer-events", "none").
+		Style("z-index", "1")
+	authors := highlight.Selections
+	if len(authors) > 0 {
+		border := "3px solid " + uiutil.AuthorColor(authors[0].Name)
+		layer = layer.Style("border", border).
+			Attr("data-presence-selection", uiutil.PresenceSummary(authors))
+	} else {
+		authors = highlight.Hovers
+		layer = layer.Style("border", "1px solid "+uiutil.AuthorColor(authors[0].Name)).
+			Attr("data-presence-hover", uiutil.PresenceSummary(authors))
+	}
+	layer = layer.Body(renderPresenceLabels(authors))
+	return layer
+}
+
+// renderPresenceLabels stacks up to three author labels in the top-left
+// corner of the object and adds "+N" when more authors are on it.
+func renderPresenceLabels(authors []uiutil.PresenceAuthor) app.UI {
+	shown := authors
+	extra := 0
+	if len(shown) > 3 {
+		extra = len(shown) - 3
+		shown = shown[:3]
+	}
+	chips := make([]app.UI, 0, len(shown)+1)
+	for _, author := range shown {
+		label := author.Name
+		if author.Count > 1 {
+			label = fmt.Sprintf("%s ×%d", author.Name, author.Count)
+		}
+		chips = append(chips, app.Span().
+			Style("display", "inline-block").
+			Style("padding", "1px 5px").
+			Style("margin", "2px").
+			Style("border-radius", "3px").
+			Style("font-size", "10px").
+			Style("line-height", "14px").
+			Style("color", "#fff").
+			Style("background", uiutil.AuthorColor(author.Name)).
+			Text(label))
+	}
+	if extra > 0 {
+		chips = append(chips, app.Span().
+			Style("display", "inline-block").
+			Style("padding", "1px 5px").
+			Style("margin", "2px").
+			Style("border-radius", "3px").
+			Style("font-size", "10px").
+			Style("line-height", "14px").
+			Style("color", "#fff").
+			Style("background", "rgba(0,0,0,0.65)").
+			Text(fmt.Sprintf("+%d", extra)))
+	}
+	return app.Div().
+		Attr("data-presence-labels", "true").
+		Style("position", "absolute").
+		Style("top", "0").
+		Style("left", "0").
+		Style("right", "0").
+		Style("display", "flex").
+		Style("flex-wrap", "wrap").
+		Body(chips...)
 }
 
 // renderQualityMarker overlays the Widget with its Quality: a yellow frame for

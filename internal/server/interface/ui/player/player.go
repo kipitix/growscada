@@ -39,6 +39,9 @@ type Events struct {
 	// are not replayed (ADR 0020). A native retry needs none: the stream
 	// catches up from the table by its position.
 	Lost func(exhausted bool)
+	// Presence delivers one named presence event of the live stream opened
+	// with presence=1 (task 47). It is nil for sources without presence.
+	Presence func(apiclient.PresenceEvent)
 }
 
 // Source is where a Player's entries come from. It does not say whether they
@@ -87,6 +90,9 @@ type Player struct {
 	// after schedules a delayed callback on the UI goroutine; ctx.After by
 	// default, replaceable by a test.
 	after func(time.Duration, func())
+	// onPresence receives named presence events of the current stream, when
+	// the owner asked for presence with WithPresence.
+	onPresence func(apiclient.PresenceEvent)
 }
 
 // New creates the Player of project over source. ctx is the owning component's
@@ -112,6 +118,13 @@ func New(ctx app.Context, project *apiclient.ProjectClient, source Source) *Play
 			p.onChange()
 		},
 	}
+	return p
+}
+
+// WithPresence hands this Player's stream's named presence events to onPresence
+// (task 47). A nil leaves them to the Source alone.
+func (p *Player) WithPresence(onPresence func(apiclient.PresenceEvent)) *Player {
+	p.onPresence = onPresence
 	return p
 }
 
@@ -268,6 +281,12 @@ func (p *Player) open() {
 				return
 			}
 			p.streamLost(exhausted)
+		},
+		Presence: func(ev apiclient.PresenceEvent) {
+			if p.closed || open != p.openSeq || p.onPresence == nil {
+				return
+			}
+			p.onPresence(ev)
 		},
 	})
 }

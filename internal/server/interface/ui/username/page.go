@@ -20,6 +20,10 @@ import (
 // with it, and an open history screen offers one (task 90).
 const ActionChanged = "username.changed"
 
+// ActionOpen asks Root to open the User name page from another mode, e.g. the
+// Operation presence hint (task 47).
+const ActionOpen = "username.open"
+
 // Page is the full-page editor of the user name. The Misc section owns whether
 // it is shown and wires OnBack; the page keeps the field and its refusal.
 type Page struct {

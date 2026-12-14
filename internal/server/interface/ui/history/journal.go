@@ -2,8 +2,10 @@ package history
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -44,6 +46,17 @@ func (h *History) renderJournal(view player.View) app.UI {
 				Style("font-weight", "600").
 				Body(
 					app.Span().Style("flex", "1").Text("Journal"),
+					historySelect().
+						Attr("data-history-feed-mode", "true").
+						Attr("aria-label", "Feed").
+						Body(
+							app.Option().Value("both").Selected(h.effectiveFeedMode() == "both").Text("Both"),
+							app.Option().Value("journal").Selected(h.effectiveFeedMode() == "journal").Text("Journal"),
+							app.Option().Value("actions").Selected(h.effectiveFeedMode() == "actions").Text("Actions"),
+						).
+						OnChange(func(ctx app.Context, _ app.Event) {
+							h.setFeedMode(ctx.JSSrc().Get("value").String())
+						}),
 					uiutil.IconButton(uiutil.IconFilter(), h.journalFilterIconKind(), true,
 						h.journalFilterTitle(), uiutil.ButtonBar,
 						func(app.Context, app.Event) { h.toggleJournalFilter() }).
@@ -51,7 +64,7 @@ func (h *History) renderJournal(view player.View) app.UI {
 					uiutil.Button("Hide", "", true, "Hide the Journal panel", uiutil.ButtonBar,
 						func(app.Context, app.Event) { h.toggleJournal() }),
 				),
-			h.renderJournalFilter(),
+			h.renderJournalFilter(view),
 			app.Div().
 				Attr("data-history-journal-list", "true").
 				Style("flex", "1").
@@ -61,7 +74,7 @@ func (h *History) renderJournal(view player.View) app.UI {
 				// The rows cut their summary with an ellipsis instead of
 				// widening the pane, as a Journal row never scrolls sideways.
 				Style("overflow-x", "hidden").
-				Body(h.renderJournalRows(view)...),
+				Body(h.renderFeedRows(view)...),
 		)
 	if h.compact {
 		return app.Div().
@@ -123,7 +136,7 @@ func (h *History) toggleJournal() {
 // renderJournalFilter is the row under the Journal's header: the kind of the
 // entries and a text over the row's summary. It narrows the loaded window
 // alone — the scale, the cursor and the playback stay whole.
-func (h *History) renderJournalFilter() app.UI {
+func (h *History) renderJournalFilter(view player.View) app.UI {
 	if !h.journalFilterOpen {
 		return app.Div()
 	}
@@ -139,16 +152,33 @@ func (h *History) renderJournalFilter() app.UI {
 				Attr("data-history-journal-filter-kind", "true").
 				Attr("id", "gs-journal-filter-kind").
 				Attr("name", "journal-filter-kind").
-				Attr("aria-label", "Filter the Journal by kind").
+				Attr("aria-label", "Filter the journal or activity by kind").
 				Body(
-					app.Option().Value("").Selected(h.journalFilterKind == "").Text("All kinds"),
+					app.Option().Value("").Selected(h.journalFilterKind == "" && h.feedFilterAction == "").Text("All kinds"),
 					app.Option().Value(string(recordv0.EntryTypeDeployment)).
-						Selected(h.journalFilterKind == recordv0.EntryTypeDeployment).Text("Deployments"),
+						Selected(h.journalFilterKind == recordv0.EntryTypeDeployment && h.feedFilterAction == "").Text("Deployments"),
 					app.Option().Value(string(recordv0.EntryTypeTagState)).
-						Selected(h.journalFilterKind == recordv0.EntryTypeTagState).Text("Tag states"),
+						Selected(h.journalFilterKind == recordv0.EntryTypeTagState && h.feedFilterAction == "").Text("Tag states"),
+					app.Option().Value("action:"+string(recordv0.ActivityActionHoverEnter)).
+						Selected(h.feedFilterAction == recordv0.ActivityActionHoverEnter).Text("Hover enter"),
+					app.Option().Value("action:"+string(recordv0.ActivityActionHoverLeave)).
+						Selected(h.feedFilterAction == recordv0.ActivityActionHoverLeave).Text("Hover leave"),
+					app.Option().Value("action:"+string(recordv0.ActivityActionSelect)).
+						Selected(h.feedFilterAction == recordv0.ActivityActionSelect).Text("Select"),
+					app.Option().Value("action:"+string(recordv0.ActivityActionDeselect)).
+						Selected(h.feedFilterAction == recordv0.ActivityActionDeselect).Text("Deselect"),
+					app.Option().Value("action:"+string(recordv0.ActivityActionOpenScene)).
+						Selected(h.feedFilterAction == recordv0.ActivityActionOpenScene).Text("Open scene"),
 				).
 				OnChange(func(ctx app.Context, _ app.Event) {
-					h.journalFilterKind = recordv0.EntryType(ctx.JSSrc().Get("value").String())
+					value := ctx.JSSrc().Get("value").String()
+					if action, ok := strings.CutPrefix(value, "action:"); ok {
+						h.feedFilterAction = recordv0.ActivityAction(action)
+						h.journalFilterKind = ""
+					} else {
+						h.journalFilterKind = recordv0.EntryType(value)
+						h.feedFilterAction = ""
+					}
 					h.update()
 				}),
 			app.Input().
@@ -179,6 +209,46 @@ func (h *History) renderJournalFilter() app.UI {
 						h.update()
 					}
 				}),
+			app.Input().
+				Attr("data-history-journal-filter-author", "true").
+				Attr("aria-label", "Filter by author").
+				Attr("placeholder", "Author").
+				Type("text").
+				Value(h.activityFilterAuthor).
+				Style("width", "90px").
+				Style("min-height", "30px").
+				Style("box-sizing", "border-box").
+				Style("padding", "3px 6px").
+				Style("font-size", "12px").
+				Style("border", "1px solid var(--border-input)").
+				Style("border-radius", "4px").
+				Style("background", "var(--input-bg)").
+				Style("color", "var(--text)").
+				OnInput(func(ctx app.Context, _ app.Event) {
+					h.activityFilterAuthor = ctx.JSSrc().Get("value").String()
+					h.update()
+				}),
+			historySelect().
+				Attr("data-history-journal-filter-scene", "true").
+				Attr("aria-label", "Filter by scene").
+				Body(append([]app.UI{app.Option().Value("").Selected(h.activityFilterScene == uuid.Nil).Text("All scenes")},
+					func() []app.UI {
+						options := make([]app.UI, 0, len(view.Scenes))
+						for _, scene := range view.Scenes {
+							options = append(options, app.Option().Value(scene.ID.String()).
+								Selected(h.activityFilterScene == scene.ID).Text(scene.Name))
+						}
+						return options
+					}()...)...).
+				OnChange(func(ctx app.Context, _ app.Event) {
+					raw := ctx.JSSrc().Get("value").String()
+					parsed, err := uuid.Parse(raw)
+					if err != nil {
+						parsed = uuid.Nil
+					}
+					h.activityFilterScene = parsed
+					h.update()
+				}),
 			uiutil.IconButton(uiutil.IconClose(), "ghost", h.journalFilterActive(),
 				"Clear the Journal filter", uiutil.ButtonBar,
 				func(app.Context, app.Event) { h.clearJournalFilter() }).
@@ -193,12 +263,13 @@ func (h *History) toggleJournalFilter() {
 
 func (h *History) clearJournalFilter() {
 	h.journalFilterText, h.journalFilterKind = "", ""
+	h.feedFilterAction, h.activityFilterAuthor, h.activityFilterScene = "", "", uuid.Nil
 	h.update()
 }
 
 // journalFilterActive says whether the filter narrows anything.
 func (h *History) journalFilterActive() bool {
-	return strings.TrimSpace(h.journalFilterText) != "" || h.journalFilterKind != ""
+	return strings.TrimSpace(h.journalFilterText) != "" || h.journalFilterKind != "" || h.activityFilterActive()
 }
 
 func (h *History) journalFilterIconKind() string {
@@ -256,50 +327,182 @@ func (h *History) renderJournalRows(view player.View) []app.UI {
 	}
 	rows := make([]app.UI, 0, end-start)
 	for _, entry := range entries[start:end] {
-		entry := entry
-		active := entry.Seq == h.cursor
-		// A row at or before the cursor has already been played: its entry is
-		// applied to the picture shown. The rows past the cursor are still ahead
-		// of the playhead, so they are dimmed until playing or a seek reaches
-		// them.
-		played := entry.Seq <= h.cursor
-		kind := ""
-		if active {
-			kind = "accent"
-		}
-		content := app.Div().
-			Style("display", "flex").
-			Style("align-items", "center").
-			Style("gap", "8px").
-			Style("width", "100%").
-			Body(
-				app.Span().
-					Style("flex-shrink", "0").
-					Style("font-variant-numeric", "tabular-nums").
-					Text(entryTime(entry).Format("15:04:05")),
-				journalTypeIcon(entry.Type),
-				app.Span().
-					Style("flex", "1").
-					Style("min-width", "0").
-					Style("overflow", "hidden").
-					Style("text-overflow", "ellipsis").
-					Style("white-space", "nowrap").
-					Text(journalSummary(entry, view)),
-			)
-		rows = append(rows, uiutil.ButtonWithContent(content, kind, true,
-			fmt.Sprintf("Jump to Journal entry #%d", entry.Seq), uiutil.ButtonRow,
-			func(app.Context, app.Event) { h.seekTo(entry.Seq, true) },
-			app.EventScope(strconv.FormatInt(entry.Seq, 10))).
-			Attr("data-journal-position", fmt.Sprint(entry.Seq)).
-			Attr("data-journal-played", strconv.FormatBool(played)).
-			Attr("id", journalRowID(entry.Seq)).
-			Attr("aria-current", strconv.FormatBool(active)).
-			Style("display", "flex").
-			Style("width", "100%").
-			Style("opacity", journalRowOpacity(played)).
-			Style("text-align", "left"))
+		rows = append(rows, h.renderJournalEntryRow(entry, view))
 	}
 	return rows
+}
+
+// renderFeedRows renders the right pane's list for the selected feed shape:
+// the combined chronology of Journal and Activity, the Journal alone or the
+// Activity alone, with the same filters and a window of journalWindow rows
+// around the cursor.
+func (h *History) renderFeedRows(view player.View) []app.UI {
+	mode := h.effectiveFeedMode()
+	if mode == "journal" {
+		return h.renderJournalRows(view)
+	}
+	activities := h.filteredActivities(view)
+	if mode == "actions" {
+		if len(activities) == 0 {
+			return []app.UI{h.renderJournalEmpty()}
+		}
+		return h.renderActivityWindow(activities, view)
+	}
+	entries := h.filteredJournalEntries(view)
+	if len(entries) == 0 && len(activities) == 0 {
+		return []app.UI{h.renderJournalEmpty()}
+	}
+	type feedItem struct {
+		at       time.Time
+		entry    *recordv0.Entry
+		activity *recordv0.Activity
+	}
+	items := make([]feedItem, 0, len(entries)+len(activities))
+	for i := range entries {
+		entry := entries[i]
+		items = append(items, feedItem{at: entryTime(entry), entry: &entry})
+	}
+	for i := range activities {
+		activity := activities[i]
+		items = append(items, feedItem{at: activityTime(activity), activity: &activity})
+	}
+	sort.SliceStable(items, func(i, j int) bool { return items[i].at.Before(items[j].at) })
+	if len(items) > journalWindow {
+		cursorAt := h.positionTime(h.cursor)
+		index := sort.Search(len(items), func(i int) bool { return !items[i].at.Before(cursorAt) })
+		start := index - journalWindow/2
+		if start < 0 {
+			start = 0
+		}
+		end := start + journalWindow
+		if end > len(items) {
+			end = len(items)
+			start = end - journalWindow
+			if start < 0 {
+				start = 0
+			}
+		}
+		items = items[start:end]
+	}
+	rows := make([]app.UI, 0, len(items))
+	for _, item := range items {
+		if item.entry != nil {
+			rows = append(rows, h.renderJournalEntryRow(*item.entry, view))
+		} else if item.activity != nil {
+			rows = append(rows, h.renderActivityRow(*item.activity, view))
+		}
+	}
+	return rows
+}
+
+func (h *History) renderActivityWindow(activities []recordv0.Activity, view player.View) []app.UI {
+	start := 0
+	index := sort.Search(len(activities), func(i int) bool { return activities[i].AtPosition >= h.cursor })
+	start = index - journalWindow/2
+	if start < 0 {
+		start = 0
+	}
+	end := start + journalWindow
+	if end > len(activities) {
+		end = len(activities)
+		start = end - journalWindow
+		if start < 0 {
+			start = 0
+		}
+	}
+	rows := make([]app.UI, 0, end-start)
+	for _, activity := range activities[start:end] {
+		rows = append(rows, h.renderActivityRow(activity, view))
+	}
+	return rows
+}
+
+func (h *History) renderActivityRow(activity recordv0.Activity, view player.View) app.UI {
+	active := activity.AtPosition == h.cursor
+	kind := ""
+	if active {
+		kind = "accent"
+	}
+	content := app.Div().
+		Style("display", "flex").
+		Style("align-items", "center").
+		Style("gap", "8px").
+		Style("width", "100%").
+		Body(
+			app.Span().
+				Style("flex-shrink", "0").
+				Style("font-variant-numeric", "tabular-nums").
+				Text(activityTime(activity).Format("15:04:05")),
+			app.Span().
+				Attr("data-activity-action", string(activity.Action)).
+				Attr("title", string(activity.Action)).
+				Style("flex-shrink", "0").
+				Style("width", "8px").
+				Style("height", "8px").
+				Style("border-radius", "50%").
+				Style("background", uiutil.AuthorColor(activity.Actor)),
+			app.Span().
+				Style("flex", "1").
+				Style("min-width", "0").
+				Style("overflow", "hidden").
+				Style("text-overflow", "ellipsis").
+				Style("white-space", "nowrap").
+				Text(activitySummary(activity, view)),
+		)
+	return uiutil.ButtonWithContent(content, kind, true,
+		fmt.Sprintf("Jump to Activity #%d", activity.Seq), uiutil.ButtonRow,
+		func(app.Context, app.Event) { h.seekToActivity(activity) },
+		app.EventScope(fmt.Sprintf("activity-%d", activity.Seq))).
+		Attr("data-activity-seq", fmt.Sprint(activity.Seq)).
+		Attr("data-activity-position", fmt.Sprint(activity.AtPosition)).
+		Attr("aria-current", strconv.FormatBool(active)).
+		Style("display", "flex").
+		Style("width", "100%").
+		Style("text-align", "left")
+}
+
+func (h *History) renderJournalEntryRow(entry recordv0.Entry, view player.View) app.UI {
+	active := entry.Seq == h.cursor
+	// A row at or before the cursor has already been played: its entry is
+	// applied to the picture shown. The rows past the cursor are still ahead
+	// of the playhead, so they are dimmed until playing or a seek reaches
+	// them.
+	played := entry.Seq <= h.cursor
+	kind := ""
+	if active {
+		kind = "accent"
+	}
+	content := app.Div().
+		Style("display", "flex").
+		Style("align-items", "center").
+		Style("gap", "8px").
+		Style("width", "100%").
+		Body(
+			app.Span().
+				Style("flex-shrink", "0").
+				Style("font-variant-numeric", "tabular-nums").
+				Text(entryTime(entry).Format("15:04:05")),
+			journalTypeIcon(entry.Type),
+			app.Span().
+				Style("flex", "1").
+				Style("min-width", "0").
+				Style("overflow", "hidden").
+				Style("text-overflow", "ellipsis").
+				Style("white-space", "nowrap").
+				Text(journalSummary(entry, view)),
+		)
+	return uiutil.ButtonWithContent(content, kind, true,
+		fmt.Sprintf("Jump to Journal entry #%d", entry.Seq), uiutil.ButtonRow,
+		func(app.Context, app.Event) { h.seekTo(entry.Seq, true) },
+		app.EventScope(strconv.FormatInt(entry.Seq, 10))).
+		Attr("data-journal-position", fmt.Sprint(entry.Seq)).
+		Attr("data-journal-played", strconv.FormatBool(played)).
+		Attr("id", journalRowID(entry.Seq)).
+		Attr("aria-current", strconv.FormatBool(active)).
+		Style("display", "flex").
+		Style("width", "100%").
+		Style("opacity", journalRowOpacity(played)).
+		Style("text-align", "left")
 }
 
 // journalRowID is the DOM id of a Journal row: the auto-scroll finds the row of
@@ -324,7 +527,11 @@ func journalRowOpacity(played bool) string {
 func (h *History) renderJournalEmpty() app.UI {
 	message := "No Journal entries loaded."
 	if h.journalFilterActive() {
-		message = "No Journal entries match the filter."
+		if h.effectiveFeedMode() == "actions" {
+			message = "No activities match the filter."
+		} else {
+			message = "No Journal entries match the filter."
+		}
 		if h.loadingAll {
 			message = "Searching the whole history…"
 		}

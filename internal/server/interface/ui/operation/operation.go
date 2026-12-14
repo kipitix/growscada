@@ -16,6 +16,7 @@ import (
 	"github.com/kipitix/growscada/internal/server/interface/ui/livescene"
 	"github.com/kipitix/growscada/internal/server/interface/ui/player"
 	"github.com/kipitix/growscada/internal/server/interface/ui/uiutil"
+	"github.com/kipitix/growscada/internal/server/interface/ui/username"
 )
 
 const sceneStorageKey = "operation:sceneID"
@@ -42,15 +43,56 @@ type Operation struct {
 	newSource func(*apiclient.ProjectClient) player.Source
 
 	selectedSceneID uuid.UUID
+
+	// shown and tabVisible gate the live stream (task 47): Presence exists
+	// only while Operation is the shown mode and the tab is visible; hiding
+	// either closes the stream and ends the session.
+	shown      bool
+	tabVisible bool
+	// author is the name from Misc · User name; empty keeps presence off and
+	// the screen points at the page.
+	author string
+	// ownSessionID is the presence session of the current stream; sessions
+	// holds every live session of the Project for the overlays and badges.
+	ownSessionID     string
+	presenceSessions map[string]apiv0.PresenceSession
+	presenceFailed   bool
+	presenceQueue    []presenceReport
+	presenceQueueGen uint64
+	presenceSending  bool
+	localHover       *presenceTarget
+	localSelection   *presenceTarget
+	openedSceneID    uuid.UUID
+	openedDeployment int
+	onVisibility     app.Func
 }
 
 func NewOperation(client *apiclient.Client) *Operation {
-	return &Operation{client: client}
+	return &Operation{
+		client:           client,
+		shown:            true,
+		tabVisible:       true,
+		presenceSessions: make(map[string]apiv0.PresenceSession),
+	}
 }
 
 func (o *Operation) OnMount(ctx app.Context) {
 	o.compoCtx, o.mounted = ctx, true
+	o.author = username.Stored(ctx)
+	o.tabVisible = tabVisible()
 	ctx.ObserveState("theme", &o.ThemeMode)
+	ctx.Handle(username.ActionChanged, func(ctx app.Context, a app.Action) {
+		if name, ok := a.Value.(string); ok && name != o.author {
+			o.author = name
+			o.resetPresence(false)
+			if o.mounted {
+				o.stopPlayer()
+				o.startPlayer()
+			}
+			o.compoCtx.Update()
+		}
+	})
+	o.listenVisibility()
 	o.selectedSceneID = uiutil.LoadID(ctx, o.sceneKey())
 	o.startPlayer()
 }
@@ -60,6 +102,26 @@ func (o *Operation) OnMount(ctx app.Context) {
 func (o *Operation) OnDismount() {
 	o.mounted = false
 	o.stopPlayer()
+	o.resetPresence(true)
+	o.noVisibility()
+}
+
+// SetShown says whether Operation is the mode on screen. Root sets it before
+// rendering; hiding the mode closes the live stream (and so ends the
+// presence session), returning makes the Player resync and reopen it.
+func (o *Operation) SetShown(shown bool) {
+	if o.shown == shown {
+		return
+	}
+	o.shown = shown
+	if !shown {
+		o.stopPlayer()
+		o.resetPresence(true)
+		return
+	}
+	if o.mounted {
+		o.startPlayer()
+	}
 }
 
 // SetProject shows the project id (uuid.Nil: none), dropping what was shown of
@@ -87,18 +149,26 @@ func (o *Operation) SetProject(id uuid.UUID) {
 // Player reads the starting state and opens the stream itself.
 func (o *Operation) startPlayer() {
 	o.stopPlayer()
-	if !o.mounted || o.content == nil {
+	if !o.mounted || o.content == nil || !o.shown || !o.tabVisible {
 		return
 	}
+	o.resetPresence(false)
 	var source player.Source
 	if o.newSource != nil {
 		source = o.newSource(o.content)
 	} else {
-		source = player.NewLiveSource(o.content)
+		live := player.NewLiveSource(o.content)
+		if o.author != "" {
+			live.WithPresence(true)
+		}
+		source = live
 	}
-	o.player = player.New(o.compoCtx, o.content, source).WithOnChange(func() {
-		o.compoCtx.Update()
-	})
+	o.player = player.New(o.compoCtx, o.content, source).
+		WithOnChange(func() {
+			o.compoCtx.Update()
+			o.ensureOpenScene()
+		}).
+		WithPresence(o.onPresenceEvent)
 	o.player.Resync()
 }
 
@@ -107,6 +177,7 @@ func (o *Operation) stopPlayer() {
 		o.player.Close()
 		o.player = nil
 	}
+	o.resetPresence(false)
 }
 
 // sceneKey is the LocalStorage key of the selected Scene of the project
@@ -119,6 +190,7 @@ func (o *Operation) selectScene(ctx app.Context, sceneID uuid.UUID) {
 	}
 	o.selectedSceneID = sceneID
 	uiutil.StoreID(ctx, o.sceneKey(), sceneID)
+	o.onSceneChanged()
 }
 
 func (o *Operation) Render() app.UI {
@@ -130,7 +202,13 @@ func (o *Operation) Render() app.UI {
 		view = o.player.View()
 	}
 	if !view.Deployed() {
-		return renderNotDeployed()
+		return app.Div().
+			Style("display", "flex").
+			Style("flex-direction", "column").
+			Style("flex", "1").
+			Style("min-width", "0").
+			Style("min-height", "0").
+			Body(o.renderUserNameHint(), renderNotDeployed())
 	}
 	selected := selectScene(view.Scenes, o.selectedSceneID)
 	return app.Div().
@@ -141,6 +219,7 @@ func (o *Operation) Render() app.UI {
 		Style("min-height", "0").
 		Style("border", "1px solid var(--border)").
 		Body(
+			o.renderUserNameHint(),
 			o.renderSceneTabs(view, selected),
 			o.renderScene(view, selected),
 		)
@@ -157,9 +236,25 @@ func (o *Operation) renderSceneTabs(view player.View, selected uuid.UUID) app.UI
 			bg, borderBottom, color, fontWeight = "var(--bg)", "2px solid var(--accent)", "var(--accent)", "600"
 		}
 
+		sceneAuthors := o.scenePresenceAuthors(sc.ID)
+		sceneLabel := []app.UI{app.Span().Text(sc.Name)}
+		if summary := uiutil.PresenceSummary(sceneAuthors); summary != "" {
+			sceneLabel = append(sceneLabel, app.Span().
+				Attr("data-scene-presence", sc.ID.String()).
+				Style("margin-left", "6px").
+				Style("padding", "0 5px").
+				Style("border-radius", "8px").
+				Style("font-size", "10px").
+				Style("font-weight", "600").
+				Style("color", "#fff").
+				Style("background", "var(--accent)").
+				Text(summary))
+		}
 		tabs = append(tabs, app.Div().
 			Attr("role", "tab").
 			Attr("aria-selected", active).
+			Style("display", "inline-flex").
+			Style("align-items", "center").
 			Style("padding", "6px 14px").
 			Style("font-size", "13px").
 			Style("cursor", "pointer").
@@ -169,7 +264,7 @@ func (o *Operation) renderSceneTabs(view player.View, selected uuid.UUID) app.UI
 			Style("color", color).
 			Style("font-weight", fontWeight).
 			Style("white-space", "nowrap").
-			Text(sc.Name).
+			Body(sceneLabel...).
 			// Scoped by the scene: go-app keeps a handler of the same func
 			// literal on a reused tab, which would select the scene it showed
 			// before the list changed.
@@ -203,6 +298,8 @@ func (o *Operation) renderScene(view player.View, selected uuid.UUID) app.UI {
 	}
 
 	widgets := view.Widgets(sc.ID)
+	overlays, sceneHover := o.overlaysFor(sc.ID)
+	presenceEnabled := o.author != "" && !o.presenceFailed
 	return &livescene.View{
 		Scene:       sc,
 		Widgets:     widgets,
@@ -211,8 +308,12 @@ func (o *Operation) renderScene(view player.View, selected uuid.UUID) app.UI {
 			tag, ok := view.Tags[id]
 			return tag, ok
 		}),
-		Connected: view.Connected,
-		Theme:     o.ThemeMode,
+		Connected:       view.Connected,
+		Theme:           o.ThemeMode,
+		PresenceEnabled: presenceEnabled,
+		OnPresence:      o.onScenePresence,
+		Overlays:        overlays,
+		SceneHover:      sceneHover,
 	}
 }
 
@@ -238,5 +339,29 @@ func renderNotDeployed() app.UI {
 			app.Div().
 				Style("font-size", "13px").
 				Text("Deploy its Draft from the Project mode to see its scenes here."),
+		)
+}
+
+// renderUserNameHint asks for a name before Presence can start: without a
+// user name the mode keeps showing live Tag values but opens the stream
+// without presence (task 47). The link opens Misc · User name.
+func (o *Operation) renderUserNameHint() app.UI {
+	if o.author != "" {
+		return app.Div()
+	}
+	return app.Div().
+		Attr("data-operation-user-name-hint", "true").
+		Style("display", "flex").
+		Style("align-items", "center").
+		Style("gap", "8px").
+		Style("padding", "6px 10px").
+		Style("border-bottom", "1px solid var(--border)").
+		Style("background", "var(--bg-elevated)").
+		Style("color", "var(--text-2)").
+		Style("font-size", "12px").
+		Body(
+			app.Span().Text("Set your name to see who is hovering and selecting:"),
+			uiutil.Button("Misc · User name", "", true, "Open the User name page", uiutil.ButtonBar,
+				func(ctx app.Context, _ app.Event) { ctx.NewAction(username.ActionOpen) }),
 		)
 }

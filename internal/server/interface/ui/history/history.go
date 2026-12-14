@@ -101,12 +101,27 @@ type History struct {
 	journalFilterOpen bool
 	journalFilterText string
 	journalFilterKind recordv0.EntryType
-	loadingEarlier    bool
-	loadingAll        bool
-	allLoaded         bool
-	resizingJournal   bool
-	resizeStartX      float64
-	resizeStartWidth  int
+	// The combined/activity feeds (task 47): the mode switch, the activity
+	// filters and the loaded Activity window with the active picture at the
+	// cursor (server at for a past cursor, local synthesis at the live edge).
+	feedMode             string
+	feedFilterAction     recordv0.ActivityAction
+	activityFilterAuthor string
+	activityFilterScene  uuid.UUID
+	activities           []recordv0.Activity
+	activityState        recordv0.ActivityState
+	activityBusy         bool
+	activityPending      bool
+	activityPollToken    uint64
+	activityPollFunc     app.Func
+	activityPollInterval app.Value
+	pendingScene         uuid.UUID
+	loadingEarlier       bool
+	loadingAll           bool
+	allLoaded            bool
+	resizingJournal      bool
+	resizeStartX         float64
+	resizeStartWidth     int
 
 	compact            bool
 	onResize           app.Func
@@ -167,6 +182,7 @@ func (h *History) OnMount(ctx app.Context) {
 // life rather than a mode switch.
 func (h *History) OnDismount() {
 	h.mounted = false
+	h.stopActivityPolling()
 	h.stopPlayback()
 	h.stopPlayer()
 	h.noResize()
@@ -207,6 +223,9 @@ func (h *History) SetProject(id uuid.UUID) {
 		h.content = h.client.Project(id)
 	}
 	h.entries, h.cursor, h.live = nil, 0, 0
+	h.activities, h.activityState = nil, recordv0.ActivityState{}
+	h.pendingScene = uuid.Nil
+	h.stopActivityPolling()
 	h.loaded, h.loading, h.loadErr = false, false, ""
 	h.loadingEarlier, h.loadingAll, h.allLoaded = false, false, false
 	h.zoom, h.scrubbing, h.scrubValue = 0, false, 0
@@ -245,6 +264,7 @@ func (h *History) openCurrent() {
 		h.cursor, h.live = starting.Position, starting.Position
 		h.startPlayer(starting, starting.Position, true)
 		h.loadRecentPage(gen, max(0, starting.Position-journalPageSize))
+		h.startActivityPolling(gen)
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
 			return
@@ -277,6 +297,7 @@ func (h *History) loadRecentPage(gen uint64, from int64) {
 		// cursor: without a scroll the cursor's row is the last one, out of
 		// view at the bottom of the pane.
 		h.autoScrollPosition = h.cursor
+		h.refreshActivity(gen, true)
 		h.update()
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
@@ -311,6 +332,9 @@ func (h *History) startAt(position int64, follow bool) {
 		h.startPlayer(starting, position, follow)
 		h.loading = false
 		h.autoScrollPosition = position
+		h.applyPendingScene()
+		h.loadActivityState(gen, position)
+		h.refreshActivity(gen, true)
 		h.update()
 	}, func(ctx app.Context, err error) {
 		if gen != h.generation {
@@ -355,6 +379,8 @@ func (h *History) seekTo(position int64, pause bool) {
 		if pause {
 			h.stopPlayback()
 		}
+		h.applyPendingScene()
+		h.update()
 		return
 	}
 	if pause {
@@ -368,7 +394,9 @@ func (h *History) seekTo(position int64, pause bool) {
 			}
 		}
 		if h.player.Position() >= position {
+			h.applyPendingScene()
 			h.setCursor(position)
+			h.onCursorMoved(h.generation)
 			if h.source != nil {
 				h.source.Follow(position == h.live)
 			}
@@ -458,8 +486,14 @@ func (h *History) recordEntry(entry recordv0.Entry) {
 	if following && entry.Seq > h.cursor {
 		h.cursor = entry.Seq
 		h.autoScrollPosition = entry.Seq
+		if h.cursor == h.live {
+			h.recomputeLocalActivityState()
+		}
 	}
 	h.scheduleRedraw()
+	if h.mounted && h.content != nil {
+		h.refreshActivity(h.generation, true)
+	}
 }
 
 // scheduleRedraw asks for one redraw per burst of entries, not one per entry:
@@ -666,9 +700,24 @@ func (h *History) renderSceneTabs(view player.View, selected uuid.UUID) app.UI {
 		if active {
 			bg, border, color, weight = "var(--bg)", "2px solid var(--accent)", "var(--accent)", "600"
 		}
+		labels := []app.UI{app.Span().Text(scene.Name)}
+		if summary := uiutil.PresenceSummary(h.activitySceneAuthors(scene.ID)); summary != "" {
+			labels = append(labels, app.Span().
+				Attr("data-scene-presence", scene.ID.String()).
+				Style("margin-left", "6px").
+				Style("padding", "0 5px").
+				Style("border-radius", "8px").
+				Style("font-size", "10px").
+				Style("font-weight", "600").
+				Style("color", "#fff").
+				Style("background", "var(--accent)").
+				Text(summary))
+		}
 		tabs = append(tabs, app.Div().
 			Attr("role", "tab").
 			Attr("aria-selected", active).
+			Style("display", "inline-flex").
+			Style("align-items", "center").
 			Style("padding", "6px 14px").
 			Style("font-size", "13px").
 			Style("cursor", "pointer").
@@ -678,7 +727,7 @@ func (h *History) renderSceneTabs(view player.View, selected uuid.UUID) app.UI {
 			Style("color", color).
 			Style("font-weight", weight).
 			Style("white-space", "nowrap").
-			Text(scene.Name).
+			Body(labels...).
 			OnClick(func(ctx app.Context, _ app.Event) { h.chooseScene(ctx, scene.ID) },
 				app.EventScope(scene.ID.String())))
 	}
@@ -705,6 +754,7 @@ func (h *History) renderScene(view player.View, selected uuid.UUID) app.UI {
 			Text("No scenes to show")
 	}
 	widgets := view.Widgets(scene.ID)
+	overlays, sceneHover := h.activityOverlays(scene.ID)
 	return &livescene.View{
 		Scene:       scene,
 		Widgets:     widgets,
@@ -713,8 +763,10 @@ func (h *History) renderScene(view player.View, selected uuid.UUID) app.UI {
 			tag, ok := view.Tags[id]
 			return tag, ok
 		}),
-		Connected: view.Connected,
-		Theme:     h.ThemeMode,
+		Connected:  view.Connected,
+		Theme:      h.ThemeMode,
+		Overlays:   overlays,
+		SceneHover: sceneHover,
 	}
 }
 
