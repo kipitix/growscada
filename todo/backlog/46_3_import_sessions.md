@@ -1,9 +1,11 @@
 # Загрузка PlaybackFile, валидация и временные сессии
+Status: ready-for-agent
+Priority: 3
+Blocked by: 46_1, 47
+Parent: 46_playbackfile
+Part: 3/4
 
-Type: task
-Blocked by: 01, 47
-
-Серверная сторона импорта и чтения. Спецификация — `../spec.md` (раздел «Загрузка и временные сессии», amendment 2026-12-14).
+Серверная сторона импорта и чтения. Спецификация — `46_playbackfile.md` (раздел «Загрузка и временные сессии», amendment 2026-12-14).
 
 - **Хранилище.** Пакет `internal/server/infrastructure/playback` (добавить в `runtimeRole` в `internal/server/roles_test.go`): per-run temp-каталог (`os.MkdirTemp`, удаляется при выходе), распакованные документы, `journal.jsonl` и `activities.jsonl`; метаданные и разрежённый индекс позиций — в памяти. Порт хранилища — в `application/runtime`.
 - **Загрузка.** `POST /api/v0/playback-files`, сырое тело `application/zip`, `http.MaxBytesReader` на 256 МиБ; поток в temp; распаковка с пределом 1 ГиБ и защитой от zip-slip (только `manifest.json`, `journal.jsonl`, `activities.jsonl`, `deployments/<n>.json`).

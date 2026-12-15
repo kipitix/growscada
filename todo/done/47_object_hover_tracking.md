@@ -12,7 +12,7 @@ Priority: 3
 
 ## Спецификация (дизайн-сессия 2026-12-14)
 
-Решения приняты в гриллинге (один вопрос за ход, правило 7; аудит против DDD пройден, правило 8). Архитектурное решение — `docs/adr/0030-activity-is-a-record-beside-the-journal.md`, с amendment 2026-12-14: Presence едет в живом потоке Journal, а не в отдельном SSE. Задача 47 вливается первой; задача 46 (PlaybackFile) после неё получает activity-часть (ADR 0029, amendment; `todo/backlog/46_playbackfile/spec.md`).
+Решения приняты в гриллинге (один вопрос за ход, правило 7; аудит против DDD пройден, правило 8). Архитектурное решение — `docs/adr/0030-activity-is-a-record-beside-the-journal.md`, с amendment 2026-12-14: Presence едет в живом потоке Journal, а не в отдельном SSE. Задача 47 вливается первой; задача 46 (PlaybackFile) после неё получает activity-часть (ADR 0029, amendment; `todo/backlog/46_playbackfile.md`).
 
 ### Термины
 

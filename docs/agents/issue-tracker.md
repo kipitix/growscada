@@ -10,7 +10,7 @@
 - Triage-состояние — строка `Status: <label>` сразу под заголовком (см. `triage-labels.md`). Отсутствие строки = `needs-triage`.
 - Приоритет — строка `Priority: <число>` рядом со `Status:`: `1` — взять в работу первым, `2` — следующим, отсутствие = `3`. Приоритет важнее сквозного номера: `Priority: 1` берётся раньше любого файла с меньшим номером, но с приоритетом 2/3. Внутри одного приоритета порядок — по номеру и по `Blocked by`. Текущая очередь P1 — `todo/PRIORITY.md`. Порядок считает `.opencode/scripts/next_task.sh`: таблица `## P1` из `todo/PRIORITY.md`, затем остальной backlog по `Priority:` и номеру; `wontfix` пропускается.
 - Отложенная задача — строка `Deferred: <дата> — <причина>` рядом со `Status:`: `Status` остаётся честным (например, `ready-for-human`), но очередь задачу пропускает, пока строку не уберут. Снятие строки возвращает задачу в порядок.
-- Большая задача, разбитая на тикеты: каталог `todo/backlog/NN_slug/` со `spec.md` и тикетами `issues/NN-slug.md` (нумерация с `01`, по файлу на тикет).
+- Большая задача, разбитая на части после гриллинга: все файлы — плоские в `todo/backlog/`, без каталогов `NN_slug/` и `issues/`. Родитель — `todo/backlog/NN_slug.md` со строкой `Parts: NN_1_…, NN_2_…`; части — соседние `todo/backlog/NN_1_….md`, `NN_2_….md` со строками `Parent: NN_slug`, `Part: k/m`, `Status:`, `Priority:`, `Blocked by:`, а у последней части ещё и `Closes parent: yes`.
 - Комментарии и история обсуждения дописываются в конец файла под `## Comments`.
 - Связанные задачи ссылаются друг на друга по номеру (`задача 13`).
 
@@ -24,8 +24,8 @@
 
 ## Wayfinding operations
 
-- **Map**: `todo/backlog/NN_<effort>/map.md`.
-- **Child ticket**: `todo/backlog/NN_<effort>/issues/NN-<slug>.md`, строки `Type:` (`research`/`prototype`/`grilling`/`task`) и `Status:` (`claimed`/`resolved`).
+- **Map**: плоский файл `todo/backlog/NN_<effort>.md`.
+- **Child ticket**: плоский файл `todo/backlog/NN_<effort>_<slug>.md`, строки `Type:` (`research`/`prototype`/`grilling`/`task`) и `Status:` (`claimed`/`resolved`).
 - **Blocking**: строка `Blocked by: NN, NN`; тикет разблокирован, когда все перечисленные `resolved`.
 - **Frontier**: открытые, незаблокированные, не занятые тикеты; первый по номеру.
 - **Claim**: `Status: claimed` и сохранить до начала работы.

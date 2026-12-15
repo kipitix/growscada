@@ -1,9 +1,12 @@
 # History: выгрузка и воспроизведение PlaybackFile
+Status: ready-for-agent
+Priority: 3
+Blocked by: 46_2, 46_3, 47
+Parent: 46_playbackfile
+Part: 4/4
+Closes parent: yes
 
-Type: task
-Blocked by: 02, 03, 47
-
-UI-часть. Спецификация — `../spec.md` (раздел «History», amendment 2026-12-14).
+UI-часть. Спецификация — `46_playbackfile.md` (раздел «History», amendment 2026-12-14).
 
 - **Выгрузка.** В History живого Project — кнопка «Выгрузить PlaybackFile»: диалог с двумя полями «с … по …» (локальное время, на сервер RFC 3339) и пресетами «час / 24 ч / 7 дней / видимый диапазон шкалы»; по умолчанию видимый диапазон, иначе 24 ч. Подтверждение скачивает `.gscplayback` через `GET …/projects/{id}/playback-file`. Ошибки 400/404 показываются сообщением, не тостом-молчанием.
 - **Открытие.** В меню проектов History — «Открыть PlaybackFile…» с выбором файла; после `POST /playback-files` History сразу переходит на новую сессию. Секция «Playback» в меню показывает загруженные сессии: «Playback: <имя> · <период>», время загрузки, «удалится в …», × с подтверждением (`DELETE`). Живые Project'ы и файлы не смешиваются, даже при совпадении `project_id`.

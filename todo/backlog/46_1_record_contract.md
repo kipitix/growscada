@@ -1,9 +1,11 @@
 # Контракт PlaybackFile: record/v0 0.8→0.9 и api/v0 0.51→0.52
-
-Type: task
+Status: ready-for-agent
+Priority: 3
 Blocked by: 47
+Parent: 46_playbackfile
+Part: 1/4
 
-Контракты и типы, без серверного поведения. Спецификация — `../spec.md` (включая amendment 2026-12-14), ADR — `docs/adr/0029-playback-file-is-a-portable-archive.md` и `docs/adr/0030-activity-is-a-record-beside-the-journal.md`.
+Контракты и типы, без серверного поведения. Спецификация — `46_playbackfile.md` (включая amendment 2026-12-14), ADR — `docs/adr/0029-playback-file-is-a-portable-archive.md` и `docs/adr/0030-activity-is-a-record-beside-the-journal.md`.
 
 - **`contract/record/v0` 0.8 → 0.9 (MINOR).** Корневой `PlaybackFile` (встраивает `Header`):
   - `project{id,name}`;

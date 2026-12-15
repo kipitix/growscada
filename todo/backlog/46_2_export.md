@@ -1,9 +1,11 @@
 # Экспорт PlaybackFile
+Status: ready-for-agent
+Priority: 3
+Blocked by: 46_1, 47
+Parent: 46_playbackfile
+Part: 2/4
 
-Type: task
-Blocked by: 01, 47
-
-Серверная сторона выгрузки. Спецификация — `../spec.md` (разделы «Файл» и «Экспорт», amendment 2026-12-14).
+Серверная сторона выгрузки. Спецификация — `46_playbackfile.md` (разделы «Файл» и «Экспорт», amendment 2026-12-14).
 
 - Сервис в `internal/server/application/runtime` (Runtime node, Engineering не импортируется): `Export(ctx, projectID, from, to)`, где `to` пустой — «сейчас».
 - В начале запроса фиксируется `end_seq` (последняя позиция Journal Project'а) и `end_activity_seq` (последняя последовательность Activity), затем ZIP пишется потоком в `http.ResponseWriter`; без транзакции на весь экспорт.

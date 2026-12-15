@@ -2,6 +2,7 @@
 Status: ready-for-agent
 Priority: 3
 Blocked by: 47
+Parts: 46_1_record_contract, 46_2_export, 46_3_import_sessions, 46_4_history_ui
 
 Слой D. Термин — `GLOSSARY.md` (PlaybackFile).
 
@@ -74,10 +75,10 @@ Blocked by: 47
 
 ### Тикеты
 
-- `issues/01-record-contract.md` — контракт `record/v0` 0.8 → 0.9 (PlaybackFile и activity-часть) и DTO `api/v0` 0.51 → 0.52, схемы.
-- `issues/02-export.md` — сервис экспорта Runtime node, activity state/records и маршрут выгрузки.
-- `issues/03-import-sessions.md` — загрузка, валидация `activities.jsonl`, сессии, маршруты чтения Journal и Activity.
-- `issues/04-history-ui.md` — диалог периода, меню PlaybackFile, воспроизведение в History с наложением и лентой Activity.
+- `46_1_record_contract.md` — контракт `record/v0` 0.8 → 0.9 (PlaybackFile и activity-часть) и DTO `api/v0` 0.51 → 0.52, схемы.
+- `46_2_export.md` — сервис экспорта Runtime node, activity state/records и маршрут выгрузки.
+- `46_3_import_sessions.md` — загрузка, валидация `activities.jsonl`, сессии, маршруты чтения Journal и Activity.
+- `46_4_history_ui.md` — диалог периода, меню PlaybackFile, воспроизведение в History с наложением и лентой Activity.
 
 Все четыре тикета `Blocked by: 47`: 47 добавляет `Activity`/`ActivityState` в `record/v0` 0.8 и сервис/read model, на которые опирается архив.
 
